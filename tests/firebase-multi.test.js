@@ -14,6 +14,7 @@ let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b)
  eq('owner recorded',await t(A,()=>DaftryCloud.main().then(m=>[m.owner,m.signup,m.name])),['sindbad','open','السلام']);
  // صاحب النظام قفل التسجيل: محدش غيره يعمل شركة
  await t(A,()=>DaftryCloud.setSignup(false));
+ eq('saving the name before the colour never resets it',await t(A,async cid=>{const e=DaftryCloud.engine(cid),f=e.settingOf,w=[];e.settingOf=k=>k==='Shop_Color'?'':f.call(e,k);const u=e.coRef.update;e.coRef.update=o=>{w.push(o.color);return Promise.resolve();};e.co.name='قديم';e.syncInfo();e.settingOf=f;e.coRef.update=u;return w;},c1.cid),[3]);
  const c2=await t(A,()=>DaftryCloud.createCompany('النور'));
  eq('second company same account',[!!c2.cid,await t(A,()=>DaftryCloud.companies().then(l=>l.map(c=>[c.name,c.role,c.color,c.mine])))],[true,[['السلام','admin',3,true],['النور','admin',0,true]]]);
  const req=(p,cid,action,data)=>t(p,(cid,a,d)=>DaftryCloud.engine(cid).request({action:a,data:d}).then(r=>({success:r.success,error:r.error,id:r.id,code:r.code})),cid,action,data||{});

@@ -182,7 +182,7 @@ window.DaftryParts.push(() => ({
     /* اسم الشركة ولونها في قايمة الشركات من إعداداتها */
     syncCompany() {
       const c = this.company; if (!c) return;
-      const name = String(this.setting('Shop_Name', '') || '').trim() || c.name, color = Number(this.setting('Shop_Color', 0)) || 0;
+      const name = String(this.setting('Shop_Name', '') || '').trim() || c.name, color = Number(this.setting('Shop_Color', c.color)) || 0;
       if (name === c.name && color === (Number(c.color) || 0)) return;
       c.name = name; c.color = color;
       this.saveCompanies();

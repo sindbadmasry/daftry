@@ -599,7 +599,8 @@
     /** اسم الشركة ولونها في مستند الشركة نفسه (عشان قايمة الشركات تظهر من غير ما نحمّل بياناتها) */
     syncInfo() {
       if (!this.me || this.me.role !== 'admin') return;
-      const name = clean(this.settingOf('Shop_Name')) || this.co.name || '', color = Number(this.settingOf('Shop_Color')) || 0;
+      // اللون لسه ما اتسجلش في الإعدادات (شركة بتتعمل دلوقتي): يفضل اللي في مستند الشركة
+      const sc = this.settingOf('Shop_Color'), name = clean(this.settingOf('Shop_Name')) || this.co.name || '', color = Number(sc === '' || sc === undefined ? this.co.color : sc) || 0;
       if (name === (this.co.name || '') && color === (Number(this.co.color) || 0)) return;
       this.co.name = name; this.co.color = color;
       this.coRef.update({ name, color }).catch(() => {});
