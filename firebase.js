@@ -727,7 +727,7 @@
     const b = DB().batch(), co = doc('companies', cid);
     const m = await main();
     if (!me) {
-      username = clean(username) || 'admin'; password = String(password || '');
+      username = clean(username); password = String(password || '');
       if (badName(username)) throw new Error('اسم المستخدم غير صالح');
       if (password.length < 6) throw new Error('كلمة المرور 6 أحرف على الأقل');
       const key = keyOfUser(username);
@@ -745,7 +745,7 @@
       const acc = await account(me.key);
       if (acc && !acc.self) b.update(doc('accounts', me.key), { self: true });
     }
-    if (!m) b.set(doc('config', 'main'), { owner: me.key, name, signup: 'owner', createdAt: now });
+    if (!m) b.set(doc('config', 'main'), { owner: me.key, name, signup: 'open', createdAt: now });
     b.set(co, { name, color, createdBy: me.key, createdAt: now, blocked: false, archived: false });
     b.set(co.collection('store').doc('_meta'), { counter: 0, by: me.username, at: now });
     b.set(co.collection('members').doc(me.key), { Username: me.username, Role: 'admin', Warehouse_ID: '', Active: 'نعم', Created_At: now });

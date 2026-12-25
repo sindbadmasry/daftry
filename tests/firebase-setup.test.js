@@ -40,7 +40,7 @@ eq('goes on to the first company',await wait(()=>A.app(x=>x.boot==='setup'&&x.wi
 const w=A.locator('div[x-show="wizard.show"]'),go=w.getByRole('button',{name:'إنشاء الشركة'});
 let why='CONFIGURATION_NOT_FOUND';
 await A.route(/accounts:signUp/,r=>r.request().method()==='OPTIONS'?r.continue():r.fulfill({status:400,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({error:{code:400,message:why,errors:[{message:why,domain:'global',reason:'invalid'}]}})}));
-await w.locator('input[x-model="wizard.name"]').fill('شركتي');await w.locator('input[x-model="wizard.pass"]').fill('secret1');await w.locator('input[x-model="wizard.pass2"]').fill('secret1');
+await w.locator('input[x-model="wizard.name"]').fill('شركتي');await w.locator('input[x-model="wizard.adminUser"]').fill('sindbad');await w.locator('input[x-model="wizard.pass"]').fill('secret1');await w.locator('input[x-model="wizard.pass2"]').fill('secret1');
 await go.click();
 eq('says sign-in is not enabled (Get started not pressed)',await wait(async()=>/Email\/Password/.test(await w.locator('.fb-need').innerText())),true);
 eq('opens the sign-in page of this project',await w.locator('.fb-need a').getAttribute('href'),con+'authentication/providers');

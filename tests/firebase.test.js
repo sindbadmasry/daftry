@@ -22,7 +22,7 @@ const wait=async(fn,ms=6000)=>{const t=Date.now();while(Date.now()-t<ms){if(awai
  await A.goto('http://127.0.0.1:5404/index.html');await A.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await A.waitForTimeout(300);
  eq('first open → setup wizard',await wait(()=>A.app(x=>x.boot==='setup'&&x.wizard.show&&x.wizard.mode==='cloud')),true);
  const W=A.locator('div[x-show="wizard.show"]');
- await W.locator('input[x-model="wizard.name"]').fill('خردة السلام');
+ await W.locator('input[x-model="wizard.name"]').fill('خردة السلام');await W.locator('input[x-model="wizard.adminUser"]').fill('admin');
  await W.locator('input[x-model="wizard.pass"]').fill('secret1');await W.locator('input[x-model="wizard.pass2"]').fill('secret1');
  await W.locator('button:has-text("إنشاء الشركة")').click();
  eq('A logged in',await wait(()=>A.app(x=>x.isLoggedIn&&x.data.Settings.length>0)),true);
@@ -38,7 +38,7 @@ const wait=async(fn,ms=6000)=>{const t=Date.now();while(Date.now()-t<ms){if(awai
  const Bp=await device(b,'B');
  await Bp.goto('http://127.0.0.1:5404/index.html');
  eq('B sees account login',await wait(()=>Bp.app(x=>!x.company&&x.boot==='login'&&x.sysMain.name==='خردة السلام'&&!x.wizard.show)),true);
- eq('B cannot create a company (signup closed)',await Bp.locator('button:has-text("شركة جديدة"):visible').count(),0);
+ eq('a new customer can start his own company',await Bp.locator('button:has-text("اعمل حساب وشركة جديدة"):visible').count(),1);
  await Bp.fill('input[placeholder="اسم المستخدم"] >> visible=true','admin');await Bp.fill('input[placeholder="كلمة المرور"] >> visible=true','wrong12');await Bp.click('button:text-is("دخول")');
  await Bp.waitForTimeout(1500);eq('wrong pass rejected',await Bp.app(x=>x.isLoggedIn),false);
  await Bp.fill('input[placeholder="كلمة المرور"] >> visible=true','secret1');await Bp.click('button:text-is("دخول")');
@@ -103,11 +103,11 @@ console.log('CC',JSON.stringify(x2)); eq('concurrent both ok',[x1.success,x2.suc
  eq('change pw',(await A.api('changePassword',{oldPassword:'secret1',newPassword:'secret2'})).success,true);
  // session survives reload
  await A.reload();await A.waitForTimeout(1500);console.log('RS',await A.app(x=>[x.isLoggedIn,x.data.Materials.length,x.toast.message,x.loading]));eq('A session restored',await wait(()=>A.app(x=>x.isLoggedIn&&x.data.Materials.length===3)),true);
- // a stranger cannot create a company until the system owner opens signup
+ // with signup open a stranger still cannot take an existing user name; closing signup refuses him altogether
  const C=await device(b,'C');await C.goto('http://127.0.0.1:5404/index.html');await C.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await C.waitForTimeout(300);
  const dup=await C.evaluate(async()=>{try{await DaftryCloud.createCompany('شركة تانية','admin','secret9');return 'created';}catch(e){return e.code||e.message;}});
- eq('stranger company refused',dup,'signup-closed');
- eq('system owner is the first admin',await C.evaluate(async()=>{const m=await DaftryCloud.main();return [m.owner,m.name,m.signup]}),['admin','خردة السلام','owner']);
+ eq('existing name refused',dup,'name-taken');
+ eq('system owner is the first admin',await C.evaluate(async()=>{const m=await DaftryCloud.main();return [m.owner,m.name,m.signup]}),['admin','خردة السلام','open']);
  // blocking: flag the company via emulator admin
  const cid=await A.app(x=>x.company.id);
  await fetch(`${FS}/v1/projects/${P}/databases/(default)/documents/companies/${cid}?updateMask.fieldPaths=blocked`,{method:'PATCH',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify({fields:{blocked:{booleanValue:true}}})});

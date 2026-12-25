@@ -11,7 +11,9 @@ let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b)
  eq('no system yet',await t(A,()=>DaftryCloud.main()),null);
  const c1=await t(A,async()=>{const r=await DaftryCloud.createCompany('السلام','Sindbad','secret1',{color:3});return r;});
  eq('first company',c1.user,{username:'Sindbad',role:'admin',warehouse:''});
- eq('owner recorded',await t(A,()=>DaftryCloud.main().then(m=>[m.owner,m.signup,m.name])),['sindbad','owner','السلام']);
+ eq('owner recorded',await t(A,()=>DaftryCloud.main().then(m=>[m.owner,m.signup,m.name])),['sindbad','open','السلام']);
+ // صاحب النظام قفل التسجيل: محدش غيره يعمل شركة
+ await t(A,()=>DaftryCloud.setSignup(false));
  const c2=await t(A,()=>DaftryCloud.createCompany('النور'));
  eq('second company same account',[!!c2.cid,await t(A,()=>DaftryCloud.companies().then(l=>l.map(c=>[c.name,c.role,c.color,c.mine])))],[true,[['السلام','admin',3,true],['النور','admin',0,true]]]);
  const req=(p,cid,action,data)=>t(p,(cid,a,d)=>DaftryCloud.engine(cid).request({action:a,data:d}).then(r=>({success:r.success,error:r.error,id:r.id,code:r.code})),cid,action,data||{});

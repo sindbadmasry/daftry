@@ -235,7 +235,7 @@ window.DaftryParts.push(() => ({
     openWizard(mode) {
       const own = this.isLoggedIn && !!this.company && this.company.mode === (mode === 'cloud' ? 'cloud' : 'offline');
       const color = [...CO_COLORS.keys()].find(i => !this.companies.some(c => (Number(c.color) || 0) === i));
-      this.wizard = { show: true, mode, name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '', color: this.companies.length ? color || 0 : 0, own, from: own && this.isAdmin ? this.company.id : '', copy: { materials: own && this.isAdmin, parties: false, settings: own && this.isAdmin } };
+      this.wizard = { show: true, mode, name: '', adminUser: mode === 'cloud' ? '' : 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '', color: this.companies.length ? color || 0 : 0, own, from: own && this.isAdmin ? this.company.id : '', copy: { materials: own && this.isAdmin, parties: false, settings: own && this.isAdmin } };
     },
     /* مين يقدر يضيف شركة على السيرفر: صاحب النظام، أو أي حد لو التسجيل مفتوح */
     get canAddCloud() { const m = this.sysMain; void this.coTick; return this.cloudReady && (!m || m.signup === 'open' || !!(DaftryCloud.who && DaftryCloud.who.key === m.owner)); },
@@ -256,6 +256,7 @@ window.DaftryParts.push(() => ({
       if (!w.name.trim()) return this.notify('اكتب اسم الشركة', 'error');
       const mine = await DaftryCloud.session().catch(() => null);
       if (!mine) {
+        if (!w.adminUser.trim()) return this.notify('اكتب اسم المستخدم اللي هتدخل بيه', 'error');
         if (w.pass.length < 6) return this.notify('كلمة المرور 6 أحرف على الأقل', 'error');
         if (w.pass !== w.pass2) return this.notify('كلمتا المرور غير متطابقتين', 'error');
       }

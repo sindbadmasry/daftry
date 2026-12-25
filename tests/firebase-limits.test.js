@@ -12,7 +12,7 @@ const wait=async(fn,ms=8000)=>{const t=Date.now();while(Date.now()-t<ms){if(awai
  const A=await ctx.newPage();const errors=[];A.on('pageerror',e=>errors.push(e.message));
  const app=(fn,...a)=>A.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
  await A.goto('http://127.0.0.1:5401/index.html');await A.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await A.waitForTimeout(300);
- await app(async x=>{x.openWizard('cloud');x.wizard.name='شركة كبيرة';x.wizard.pass='secret1';x.wizard.pass2='secret1';await x.createCloud();});
+ await app(async x=>{x.openWizard('cloud');x.wizard.name='شركة كبيرة';x.wizard.adminUser='admin';x.wizard.pass='secret1';x.wizard.pass2='secret1';await x.createCloud();});
  eq('logged in',await wait(()=>app(x=>x.isLoggedIn&&x.data.Settings.length>0)),true);
 
  // 40 عميل، كل واحد ملاحظاته ~40 ك.ب عربي = ~1.6 ميجا (أكبر من حد المستند الواحد)
