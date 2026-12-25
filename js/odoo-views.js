@@ -25,7 +25,7 @@ DO.groupKeys = function (app, M, g, row) {
     if (gran === 'year') return [{ k: y, l: y }];
     if (gran === 'quarter') { const q = Math.ceil(m / 3); return [{ k: y + '-Q' + q, l: 'الربع ' + q + ' ' + y }]; }
     if (gran === 'week') { const w = app.weekStart(d); return [{ k: w, l: 'أسبوع ' + (+w.slice(8)) + ' ' + DO.MONTHS[+w.slice(5, 7) - 1] }]; }
-    if (gran === 'day') return [{ k: d, l: (+d.slice(8)) + ' ' + DO.MONTHS[m - 1] + ' ' + y }];
+    if (gran === 'day') return [{ k: d, l: (+d.slice(8)) + ' ' + DO.MONTHS[m - 1] + (y === app.today().slice(0, 4) ? '' : ' ' + y) }];
     return [{ k: d.slice(0, 7), l: DO.MONTHS[m - 1] + ' ' + y }];
   }
   if (F.t === 'many') { const a = [...new Set((v || []).map(x => String(x || '').trim()).filter(Boolean))]; return a.length ? a.map(x => ({ k: x, l: x })) : [{ k: '', l: 'بدون' }]; }
@@ -88,7 +88,9 @@ window.DaftryParts.push(() => ({
     const fav = this.favDefault(act);
     return Object.assign({ act, type, rec: '', tab: 0, texts: [], fv: [], cf: [], flt, grp: (A.grp || []).slice(), sort: null, page: 0, open: {}, sel: {}, ms: '', ct: '', pr: null, pc: null, pm: null, cal: '' }, fav || {}, o || {});
   },
-  vwTypesOf(A) { const M = DO.models[A.model]; return (A.views || M.views || ['list']); },
+  vwTypesOf(A) { const M = DO.models[A.model]; return A.views || M.views || ['list', 'kanban', 'pivot', 'graph'].concat(M.date || M.calDate ? ['calendar'] : []); },
+  /* حاجات ملهاش معنى في الشاشة دي (نوع الفاتورة في شاشة المبيعات مثلاً) */
+  vwHid(A, k) { return !!(A && A.hide && A.hide.includes(k)); },
   openAct(act, o) { if (!DO.actions[act]) return; this.nav = [this.vwEntry(act, o)]; this.vwShow(); },
   pushAct(act, o) { if (!DO.actions[act]) return; this.nav = this.nav.concat([this.vwEntry(act, o)]); this.vwShow(); },
   vwShow() {
@@ -163,7 +165,7 @@ window.DaftryParts.push(() => ({
 
   /* ---------- الأعمدة ---------- */
   vwFieldOk(F, cos) { return !F.show || cos.some(c => F.show(c)); },
-  vwAllCols(v) { const A = DO.actions[v.act], M = DO.models[A.model], cos = this.vwCos(); return Object.keys(M.fields).filter(k => !M.fields[k].nolist && this.vwFieldOk(M.fields[k], cos)); },
+  vwAllCols(v) { const A = DO.actions[v.act], M = DO.models[A.model], cos = this.vwCos(); return Object.keys(M.fields).filter(k => !M.fields[k].nolist && !this.vwHid(A, k) && this.vwFieldOk(M.fields[k], cos)); },
   vwColsOn(v) {
     const A = DO.actions[v.act], M = DO.models[A.model], all = this.vwAllCols(v);
     let saved = null; try { saved = JSON.parse(this.storageGet('daftry_cols:' + v.act) || 'null'); } catch (e) { /* */ }
@@ -232,7 +234,8 @@ window.DaftryParts.push(() => ({
     const n = D.rows.length, pages = Math.max(1, Math.ceil(n / DO.PAGE));
     let idx = -1; if (v.rec) idx = D.rows.findIndex(x => x.k === v.rec);
     this.vwInfo = { n, pages, from: n ? v.page * DO.PAGE + 1 : 0, to: Math.min(n, (v.page + 1) * DO.PAGE), sel: Object.keys(v.sel).filter(k => v.sel[k]).length, idx, base: D.base, stack: !!(DO.chart && DO.chart.stack) };
-    this.vwHtml = html;
+    // علامة السالب على شمال الرقم حتى لو السطر من اليمين للشمال
+    this.vwHtml = html.replace(/>(\s*)-(?=\d)/g, '>$1\u200e-');
     if (left || at) this.$nextTick(() => {
       const w = left && document.querySelector('.o-view .o-list-wrap, .o-view .o-kcols, .o-view .o-pivot-wrap'), f = at && document.querySelector('.o-view ' + at);
       if (w) w.scrollLeft = left;
@@ -327,7 +330,7 @@ window.DaftryParts.push(() => ({
 
   /* ---------- الجدول المحوري ---------- */
   vwMeasures(M, cos) { return Object.keys(M.fields).filter(k => M.fields[k].sum && this.vwFieldOk(M.fields[k], cos || this.vwCos())); },
-  vwMeasure(v, D) { const l = this.vwMeasures(D.M, D.cos); return v.ms === '__n' || (v.ms && l.includes(v.ms)) ? v.ms : (D.A.ms && l.includes(D.A.ms) ? D.A.ms : l[0] || '__n'); },
+  vwMeasure(v, D) { const l = this.vwMeasures(D.M, D.cos); return v.ms === '__n' || (v.ms && l.includes(v.ms)) ? v.ms : (D.A.ms && l.includes(D.A.ms) ? D.A.ms : l.find(k => D.M.fields[k].t === 'money') || l[0] || '__n'); },
   vwMName(M, k) { return k === '__n' ? 'العدد' : M.fields[k].l; },
   /* قيمة المقياس: الكميات بالطن */
   vwAgg(M, k, rows) {
@@ -340,7 +343,7 @@ window.DaftryParts.push(() => ({
   vwGroupables(D) {
     const M = D.M, out = [];
     if (D.multi) out.push('__co');
-    Object.keys(M.fields).forEach(k => { const F = M.fields[k]; if (!F.g || !this.vwFieldOk(F, D.cos)) return; if (F.t === 'date' || F.t === 'datetime') ['day', 'week', 'month', 'quarter', 'year'].forEach(g => out.push(k + ':' + g)); else out.push(k); });
+    Object.keys(M.fields).forEach(k => { const F = M.fields[k]; if (!F.g || this.vwHid(D.A, k) || !this.vwFieldOk(F, D.cos)) return; if (F.t === 'date' || F.t === 'datetime') ['day', 'week', 'month', 'quarter', 'year'].forEach(g => out.push(k + ':' + g)); else out.push(k); });
     return out;
   },
   vwPivotCfg(v, D) {
@@ -390,9 +393,9 @@ window.DaftryParts.push(() => ({
   /* شريط أدوات الرسم والجدول المحوري */
   get vwTools() {
     void this.vwTickN; void this.coTick; void this.activeCos.length;
-    const v = this.vw; if (!v || v.rec || !['graph', 'pivot'].includes(v.type) || !this.vwOn) return null;
+    const v = this.vw; if (!v || v.rec || !['graph', 'pivot'].includes(v.type) || !this.vwOn) return { none: true, graph: false, ms: [], gs: [], g: [], on: [], rows: [], cols: [] };
     const D = { A: this.vwA, M: this.vwM, cos: this.vwCos(), multi: this.multiCo };
-    const o = { graph: v.type === 'graph', ms: this.vwMeasures(D.M, D.cos).concat(['__n']).map(k => ({ k, l: this.vwMName(D.M, k) })), gs: this.vwGroupables(D).map(g => ({ g, l: this.vwGName(D.M, g) })) };
+    const o = { graph: v.type === 'graph', g: [], rows: [], cols: [], ms: this.vwMeasures(D.M, D.cos).concat(['__n']).map(k => ({ k, l: this.vwMName(D.M, k) })), gs: this.vwGroupables(D).map(g => ({ g, l: this.vwGName(D.M, g) })) };
     if (!o.graph) { const C = this.vwPivotCfg(v, D); return Object.assign(o, { on: C.ms, rows: C.rows, cols: C.cols }); }
     const C = this.vwGraphCfg(v, D);
     return Object.assign(o, { on: C.ms, g: C.gs, ct: C.ct, time: C.time, st: v.st || (this.vwInfo.stack ? 'stack' : 'group') });
@@ -571,14 +574,14 @@ window.DaftryParts.push(() => ({
   vwClearAll() { const v = this.vw; Object.assign(v, { texts: [], fv: [], cf: [], flt: {}, grp: [], page: 0 }); this.vwQ = ''; this.filter.wh = ''; this.stockWh = ''; this.setPeriod('all'); this.vwMenu = ''; },
   vwFlt(id) { const v = this.vw, f = Object.assign({}, v.flt); if (f[id]) delete f[id]; else f[id] = true; v.flt = f; v.page = 0; },
   vwGrp(g) { const v = this.vw; v.grp = v.grp.includes(g) ? v.grp.filter(x => x !== g) : v.grp.concat([g]).slice(0, 3); v.page = 0; v.open = {}; },
-  get vwFilterGroups() { const M = this.vwM; if (!M) return []; const cos = this.vwCos(); return (M.filters || []).map(g => g.filter(z => !z.show || cos.some(c => z.show(c)))).filter(g => g.length); },
+  get vwFilterGroups() { const M = this.vwM; if (!M) return []; const cos = this.vwCos(); return (M.filters || []).map(g => g.filter(z => !this.vwHid(this.vwA, z.id) && (!z.show || cos.some(c => z.show(c))))).filter(g => g.length); },
   get vwHasUser() { const M = this.vwM; return !!(M && M.fields.User); },
   /* حقول التجميع: التاريخ بيتفتح لدرجاته */
   get vwGroupMenu() {
     void this.coTick; void this.activeCos.length;
     const M = this.vwM; if (!M) return []; const cos = this.vwCos(), out = [];
     if (cos.length > 1) out.push({ g: '__co', l: 'الشركة' });
-    Object.keys(M.fields).forEach(k => { const F = M.fields[k]; if (F.g && this.vwFieldOk(F, cos)) out.push({ g: k, l: F.l, date: F.t === 'date' || F.t === 'datetime' }); });
+    Object.keys(M.fields).forEach(k => { const F = M.fields[k]; if (F.g && !this.vwHid(this.vwA, k) && this.vwFieldOk(F, cos)) out.push({ g: k, l: F.l, date: F.t === 'date' || F.t === 'datetime' }); });
     return out;
   },
   vwGOpen: '',

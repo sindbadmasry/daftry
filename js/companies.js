@@ -7,6 +7,8 @@ window.DaftryParts.push(() => ({
     cloudEngine(id) { return DaftryCloud.engine(id || this.company.id); },
     engineOf(c) { return c.mode === 'cloud' ? DaftryCloud.engine(c.id) : DaftryLocal.engine(c.id); },
     coById(id) { return this.companies.find(c => c.id === id) || null; },
+    /* أول حرف مميز من اسم الشركة (من غير «شركة» و«ال») */
+    coIni(c) { return String(c && c.name || '').trim().replace(/^(شركة|مؤسسة|مصنع|محل|محلات|مكتب|مجموعة)\s+/, '').replace(/^ال(?=\S{2})/, '').slice(0, 1) || '؟'; },
     coColor(c) { return CO_COLORS[(Number(c && c.color) || 0) % CO_COLORS.length]; },
     saveCompanies() { this.storageSet(COMPANIES_KEY, JSON.stringify(this.companies)); },
     /* الشركات اللي تتفتح (المؤرشفة بتظهر في شاشة الشركات بس) */

@@ -270,6 +270,7 @@
     /** جلسة في الشركة دي لنفس المستخدم اللي داخل شركة تانية على الجهاز: بس لو ليه نفس كلمة المرور هنا */
     async openAs(username, hash) {
       if (!hash || (await this.userHash(username)) !== hash) return null;
+      this.api.setup();
       const rows = this.sheets.Users.rows, h = rows[0], r = rows.slice(1).find(x => String(x[h.indexOf('Username')]) === String(username));
       const v = r[h.indexOf('Role')], role = v === 'admin' || v === 'viewer' ? v : 'worker';
       const token = this.api.makeToken(String(username), role);

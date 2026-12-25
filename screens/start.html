@@ -40,7 +40,7 @@
     <div x-show="(company || boot === 'pick' || boot === 'login') && localCompanies.filter(c => !company || c.id !== company.id).length" class="lg-cos">
       <p class="lg-or" x-text="company ? 'شركات تانية على الجهاز' : 'شركات على هذا الجهاز'"></p>
       <template x-for="c in localCompanies.filter(c => !company || c.id !== company.id)" :key="c.id">
-        <button type="button" @click="selectCompany(c)" class="lg-co"><span class="co-av" :style="'--cc:' + coColor(c)" x-text="c.name.slice(0, 1)"></span><b x-text="c.name"></b><i class="fa-solid fa-chevron-left"></i></button>
+        <button type="button" @click="selectCompany(c)" class="lg-co"><span class="co-av" :style="'--cc:' + coColor(c)" x-text="coIni(c)"></span><b x-text="c.name"></b><i class="fa-solid fa-chevron-left"></i></button>
       </template>
     </div>
     <div class="lg-foot" x-show="company || boot === 'pick' || boot === 'login'">

@@ -121,7 +121,7 @@ window.DaftryParts.push(() => ({
     await this.loadAlertAudit();
     await this.autoCloudBackup();
     const n = this.alertCount;
-    if (n && !quiet) setTimeout(() => this.notify('عندك ' + n + ' تنبيه — دوس على الجرس', 'error'), 1500);
+    if (n && !quiet) setTimeout(() => this.notify('عندك ' + n + ' تنبيه — دوس على الجرس', 'info'), 1500);
   },
 
   /* ---------- نسخة يومية تلقائية على الجهاز (للشركات الأونلاين) ---------- */

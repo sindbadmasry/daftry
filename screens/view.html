@@ -1,7 +1,7 @@
 <!-- ===================== العروض: شريط التحكم + قايمة / كروت / رسم / جدول محوري / تقويم / صفحة سجل ===================== -->
 <template x-if="vwOn">
 <section class="o-vw" :class="'t-' + (vwRec ? 'form' : vwT)">
-  <div class="o-cp">
+  <div class="o-cp" :class="vwMenu === 'search' ? 'up' : ''">
     <!-- جديد + المسار + الأدوات -->
     <div class="o-cp-1">
       <div class="o-pos o-new" x-show="vwCanNew" @click.outside="vwMenu === 'new' && (vwMenu = '')">
@@ -89,6 +89,10 @@
         <span x-text="vwRec ? (vwInfo.idx + 1) + ' / ' + vwInfo.n : (vw && vw.grp.length ? vwInfo.n + ' سجل' : vwInfo.from + '-' + vwInfo.to + ' / ' + vwInfo.n)"></span>
         <template x-if="vwRec || (vwInfo.pages > 1 && vw && !vw.grp.length)"><span class="o-pg"><button type="button" @click="vwPage(-1)" class="o-ico" title="اللي قبله (Alt+→)" aria-label="السابق"><i class="fa-solid fa-chevron-right"></i></button><button type="button" @click="vwPage(1)" class="o-ico" title="اللي بعده (Alt+←)" aria-label="التالي"><i class="fa-solid fa-chevron-left"></i></button></span></template>
       </div>
+      <div class="o-pos o-swm" x-show="!vwRec && vwTypes.length > 1" @click.outside="vwMenu === 'type' && (vwMenu = '')">
+        <button type="button" class="o-btn" @click="vwMenu = vwMenu === 'type' ? '' : 'type'" aria-label="شكل العرض" :aria-expanded="vwMenu === 'type'"><i class="fa-solid" :class="(DO.TYPES[vwT] || ['', ''])[1]"></i><i class="fa-solid fa-caret-down"></i></button>
+        <div x-show="vwMenu === 'type'" class="o-dd" role="menu"><template x-for="t in vwTypes" :key="t"><button type="button" role="menuitem" :class="vwT === t ? 'on' : ''" @click="vwMenu = ''; vwType(t)"><i class="fa-solid" :class="DO.TYPES[t][1]"></i><span x-text="DO.TYPES[t][0]"></span></button></template></div>
+      </div>
       <div class="o-sw" x-show="!vwRec && vwTypes.length > 1" role="group" aria-label="شكل العرض">
         <template x-for="t in vwTypes" :key="t"><button type="button" :class="vwT === t ? 'on' : ''" :aria-pressed="vwT === t" @click="vwType(t)" :title="DO.TYPES[t][0]" :aria-label="DO.TYPES[t][0]" :data-vt="t"><i class="fa-solid" :class="DO.TYPES[t][1]"></i></button></template>
       </div>
@@ -101,7 +105,7 @@
   </div>
 
   <!-- أدوات الرسم والجدول المحوري -->
-  <template x-if="vwTools">
+  <template x-if="!vwTools.none">
     <div class="o-bar o-tools">
       <template x-if="vwTools.graph"><div class="o-bar-in">
         <label>المقياس <select @change="vw.ms = $event.target.value" aria-label="المقياس"><template x-for="m in vwTools.ms" :key="m.k"><option :value="m.k" :selected="vwTools.on === m.k" x-text="m.l"></option></template></select></label>

@@ -72,7 +72,9 @@ window.DaftryParts.push(() => ({
   vwIsDate(M, g) { return /:/.test(g || '') || ['date', 'datetime'].includes((M.fields[g] || {}).t); },
   vwGraphCfg(v, D) {
     const M = D.M, ok = this.vwGroupables(D), want = v.grp.length ? v.grp : (D.A.graph || M.graph || []);
-    let gs = want.map(g => this.vwIsDate(M, g) && !/:/.test(g) ? g + ':month' : g).filter(g => ok.includes(g)).slice(0, 2);
+    // فترة قصيرة ومفيش تجميع مختار: الرسم بالأيام أو الأسابيع بدل عمود واحد للشهر
+    const f = this.filter, days = f.from && f.to ? (new Date(f.to) - new Date(f.from)) / 864e5 : 999, gran = v.grp.length || D.A.noPeriod || !this.vwHasPeriod ? 'month' : days <= 45 ? 'day' : days <= 120 ? 'week' : 'month';
+    let gs = want.map(g => this.vwIsDate(M, g) ? (/:/.test(g) ? (v.grp.length ? g : g.replace(/:.*/, ':' + gran)) : g + ':' + gran) : g).filter(g => ok.includes(g)).slice(0, 2);
     if (!gs.length) gs = [ok.find(g => /:month$/.test(g)) || ok.find(g => g !== '__co') || ok[0]].filter(Boolean);
     const time = this.vwIsDate(M, gs[0]);
     let ct = v.ct || D.A.ct || 'bar'; if (ct === 'line' && !time) ct = 'bar';

@@ -56,6 +56,6 @@ window.DaftryParts.push(() => ({
       if (!this.online) return { cls: 'off', text: this.queue.length ? this.queue.length + ' مستنيين النت' : 'مفيش نت — اللي هتسجله هيتحفظ على الجهاز' };
       if (this.queue.length) return { cls: 'wait', text: this.queue.length + ' بيتبعتوا دلوقتي' };
       if (this.failedQueue.length) return { cls: 'bad', text: this.failedQueue.length + ' اترفضوا — افتح وشوف' };
-      return { cls: 'ok', text: 'كله اتبعت' };
+      return { cls: 'ok', text: this.isOffline ? 'محفوظ على الجهاز' : 'كله اتبعت' };
     }
 }));
