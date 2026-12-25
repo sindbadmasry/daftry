@@ -6,6 +6,8 @@
       <template x-for="f in ['', 'تعديل', 'حذف', 'إقفال فترة', 'استرجاع نسخة']" :key="f"><button type="button" @click="auditW.filter = f" class="o-ff" :aria-pressed="auditW.filter === f" :class="auditW.filter === f ? 'on' : ''"><span x-text="f || 'الكل'"></span> <b x-text="auditW.show ? auditW.rows.filter(x => !f || x.Action === f).length : ''"></b></button></template>
     </div></div>
     <div class="o-cp-3">
+      <button type="button" @click="printAudit()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
+      <button type="button" @click="asPdf(() => printAudit())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
       <button type="button" @click="exportAudit()" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
     </div>
   </div>
@@ -15,13 +17,13 @@
       <table class="o-rt stk">
         <thead><tr><th class="w1">التاريخ</th><th class="w1">المستخدم</th><th class="w1">العملية</th><th class="w1">السجل</th><th>التفاصيل</th></tr></thead>
         <tbody>
-          <template x-for="r in auditW.rows.filter(x => !auditW.filter || x.Action === auditW.filter)" :key="r.ID"><tr>
+          <template x-for="r in auditShown" :key="r.ID"><tr>
             <td class="w1" x-text="fmtDate(r.Date, true)"></td><td class="w1" x-text="r.User"></td>
             <td class="w1"><span class="o-badge" :class="r.Action === 'حذف' ? 'ob-r' : r.Action === 'تعديل' ? 'ob-b' : 'ob-o'" x-text="r.Action"></span></td>
             <td class="hd1"><b x-text="SHEET_AR[r.Sheet] || r.Sheet"></b></td>
             <td class="hd o-dt"><template x-for="(line, i) in auditLines(r)" :key="i"><small x-text="line"></small></template></td>
           </tr></template>
-          <tr x-show="!auditW.rows.filter(x => !auditW.filter || x.Action === auditW.filter).length"><td colspan="5" class="o-none">لا توجد سجلات</td></tr>
+          <tr x-show="!auditShown.length"><td colspan="5" class="o-none">لا توجد سجلات</td></tr>
         </tbody>
       </table>
     </div></template>

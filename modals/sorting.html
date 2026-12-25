@@ -77,6 +77,8 @@
       <label class="o-ff"><i class="fa-regular fa-calendar"></i><span>من</span><input type="date" x-model="filter.from"></label><label class="o-ff"><span>إلى</span><input type="date" x-model="filter.to"></label>
     </div></div>
     <div class="o-cp-3">
+      <button type="button" @click="printSortReport()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
+      <button type="button" @click="asPdf(() => printSortReport())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
       <button type="button" @click="exportSortReport()" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
     </div>
   </div>
@@ -111,7 +113,7 @@
           <template x-for="s in sortReport.settlements" :key="s.ID"><tr>
             <td class="hd1"><b x-text="fmtDate(s.Date)"></b></td>
             <td class="n" data-l="اتفرز" x-text="qtyT(s.Qty, unitOf(s.Source_ID))"></td><td class="n" data-l="مستخلص" x-text="qtyT(s.Out_Qty, unitOf(s.Source_ID))"></td>
-            <td class="n" data-l="استخراج" x-text="stPct(s) + '%'"></td><td class="n" data-l="هالك" x-text="fmt(num(s.Qty) - num(s.Out_Qty)) + ' (' + round(100 - stPct(s)) + '%)'"></td>
+            <td class="n" data-l="استخراج" x-text="stPct(s) + '%'"></td><td class="n" data-l="هالك" x-text="qtyT(num(s.Qty) - num(s.Out_Qty), unitOf(s.Source_ID)) + ' (' + round(100 - stPct(s)) + '%)'"></td>
             <td class="n" data-l="التكلفة" x-text="fmt(s.Cost)"></td><td class="n" data-l="القيمة" x-text="fmt(s.Out_Value)"></td>
             <td class="n" data-l="مكسب / خسارة" :class="num(s.Gain) >= 0 ? 'pos' : 'neg'" x-text="fmt(s.Gain)"></td>
             <td class="w1 ac"><button type="button" x-show="isAdmin && isLastSettlement(s)" @click="confirmDelete('deleteSettlement', s.ID, 'حذف التصفية؟ الكمية هترجع للخلطة والاستخلاص يرجع مفتوح.')" class="o-ico" title="حذف التصفية" aria-label="حذف التصفية"><i class="fa-solid fa-trash"></i></button></td>
@@ -199,6 +201,7 @@
     <div class="o-cp-3">
       <button type="button" @click="printSortRep()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
       <button type="button" @click="asPdf(() => printSortRep())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
+      <button type="button" @click="asXls(() => printSortRep())" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
     </div>
   </div>
   <div class="o-page-b">

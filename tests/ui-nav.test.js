@@ -127,6 +127,11 @@ await p.click('header .btn-add');await W(200);
 eq('desktop sheet open',await p.locator('.plus-sheet').isVisible(),true);
 await p.keyboard.press('Escape');await W(150);
 eq('escape closes',await app(x=>x.plusOpen),false);
+// Alt+S: حفظ النافذة المفتوحة، ومن غيرها مفيش حاجة بتحصل، ومايدوسش على زرار مش «حفظ»
+await app(x=>x.openPartyModal());await W(200);await p.locator('.o-dlg:visible input').first().fill('عميل بالاختصار');await p.keyboard.press('Alt+KeyS');await W(700);
+eq('alt+S saves the open window',await app(x=>[x.openForms.length,x.data.Parties.some(r=>r.Name==='عميل بالاختصار')]),[0,true]);
+await app(x=>x.openPayroll());await W(250);const wn=await app(x=>x.data.WorkerTx.length);await p.keyboard.press('Alt+KeyS');await W(300);
+eq('alt+S never pays salaries',await app(x=>[x.payroll.show,x.data.WorkerTx.length,x.confirmBox.show]),[true,wn,false]);await app(x=>x.closeForms());await W(100);
 await app(x=>x.go('exp'));await W(150);
 eq('desktop: workers app menus instead of the hub',[await p.locator('.acc-hub').isVisible(),await p.locator('nav.o-menus .o-mi > button:visible').allTextContents().then(t=>t.map(s=>s.trim()))],[false,['العمال','الحضور','السلف والرواتب','كشف الرواتب']]);
 

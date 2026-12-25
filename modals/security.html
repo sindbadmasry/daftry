@@ -56,7 +56,11 @@
       <button type="button" @click="endRead()" class="o-btn o-pri">إنهاء القراءة</button>
       <div class="o-sw rd-tabs" role="group" aria-label="الفروق"><button type="button" @click="readW.tab = 'bal'" :aria-pressed="readW.tab === 'bal'" :class="readW.tab === 'bal' ? 'on' : ''">فروق الأرصدة <b x-text="readW.report ? readW.report.bal.length : ''"></b></button><button type="button" @click="readW.tab = 'ops'" :aria-pressed="readW.tab === 'ops'" :class="readW.tab === 'ops' ? 'on' : ''">العمليات <b x-text="readW.report ? readW.report.ops.length : ''"></b></button></div>
     </div></div>
-    <div class="o-cp-3"><button type="button" x-show="readW.report" @click="exportReadReport()" class="o-btn" title="تصدير التقرير"><i class="fa-solid fa-file-excel"></i><span class="o-hm">تصدير التقرير</span></button></div>
+    <div class="o-cp-3" x-show="readW.report">
+      <button type="button" @click="printReadReport()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
+      <button type="button" @click="asPdf(() => printReadReport())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
+      <button type="button" @click="exportReadReport()" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
+    </div>
   </div>
   <div class="o-page-b">
     <div class="o-rep">

@@ -79,6 +79,15 @@ window.DaftryParts.push(() => ({
     const f = this.pricing.filter, q = this.pricing.q.trim().toLowerCase();
     return this.pricingAll.filter(r => (f === 'all' || (f === 'need' ? this.pricingNeed(r) : f === 'loss' ? (r.st === 'loss' || r.st === 'thin') : r.st === f)) && this.matchText(q, r.name));
   },
+  printPricing() {
+    const R = this.pricingRows, c = this.pricingCfg, d = v => v ? this.round(v, 2) : '—';
+    this.printHtml('التسعير الذكي', this.docHtml({
+      title: 'التسعير الذكي', no: { need: 'محتاج تعديل', loss: 'بيخسر', high: 'أعلى من المقترح' }[this.pricing.filter] || '', info: [['التاريخ', this.today()], ['الهامش', c.margin + '%'], ['المصروفات على التكلفة', c.load ? '+' + this.fmt(this.round(this.pricingLoad.rate * 100, 1)) + '%' : 'لأ'], ['عدد الأصناف', R.length]],
+      tables: [{ none: 'لا توجد أصناف', head: ['الصنف', 'السعر لكل', 'الرصيد', 'التكلفة', 'الحالي', 'الربح', 'المقترح', 'الموقف'], cls: ['r', 'r', 'n', 'n', 'n', 'n', 'n', 'r'],
+        rows: R.map(r => [r.name, r.pu, this.qtyT(r.stock, r.unit), d(r.full), d(r.cur), r.markup === null ? '—' : this.fmt(this.round(r.markup, 1)) + '%', d(this.pricingNew(r)), this.pricingStLabel(r.st)]) }],
+      notes: ['السعر المقترح = التكلفة المتوسطة' + (c.load ? ' + نصيبها من المصروفات' : '') + ' + الهامش.']
+    }));
+  },
   pricingStLabel(st) { return { none: 'مفيش تكلفة', noprice: 'مفيش سعر بيع', loss: 'بيتباع بخسارة', thin: 'مش مغطي المصروفات', low: 'أقل من المستهدف', high: 'أعلى من المقترح', ok: 'مظبوط' }[st]; },
   pricingNew(r) { const e = this.pricing.edits[r.id]; return e === undefined || e === '' ? r.sug : this.num(e); },
   async pricingApply(list) {

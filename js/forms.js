@@ -614,6 +614,13 @@ window.DaftryParts.push(() => ({
     },
     openPriceHistory(m) { this.priceHist = { show: true, id: m.ID }; },
     get priceRows() { return (this.data.Prices || []).filter(p => String(p.Material_ID) === String(this.priceHist.id)).sort((a, b) => new Date(a.Date) - new Date(b.Date)); },
+    printPriceHistory() {
+      const m = this.materialById(this.priceHist.id) || {}, R = this.priceRows.slice().reverse();
+      this.printHtml('سجل أسعار ' + (m.Name || ''), this.docHtml({
+        title: 'سجل أسعار', no: m.Name, info: [['الوحدة', m.Unit], ['عدد التعديلات', R.length], ['سعر البيع دلوقتي', m.Sell_Price && this.fmt(m.Sell_Price) + ' ج'], ['سعر الشراء دلوقتي', m.Buy_Price && this.fmt(m.Buy_Price) + ' ج']],
+        tables: [{ none: 'مفيش تعديلات أسعار متسجلة على الصنف ده', head: ['التاريخ', 'شراء', 'بيع', 'بواسطة'], cls: ['r', 'n', 'n', 'r'], rows: R.map(r => [this.fmtDate(r.Date, true), this.num(r.Buy_Price), this.num(r.Sell_Price), r.User]) }]
+      }));
+    },
     get priceSeries() {
       const r = this.priceRows;
       return { labels: r.map(x => this.fmtDate(x.Date)), series: [{ name: 'سعر البيع', values: r.map(x => this.num(x.Sell_Price)) }, { name: 'سعر الشراء', values: r.map(x => this.num(x.Buy_Price)) }] };

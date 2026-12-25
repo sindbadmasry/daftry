@@ -74,8 +74,17 @@ window.DaftryParts.push(() => ({
       this.loading = false;
       if (res && res.success) this.auditW.rows = res.rows; else this.notify(res && res.error || 'تعذر تحميل السجل', 'error');
     },
+    get auditShown() { const f = this.auditW.filter; return this.auditW.rows.filter(r => !f || r.Action === f); },
+    printAudit() {
+      const R = this.auditShown;
+      this.printHtml('سجل التعديلات والحذف', this.docHtml({
+        title: 'سجل التعديلات والحذف', info: [['العملية', this.auditW.filter || 'الكل'], ['عدد السجلات', R.length], ['حتى', this.today()]],
+        tables: [{ none: 'لا توجد سجلات', head: ['التاريخ', 'المستخدم', 'العملية', 'السجل', 'التفاصيل'], cls: ['r', 'r', 'r', 'r', 'r'],
+          rows: R.map(r => [this.fmtDate(r.Date, true), r.User, r.Action, SHEET_AR[r.Sheet] || r.Sheet, this.docLines(this.auditLines(r))]) }]
+      }));
+    },
     exportAudit() {
-      const f = this.auditW.filter, rows = this.auditW.rows.filter(r => !f || r.Action === f).map(r => [this.fmtDate(r.Date, true), r.User, r.Action, SHEET_AR[r.Sheet] || r.Sheet, this.auditLines(r).join(' / ')]);
+      const rows = this.auditShown.map(r => [this.fmtDate(r.Date, true), r.User, r.Action, SHEET_AR[r.Sheet] || r.Sheet, this.auditLines(r).join(' / ')]);
       return rows.length ? this.exportExcel('audit', [{ name: 'سجل التعديلات', head: ['التاريخ', 'المستخدم', 'العملية', 'السجل', 'التفاصيل'], rows }], 'سجل التعديلات والحذف') : this.notify('لا توجد سجلات للتصدير', 'error');
     },
     /* وصف سجل واحد (أو سطور عملية كاملة) بجملة مفهومة */

@@ -27,7 +27,7 @@
   <div class="o-cp">
     <div class="o-cp-1"><button type="button" data-x @click="ledger.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="ledger.show = false" x-text="backTitle"></button></span><span class="last"><b x-text="ledgerTitle"></b></span></nav></div>
     <div class="o-cp-3">
-      <button type="button" @click="printLedger()" class="o-btn"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
+      <button type="button" @click="printLedger()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
       <button type="button" @click="asPdf(() => printLedger())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
       <button type="button" @click="exportLedger()" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
     </div>

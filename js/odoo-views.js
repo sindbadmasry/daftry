@@ -171,8 +171,9 @@ window.DaftryParts.push(() => ({
   vwColsOn(v) {
     const A = DO.actions[v.act], M = DO.models[A.model], all = this.vwAllCols(v);
     let saved = null; try { saved = JSON.parse(this.storageGet('daftry_cols:' + v.act) || 'null'); } catch (e) { /* */ }
-    const list = saved || A.list || M.list;
-    return (saved ? all.filter(k => list.includes(k)) : list.filter(k => all.includes(k)));
+    // مع كذا شركة فيه عمود «الشركة» زيادة، فعمود «المستخدم» بيستخبى (وتقدر تظهره من زرار الأعمدة) عشان الجدول ييجي على قد الشاشة
+    const list = saved || A.list || M.list, many = !saved && this.vwCos().length > 1;
+    return (saved ? all.filter(k => list.includes(k)) : list.filter(k => all.includes(k) && !(many && k === 'User')));
   },
   vwColToggle(k) {
     const v = this.vw, on = this.vwColsOn(v), all = this.vwAllCols(v);

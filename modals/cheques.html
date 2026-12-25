@@ -7,6 +7,11 @@
       <button type="button" x-show="isAdmin" @click="newCheque('صادر')" class="o-btn">شيك صادر</button>
       <div class="o-sw chq-tabs" role="group" aria-label="حالة الشيكات"><template x-for="[k, n] in [['pending', 'معلق'], ['in', 'وارد'], ['out', 'صادر'], ['done', 'اتقفل']]" :key="k"><button type="button" @click="chq.filter = k" :aria-pressed="chq.filter === k" :class="chq.filter === k ? 'on' : ''" x-text="n"></button></template></div>
     </div></div>
+    <div class="o-cp-3">
+      <button type="button" @click="printCheques()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
+      <button type="button" @click="asPdf(() => printCheques())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
+      <button type="button" @click="asXls(() => printCheques())" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
+    </div>
   </div>
   <div class="o-page-b">
     <div class="o-rep">

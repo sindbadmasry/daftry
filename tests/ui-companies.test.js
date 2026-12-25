@@ -55,7 +55,7 @@ eq('payables',await row('علينا للناس'),['300,000','54,000','-54,000','
 eq('equity = capital + group profit',await row('حقوق الملكية'),['58,000','24,000','-3,000','79,000']);
 eq('locked company mentioned, no gap warning',[await txt(p.locator('.grp-scr > .grp-warn')),await p.locator('.grp-box .grp-warn').count()],['مش داخلة في الأرقام لأنها مقفولة: الأمل',0]);
 const readX=async click=>{const [d]=await Promise.all([p.waitForEvent('download'),click()]);const b64=fs.readFileSync(await d.path()).toString('base64');return p.evaluate(b=>{const wb=XLSX.read(b,{type:'base64'}),o={};wb.SheetNames.forEach(n=>o[n]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''}));return o;},b64);};
-let xl=(await readX(()=>p.locator('.grp-ic button[title="Excel"]').click()))['لوحة المجموعة'];
+let xl=(await readX(()=>p.locator('.grp-ic button[title="تصدير Excel"]').click()))['لوحة المجموعة'];
 eq('group excel',[xl[3],xl.find(r=>r[0]==='صافي الربح')],[['البند','السلام','النور','بين الشركات','المجموعة'],['صافي الربح',8000,4000,-3000,9000]]);
 eq('chart follows the measure',[await txt(p.locator('.grp-c1 .o-gh b')),await (async()=>{await p.locator('select[aria-label="مقياس الرسم"]').selectOption('net');await W();return txt(p.locator('.grp-c1 .o-gh b'));})()],['المبيعات','صافي الربح']);
 // رقم المجموعة بيفتح القايمة لكل الشركات متقسمة، ورقم الشركة بيفتحها هي

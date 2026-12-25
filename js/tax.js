@@ -36,6 +36,16 @@ window.DaftryParts.push(() => ({
     return { out, outBase: sum('مبيعات', 'Base'), inp, inpBase: sum('مشتريات', 'Base'), net: this.round(out - inp), paidAuth, bal: this.round(-this.partyBalance(this.TAX_PARTY)) || 0,
       rows: T.slice().sort((a, b) => this.dateKey(a.Date).localeCompare(this.dateKey(b.Date))) };
   },
+  printTaxReport() {
+    const R = this.taxReport;
+    this.printHtml('إقرار القيمة المضافة', this.docHtml({
+      title: 'إقرار القيمة المضافة', info: [['الفترة', this.docRange(this.taxR.from, this.taxR.to)], ['عدد الفواتير', R.rows.length]],
+      tables: [{ head: ['البيان', 'القيمة', 'الضريبة'], cls: ['r', 'n', 'n'], rows: [['ضريبة المبيعات', R.outBase, R.out], ['(−) ضريبة المشتريات', R.inpBase, R.inp], { k: 't', c: [{ t: R.net >= 0 ? 'المطلوب توريده عن الفترة' : 'رصيد دائن لصالح الشركة', s: 2 }, Math.abs(R.net)] },
+        [{ t: 'اللي اتورد للمصلحة في الفترة', s: 2 }, R.paidAuth], [{ t: 'على الشركة للمصلحة دلوقتي (كل الفترات)', s: 2 }, R.bal]] },
+        { t: 'الفواتير', none: 'مفيش فواتير ضريبية في الفترة دي', head: ['التاريخ', 'النوع', 'الطرف', 'رقم التسجيل', 'القيمة', 'الضريبة'], cls: ['r', 'r', 'r', 'r', 'n', 'n'], rows: R.rows.map(t => [this.dateKey(t.Date), t.Kind, t.Party, this.partyTaxNo(t.Party) || '—', this.num(t.Base), this.num(t.Amount)]) }],
+      notes: ['الأرقام دي للمراجعة؛ الإقرار الرسمي بيتقدم على بوابة مصلحة الضرائب.']
+    }));
+  },
   exportTaxReport() {
     const R = this.taxReport;
     this.exportExcel('vat', [{ name: 'الإقرار', head: ['البند', 'قيمة المبيعات/المشتريات', 'الضريبة'], rows: [['ضريبة المبيعات (مستحقة)', R.outBase, R.out], ['ضريبة المشتريات (تخصم)', R.inpBase, R.inp], ['الصافي المطلوب توريده', '', R.net], ['اللي اتورد للمصلحة في الفترة', '', R.paidAuth]] },

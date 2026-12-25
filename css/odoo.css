@@ -277,7 +277,9 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line); bo
   .side { visibility: hidden; transform: translateX(100%); } .side.open { visibility: visible; transform: none; }
   .app-main { margin-right: 0; padding-bottom: 0; } .content { padding: 18px 20px 32px; }
   .app-main.fit { height: 100vh; height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; } .fit .o-vw { flex: 1; min-height: 0; display: flex; flex-direction: column; } .fit .o-vbox { flex: 1; min-height: 0; overflow: auto; }
-  .fit .o-list-wrap { overflow: visible; } .fit .o-list thead th { position: sticky; top: 0; z-index: 5; box-shadow: 0 1px 0 var(--line); } .fit .o-pivot-wrap, .fit .o-kcols { overflow: visible; }
+  /* زراير السطر ثابتة على الشمال لما أعمدة الجدول تبقى أعرض من الشاشة */
+  .o-list .o-ra { position: sticky; left: 0; z-index: 1; background: #fff; } .o-list tfoot td { z-index: 2; }
+  .fit .o-list-wrap { overflow: visible; } .fit .o-list thead th { position: sticky; top: 0; z-index: 5; box-shadow: 0 1px 0 var(--line); } .fit .o-list thead th.o-ra { left: 0; z-index: 6; } .fit .o-pivot-wrap, .fit .o-kcols { overflow: visible; }
   .o-cp { position: relative; top: 0; grid-template-columns: minmax(0, 1fr) minmax(320px, 520px) minmax(0, 1fr); padding: 9px 16px; } .o-cp-2 { grid-column: 2; order: 0; } .t-form .o-cp { grid-template-columns: 1fr auto; }
   .o-bar { padding: 8px 16px; } .o-tools { padding-bottom: 8px; } .o-kpis { padding: 10px 16px; } .o-kan, .o-kcols { padding: 12px 16px 20px; } .o-list th:first-child, .o-list td:first-child { padding-right: 16px; }
   .o-form:has(.o-chat) { grid-template-columns: minmax(0, 1fr); } .o-toast { right: auto; margin: 0; width: 360px; top: calc(var(--nav-h) + 62px); }

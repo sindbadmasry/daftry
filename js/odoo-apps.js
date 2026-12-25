@@ -206,10 +206,10 @@ window.DaftryParts.push(() => ({
   openPrefs() { this.navOpen = ''; this.prefW = { show: true, home: this.homeAction }; },
   savePrefs() { this.storageSet('daftry_home_action', this.prefW.home); this.prefW.show = false; this.notify('اتحفظت تفضيلاتك على الجهاز ده'); },
   get inApp() { return this.isLoggedIn && !!this.company; },
-  /* اسم الشاشة اللي تحت الصفحة المفتوحة: أول خطوة في المسار */
   /* صفحة كاملة مفتوحة (فاتورة، تقرير…): الشريط العلوي يفضل بلون التطبيق حتى لو اتفتحت من شاشة التطبيقات */
   get pageOn() { return !!(this.capReport || this.distReport || this.partnersReport || this.periodView) || ['aud', 'auditW', 'book', 'bud', 'chq', 'dsc', 'invModal', 'jrd', 'led', 'ledger', 'matModal', 'moveModal', 'payroll', 'priceBoard', 'priceHist', 'pricing', 'prof', 'readW', 'sec', 'setupW', 'sortF', 'sortR', 'srep', 'taxR', 'veh', 'wm'].some(k => this[k] && this[k].show); },
   get atHome() { return this.launcher && !this.pageOn; },
+  /* اسم الشاشة اللي تحت الصفحة المفتوحة: أول خطوة في المسار */
   get backTitle() { if (this.launcher) return 'التطبيقات'; const c = this.scr === 'view' ? this.vwCrumbs : []; return c.length ? c[c.length - 1].l : this.pageTitle || this.curApp.name; },
   get docTitle() {
     if (!this.inApp) return 'دفتري';
@@ -244,7 +244,7 @@ window.DaftryParts.push(() => ({
   },
 
   /* ---------- اختصارات لوحة المفاتيح ---------- */
-  shortcuts: [['Ctrl + K', 'بحث سريع وأوامر'], ['Alt + H', 'شاشة التطبيقات'], ['Alt + N', 'سجل جديد في الشاشة المفتوحة'], ['Alt + Q', 'خانة البحث والفلاتر'], ['Alt + → / ←', 'السجل اللي قبله / اللي بعده'], ['Alt + 1…5', 'تغيير شكل العرض (قايمة، كروت، رسم…)'], ['Alt + C', 'تبديل الشركة'], ['Esc', 'قفل الشاشة المفتوحة أو الرجوع']],
+  shortcuts: [['Ctrl + K', 'بحث سريع وأوامر'], ['Alt + H', 'شاشة التطبيقات'], ['Alt + N', 'سجل جديد في الشاشة المفتوحة'], ['Alt + S', 'حفظ النافذة المفتوحة'], ['Alt + Q', 'خانة البحث والفلاتر'], ['Alt + → / ←', 'السجل اللي قبله / اللي بعده'], ['Alt + 1…5', 'تغيير شكل العرض (قايمة، كروت، رسم…)'], ['Alt + C', 'تبديل الشركة'], ['Esc', 'قفل الشاشة المفتوحة أو الرجوع']],
   /* نافذة اتفتحت: المؤشر في أول خانة (كمبيوتر). ولما تتقفل يرجع مكانه */
   dlgFx(el, on) {
     if (!!on === !!el._on) return;
@@ -254,11 +254,20 @@ window.DaftryParts.push(() => ({
   },
   /* Esc بيقفل آخر نافذة أو صفحة مفتوحة: زرار القفل بتاعها عليه data-x (شاشات الإدخال الطويلة من غيره عشان المكتوب ما يضيعش) */
   escTop() {
-    const z = e => +getComputedStyle(e).zIndex || 0, on = [...document.querySelectorAll('.o-dlg-bg, .o-page')].filter(e => e.getClientRects().length);
-    if (!on.length) return false;
-    const x = on.reduce((a, b) => z(b) >= z(a) ? b : a).querySelector('[data-x]');
-    if (x) x.click();
+    const t = this.topLayer(); if (!t) return false;
+    const x = t.querySelector('[data-x]'); if (x) x.click();
     return true;
+  },
+  topLayer() {
+    const z = e => +getComputedStyle(e).zIndex || 0, on = [...document.querySelectorAll('.o-dlg-bg, .o-page')].filter(e => e.getClientRects().length);
+    return on.length ? on.reduce((a, b) => z(b) >= z(a) ? b : a) : null;
+  },
+  /* Alt+S: زرار الحفظ بتاع آخر نافذة أو صفحة مفتوحة (اللي اسمه بيبدأ بـ «حفظ» بس: مفيش صرف ولا حذف بالاختصار) */
+  saveTop() {
+    const t = this.topLayer(), b = t && [...t.querySelectorAll('button.o-pri')].find(e => e.getClientRects().length && /^\s*حفظ/.test(e.textContent));
+    if (!b || b.disabled) return;
+    const a = document.activeElement; if (a && t.contains(a)) a.blur();
+    this.$nextTick(() => { if (b.isConnected && !b.disabled) b.click(); });
   },
   onKey(ev) {
     if (!this.inApp) { if (ev.key === 'Escape') this.escTop(); return; }
@@ -273,7 +282,9 @@ window.DaftryParts.push(() => ({
       if (!busy && !this.plusOpen && this.vwOn && (this.vw.rec || this.nav.length > 1) && !/^(INPUT|SELECT|TEXTAREA)$/.test((ev.target || {}).tagName || '')) this.vwClose();
       return;
     }
-    if (!ev.altKey || ev.ctrlKey || ev.metaKey || busy) return;
+    if (!ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    if (c === 'KeyS' && busy && !this.confirmBox.show && !this.loading) { ev.preventDefault(); this.saveTop(); return; }
+    if (busy) return;
     const on = f => { ev.preventDefault(); f(); };
     if (c === 'KeyH') on(() => { if (this.launcher) this.launcher = false; else this.openLauncher(); });
     else if (c === 'KeyC') on(() => { this.navOpen = this.navOpen === 'co' ? '' : 'co'; });

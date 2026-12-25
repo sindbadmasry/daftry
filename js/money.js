@@ -34,6 +34,15 @@ window.DaftryParts.push(() => ({
     if (await this.run('setChequeStatus', { id: s.c.ID, Status: 'اتصرف', Settle_Date: this.dateParam(s.Date), Cashbox_ID: s.Cashbox_ID }, 'اتصرف الشيك')) this.chq.settle = null;
   },
   get chequeTotals() { return { in: this.chequesPending('وارد'), out: this.chequesPending('صادر') }; },
+  printCheques() {
+    const L = this.chequeList, T = this.chequeTotals, sum = dir => this.round(L.filter(c => (c.Direction === 'صادر') === dir).reduce((s, c) => s + this.num(c.Amount), 0)), inn = sum(false), out = sum(true);
+    this.printHtml('كشف الشيكات', this.docHtml({
+      title: 'كشف الشيكات', no: { pending: 'المعلقة', in: 'الواردة المعلقة', out: 'الصادرة المعلقة', done: 'اللي اتقفلت' }[this.chq.filter] || '', info: [['حتى', this.today()], ['عدد الشيكات', L.length], ['وارد معلق', T.in], ['صادر معلق', T.out]],
+      tables: [{ none: 'مفيش شيكات هنا', head: ['الاستحقاق', 'النوع', 'الاسم', 'رقم الشيك', 'البنك', 'الموقف', 'المبلغ'], cls: ['r', 'r', 'r', 'r', 'r', 'r', 'n'],
+        rows: L.map(c => [this.dateKey(c.Due_Date), c.Direction === 'صادر' ? 'صادر' : 'وارد', c.Party, c.Number || '—', c.Bank || '—', this.chequeDueText(c), this.num(c.Amount)])
+          .concat(inn ? [{ k: 's', c: [{ t: 'إجمالي الوارد', s: 6 }, inn] }] : [], out ? [{ k: 's', c: [{ t: 'إجمالي الصادر', s: 6 }, out] }] : []) }]
+    }));
+  },
 
   /* ---------- حد الائتمان ---------- */
   partyLimit(name) { const p = this.partyByName ? this.partyByName(name) : null; const v = p ? this.num(p.Credit_Limit) : 0; return v > 0 ? v : 0; },

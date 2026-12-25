@@ -242,9 +242,18 @@ window.DaftryParts.push(() => ({
     return { bal, ops, added: count('اتضاف'), removed: count('اتحذف'), changed: count('اتعدّل') };
   },
   showReadReport() { this.readW = { show: true, error: '', snaps: [], report: this.readReport(), tab: 'bal' }; },
+  get readWhen() { return this.readMode.at ? this.fmtDate(this.readMode.at, true) : this.readMode.name; },
+  printReadReport() {
+    const r = this.readW.report || this.readReport(); if (!r) return;
+    this.printHtml('مقارنة نسخة بالحالية', this.docHtml({
+      title: 'مقارنة نسخة بالحالية', no: this.readWhen, info: [['اتضاف بعدها', r.added], ['اتحذف', r.removed], ['اتعدّل', r.changed]],
+      tables: [{ t: 'فروق الأرصدة', none: 'الأرصدة زي بعض', head: ['المجموعة', 'الحساب', 'في النسخة', 'دلوقتي', 'الفرق'], cls: ['r', 'r', 'n', 'n', 'n'], rows: r.bal },
+        { t: 'العمليات', none: 'مفيش عمليات اتغيرت', head: ['اللي حصل', 'النوع', 'البيان', 'التغيير'], cls: ['r', 'r', 'r', 'r'], rows: r.ops.map(o => [o.kind, o.sheet, o.desc, this.docLines((o.ch || []).map(c => c[0] + ': ' + c[1] + ' ← ' + c[2]))]) }]
+    }));
+  },
   exportReadReport() {
     const r = this.readW.report || this.readReport(); if (!r) return;
-    const when = this.readMode.at ? this.fmtDate(this.readMode.at, true) : this.readMode.name;
+    const when = this.readWhen;
     this.exportExcel('read-diff', [
       { name: 'الأرصدة', head: ['المجموعة', 'الحساب', 'في النسخة', 'دلوقتي', 'الفرق'], rows: r.bal },
       { name: 'العمليات', head: ['الجدول', 'اللي حصل', 'الرقم', 'البيان', 'التغيير'], rows: r.ops.map(o => [o.sheet, o.kind, o.id, o.desc, o.ch.map(c => c[0] + ': ' + c[1] + ' ← ' + c[2]).join(' | ')]) }

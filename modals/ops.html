@@ -7,6 +7,11 @@
       <div class="o-sw veh-tabs" role="group" aria-label="العرض"><button type="button" @click="veh.tab = 'report'; veh.form = null" :aria-pressed="veh.tab === 'report'" :class="veh.tab === 'report' ? 'on' : ''">تقرير النقل</button><button type="button" @click="veh.tab = 'list'" :aria-pressed="veh.tab === 'list'" :class="veh.tab === 'list' ? 'on' : ''">العربيات <b x-text="vehicles.length"></b></button></div>
       <span x-show="veh.tab === 'report'" class="o-flt"><label class="o-ff"><i class="fa-regular fa-calendar"></i><span>من</span><input type="date" x-model="veh.from"></label><label class="o-ff"><span>إلى</span><input type="date" x-model="veh.to"></label></span>
     </div></div>
+    <div class="o-cp-3" x-show="veh.tab === 'report'">
+      <button type="button" @click="printVehicles()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
+      <button type="button" @click="asPdf(() => printVehicles())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
+      <button type="button" @click="asXls(() => printVehicles())" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
+    </div>
   </div>
   <div class="o-page-b">
     <template x-if="veh.tab === 'report'"><div class="o-rep">
@@ -17,7 +22,7 @@
           <template x-for="r in vehicleReport.rows" :key="r.id"><tr>
             <td class="hd"><b x-text="r.name"></b><small x-text="r.owner === 'شركة' ? 'ملك الشركة' + (r.fuel ? ' · سولار وصيانة ' + fmt(r.fuel) : '') : r.owner === 'خارجي' ? 'خارجية' : ''"></small></td>
             <td class="n" data-l="نقلات" x-text="r.trips"></td><td class="n" data-l="طن" x-text="fmt(r.tons)"></td><td class="n" data-l="التكلفة" x-text="fmt(r.cost)"></td>
-            <td class="n" data-l="الطن بكام"><b x-text="r.perTon ? fmt(r.perTon) : '—'"></b><small x-show="r.vsExt !== null" :class="r.vsExt > 0 ? 'neg' : 'pos'" x-text="r.vsExt > 0 ? 'أغلى من الخارجي بـ ' + fmt(r.vsExt) : 'أوفر من الخارجي بـ ' + fmt(-r.vsExt)"></small></td>
+            <td class="n" data-l="الطن بكام"><b x-text="r.perTon ? fmt(r.perTon) : '—'"></b><small x-show="r.vsExt !== null" :class="r.vsExt > 0 ? 'neg' : 'pos'" x-text="vehVs(r)"></small></td>
           </tr></template>
         </tbody>
       </table>
@@ -72,6 +77,8 @@
       <label class="o-ff"><i class="fa-solid fa-magnifying-glass"></i><input type="search" x-model="prof.q" placeholder="بحث" aria-label="بحث"></label>
     </div></div>
     <div class="o-cp-3">
+      <button type="button" @click="printProfit()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
+      <button type="button" @click="asPdf(() => printProfit())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
       <button type="button" @click="exportProfit()" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
     </div>
   </div>
@@ -95,7 +102,7 @@
           <thead><tr><th>المورد</th><th class="n">أطنان</th><th class="n">مشتريات</th><th class="n">متوسط الطن</th><th class="n">مقارنة بالباقيين</th><th class="n">شوائب</th><th class="n">نقل الطن</th><th class="n">بندفع له بعد</th></tr></thead>
           <tbody><template x-for="r in profitRows" :key="r.name"><tr class="prof-card">
             <td class="hd1"><b x-text="r.name"></b></td><td class="n" data-l="أطنان" x-text="fmt(r.tons)"></td><td class="n" data-l="مشتريات"><b x-text="fmt(r.total)"></b></td><td class="n" data-l="متوسط الطن" x-text="r.perTon ? fmt(r.perTon) : '—'"></td>
-            <td class="n" data-l="مقارنة بالباقيين" :class="r.idx > 0 ? 'neg' : 'pos'" x-text="r.idx === null ? '—' : (r.idx > 0 ? 'أغلى ' + r.idx + '%' : r.idx < 0 ? 'أرخص ' + (-r.idx) + '%' : 'زي المتوسط')"></td>
+            <td class="n" data-l="مقارنة بالباقيين" :class="r.idx > 0 ? 'neg' : 'pos'" x-text="profIdx(r)"></td>
             <td class="n" data-l="شوائب" :class="r.impurity > 3 ? 'neg' : ''" x-text="r.impurity + '%'"></td><td class="n" data-l="نقل الطن" :class="r.trTon ? '' : 'e zero'" x-text="r.trTon ? fmt(r.trTon) : '—'"></td><td class="n" data-l="بندفع له بعد" x-text="r.days === null ? '—' : r.days + ' يوم'"></td>
           </tr></template></tbody>
         </table></div>
@@ -114,6 +121,11 @@
       <button type="button" x-show="isAdmin" @click="editBudgets()" class="o-btn o-pri">تعديل الميزانية</button>
       <label class="o-ff"><i class="fa-regular fa-calendar"></i><span>الشهر</span><input type="month" x-model="bud.month"></label>
     </div></div>
+    <div class="o-cp-3">
+      <button type="button" @click="printBudgets()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
+      <button type="button" @click="asPdf(() => printBudgets())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
+      <button type="button" @click="asXls(() => printBudgets())" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
+    </div>
   </div>
   <div class="o-page-b">
     <div class="o-rep">
@@ -124,7 +136,7 @@
           <template x-for="r in (bud.show ? budgetRows(bud.month) : [])" :key="r.cat"><tr class="bud-row">
             <td class="hd1"><b x-text="r.cat"></b></td><td class="n" data-l="اتصرف" x-text="fmt(r.spent)"></td><td class="n" data-l="الميزانية" :class="r.budget ? '' : 'e zero'" x-text="r.budget ? fmt(r.budget) : '—'"></td>
             <td class="hd" :class="r.budget ? '' : 'e'"><span x-show="r.budget" class="o-prog" :class="r.pct >= 100 ? 'r' : r.pct >= 80 ? 'a' : ''"><span><i :style="{ width: Math.min(r.pct, 100) + '%' }"></i></span><b x-text="r.pct + '%'"></b></span></td>
-            <td class="hd" :class="r.pct >= 100 ? 'neg' : ''" x-text="r.budget ? (r.pct >= 100 ? 'عدّى الميزانية بـ ' + fmt(-r.left) : 'فاضل ' + fmt(r.left)) + (r.pace && r.pace > r.budget && r.pct < 100 ? ' — بالمعدل ده هيوصل ' + fmt(r.pace) : '') : 'من غير ميزانية'"></td>
+            <td class="hd" :class="r.pct >= 100 ? 'neg' : ''" x-text="budgetText(r)"></td>
           </tr></template>
           <tr x-show="bud.show && !budgetRows(bud.month).length"><td colspan="5" class="o-none">مفيش مصروفات ولا ميزانية للشهر ده</td></tr>
         </tbody>
@@ -161,6 +173,8 @@
     <div class="o-cp-1"><button type="button" data-x @click="taxR.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="taxR.show = false" x-text="backTitle"></button></span><span class="last"><b>إقرار القيمة المضافة</b></span></nav></div>
     <div class="o-cp-2"><div class="o-flt"><label class="o-ff"><i class="fa-regular fa-calendar"></i><span>من</span><input type="date" x-model="taxR.from"></label><label class="o-ff"><span>إلى</span><input type="date" x-model="taxR.to"></label></div></div>
     <div class="o-cp-3">
+      <button type="button" @click="printTaxReport()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
+      <button type="button" @click="asPdf(() => printTaxReport())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
       <button type="button" @click="exportTaxReport()" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
     </div>
   </div>

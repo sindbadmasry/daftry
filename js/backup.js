@@ -79,13 +79,14 @@ window.DaftryParts.push(() => ({
         const wb = XLSX.utils.book_new();
         wb.Workbook = { Views: [{ RTL: true }] };
         sheets.forEach(sh => {
-          const top = [[this.shopName + (title ? ' — ' + title : '')], ['تاريخ التصدير', this.fmtDate(new Date())], []];
-          const ws = XLSX.utils.aoa_to_sheet(top.concat([sh.head], sh.rows));
-          ws['!cols'] = sh.head.map((h, j) => ({ wch: Math.min(45, Math.max(String(h).length + 2, ...sh.rows.slice(0, 200).map(r => String(r[j] === undefined ? '' : r[j]).length + 2))) }));
+          const top = [[this.shopName + (title ? ' — ' + title : '')], ['تاريخ التصدير', this.fmtDate(new Date())]].concat(sh.info || [], [[]]), body = (sh.head ? [sh.head] : []).concat(sh.rows), look = body.slice(0, 200);
+          const ws = XLSX.utils.aoa_to_sheet(top.concat(body)), len = v => String(v === undefined || v === null ? '' : v.v !== undefined ? this.fmt(v.v) : v).length + 2;
+          // السطر اللي فيه خلية واحدة (عنوان أو ملاحظة) مايوسّعش العمود
+          ws['!cols'] = Array.from({ length: Math.max(1, ...look.map(r => r.length)) }, (_, j) => ({ wch: Math.min(45, Math.max(6, ...look.filter(r => r.length > 1 || sh.head).map(r => len(r[j])))) }));
           XLSX.utils.book_append_sheet(wb, ws, String(sh.name).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31));
         });
         const blob = new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-        const name = 'daftry-' + file + '_' + this.today() + '.xlsx';
+        const name = /[^\x20-\x7e]/.test(file) ? file + ' ' + this.today() + '.xlsx' : 'daftry-' + file + '_' + this.today() + '.xlsx';
         this.download(blob, name);
         return name;
       } catch (e) { this.notify(e.message || 'تعذر التصدير', 'error'); }

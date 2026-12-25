@@ -116,7 +116,7 @@
     <!-- أعمار الديون -->
     <section class="o-pn">
       <header class="o-pn-h"><h2>أعمار الديون</h2><small>اللي لينا عند الناس لحد النهارده</small>
-        <span class="o-pn-a" x-show="aging.length"><button type="button" @click="printAging()" class="o-btn o-sml"><i class="fa-solid fa-print"></i> طباعة</button><button type="button" @click="asPdf(() => printAging())" class="o-btn o-sml"><i class="fa-solid fa-file-pdf"></i> PDF</button></span></header>
+        <span class="o-pn-a" x-show="aging.length"><button type="button" @click="printAging()" class="o-btn o-sml"><i class="fa-solid fa-print"></i> طباعة</button><button type="button" @click="asPdf(() => printAging())" class="o-btn o-sml"><i class="fa-solid fa-file-pdf"></i> PDF</button><button type="button" @click="asXls(() => printAging())" class="o-btn o-sml"><i class="fa-solid fa-file-excel"></i> Excel</button></span></header>
       <table class="o-rt stk" x-show="aging.length">
         <thead><tr><th>العميل</th><th class="n">حتى 30 يوم</th><th class="n">31-60</th><th class="n">61-90</th><th class="n">أكثر من 90</th><th class="n">الإجمالي</th><th class="w1"></th></tr></thead>
         <tbody><template x-for="r in aging" :key="r.name"><tr class="go" @click="openLedger('party', r.name)">

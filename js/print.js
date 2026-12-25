@@ -37,8 +37,8 @@ window.DaftryParts.push(() => ({
      * الصف: مصفوفة خلايا، أو { k, c } (k: h عنوان مجموعة، s جمع، t إجمالي). الخلية: نص أو رقم أو { html } أو { t, s } (s عدد الأعمدة).
      * الأعمدة الرقمية بتتعرف لوحدها وبتتحط شمال. cls للي محتاج شكل خاص: x مسلسل، blank خانة فاضية للكتابة، r نص */
     docHtml(o) {
-      // التاريخ يفضل 2026-12-25 حتى لو قبله كلام عربي
-      const e = v => this.escape(v).replace(/(^|[^\d-])(\d{4}-\d\d(?:-\d\d)?)(?![\d-])/g, '$1\u200e$2'), str = v => v === null || v === undefined || v === false ? '' : typeof v === 'number' ? this.fmt(v) : v.t !== undefined ? str(v.t) : String(v);
+      if (this._xls) { this._xls.push(o); return ''; }
+      const e = v => this.docEsc(v), str = v => v === null || v === undefined || v === false ? '' : typeof v === 'number' ? this.fmt(v) : v.t !== undefined ? str(v.t) : String(v);
       // علامة السالب تفضل على شمال الرقم جوه النص العربي
       const cell = v => v && v.html !== undefined ? v.html : e(str(v)).replace(/^\s*([-−+])\s?(?=[\d,.])/, '\u200e$1');
       const isNum = v => typeof v === 'number' || (!!v && v.html === undefined && /^[-−+\s]*[\d,.]+(\s?(%|ج|طن|كجم|ج\/طن|ج\/كجم|يوم))?$/.test(str(v).trim()) && !/^\d{4}-\d\d/.test(str(v)));
@@ -62,13 +62,17 @@ window.DaftryParts.push(() => ({
         + (o.sign ? `<div class="sign">${o.sign.map(x => `<span>${e(x)}</span>`).join('')}</div>` : '');
       return o.cls ? `<div class="${o.cls}">${html}</div>` : html;
     },
+    // التاريخ يفضل 2026-12-25 حتى لو قبله كلام عربي، ولو فيه تاريخين جنب بعض كل واحد يفضل في مكانه
+    docEsc(v) { return this.escape(v).replace(/(^|[^\d-])(\d{4}-\d\d(?:-\d\d)?(?: \d\d:\d\d)?)(?![\d-])/g, '$1\u200e$2\u200f'); },
+    docLines(a) { return { html: a.map(t => this.docEsc(t)).join('<br>') }; },
     docRange(from, to) { return !from && !to ? 'كل الفترات' : (from ? 'من ' + this.fmtDate(from) : 'من البداية') + ' ' + (to ? 'إلى ' + this.fmtDate(to) : 'لحد النهارده'); },
     /* سطر أسفل كل صفحة: الشركة وتليفونها، ووقت الإصدار، ورقم الصفحة */
     printFoot() {
       const d = new Date();
-      return { co: [this.shopName, this.setting('Shop_Phone', '')].filter(Boolean).join(' · '), at: 'صدر ' + this.today() + ' ' + this.pad(d.getHours()) + ':' + this.pad(d.getMinutes()) + ' · ' + this.user.username };
+      return { co: [this.shopName, this.setting('Shop_Phone', '')].filter(Boolean).join(' · '), at: 'صدر \u200e' + this.today() + ' ' + this.pad(d.getHours()) + ':' + this.pad(d.getMinutes()) + '\u200f · ' + this.user.username };
     },
     printHtml(title, body) {
+      if (this._xls) return this.exportExcel(this.safeName(title), this.docSheets(this._xls), title);
       if (this._pdfNext) { this._pdfNext = false; return this.makePdf(title, body); }
       const F = this.printFoot(), q = v => '"' + String(v).replace(/["\\\n<>]/g, ' ') + '"', ft = "font:400 9px 'Cairo',Tahoma,sans-serif;color:#6b7280";
       const css = this.printCss('body') + `body{padding:20px;max-width:800px;margin:auto}
@@ -89,6 +93,37 @@ window.DaftryParts.push(() => ({
 
     /* ---------- ملف PDF ملون للمشاركة (واتساب وغيره) ---------- */
     asPdf(fn) { this._pdfNext = true; try { fn(); } finally { this._pdfNext = false; } },
+    /* نفس المستند كملف Excel: كل مستند في ورقة، وجداوله تحت بعض زي المطبوع، والأرقام أرقام تتجمع مش نص */
+    asXls(fn) { this._xls = []; try { fn(); } finally { this._xls = null; } },
+    docSheets(docs) {
+      const units = this.uniq(['%', 'ج', 'طن', 'كجم', 'يوم'].concat(this.materials.map(m => String(m.Unit || '').trim()))).filter(Boolean), names = {};
+      const plain = h => { const d = document.createElement('div'); d.innerHTML = String(h).replace(/<br\s*\/?>/g, ' · '); return d.textContent; };
+      const text = v => v === null || v === undefined || v === false ? '' : v.html !== undefined ? plain(v.html) : v.t !== undefined ? text(v.t) : typeof v === 'number' ? v : String(v).replace(/[\u200e\u200f]/g, '');
+      // «1,250.5 طن» بتتكتب رقم 1250.5 وشكله «طن». أرقام من غير فاصلة ولا وحدة برا أعمدة الأرقام (رقم شيك، تليفون) تفضل زي ما هي
+      const cell = (v, n) => {
+        const t = text(v), m = typeof t === 'number' ? ['', '', String(this.round(t)), ''] : n && t.match(/^\s*([-−+]?)\s?([\d,]*\d(?:\.\d+)?)\s?(\D*)$/), u = m ? m[3].trim() : '';
+        if (!m || (u && !units.includes(u)) || (n === 'auto' && typeof t !== 'number' && !u && !/[,.]/.test(m[2]))) return t;
+        const x = Number(m[2].replace(/,/g, '')) * (m[1] && m[1] !== '+' ? -1 : 1), dec = Math.min((m[2].split('.')[1] || '').length, 3);
+        return { t: 'n', v: u === '%' ? Math.round(x * 1e4) / 1e6 : x, z: '#,##0' + (dec ? '.' + '0'.repeat(dec) : '') + (u === '%' ? '%' : u ? ' "' + u.replace(/"/g, '') + '"' : '') };
+      };
+      return docs.map(o => {
+        const rows = [], gap = () => { if (rows.length) rows.push([]); }, info = (o.info || []).filter(x => x && text(x[1]) !== '').map(([l, v]) => [l, cell(v, 'auto')]);
+        if (o.party && o.party.n) info.unshift([o.party.l, o.party.n].concat((o.party.x || []).filter(Boolean).map(text)));
+        (o.tables || []).filter(Boolean).forEach(T => {
+          gap();
+          if (T.t) rows.push([T.t]);
+          [].concat(T.note || []).filter(Boolean).forEach(n => rows.push([text(n)]));
+          if (!T.rows.length) { if (T.none) rows.push([T.none]); return; }
+          if (T.head) rows.push(T.head.slice());
+          T.rows.forEach(r => rows.push((r.c || r).reduce((a, v) => { const c = (T.cls || [])[a.length]; return a.concat([cell(v, c ? c === 'n' : 'auto')], Array((v && v.s > 1 ? v.s : 1) - 1).fill('')); }, [])));
+        });
+        if ((o.tot || []).some(Boolean)) { gap(); o.tot.filter(Boolean).forEach(([l, v]) => rows.push([l, cell(v, 'auto')])); }
+        if ((o.notes || []).some(Boolean)) { gap(); o.notes.filter(Boolean).forEach(n => rows.push([text(n)])); }
+        // اسم الورقة: رقم المستند لو في الملف كذا مستند
+        const base = String(docs.length > 1 && o.no || o.title).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 28), k = names[base] = (names[base] || 0) + 1;
+        return { name: k > 1 ? base + ' ' + k : base, info: (o.no ? [[o.title, text(o.no)]] : []).concat(info), rows };
+      });
+    },
     async makePdf(title, body) {
       if (this.loading) return;
       if (!document.getElementById('pdfStyle')) {

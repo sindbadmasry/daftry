@@ -46,6 +46,16 @@ window.DaftryParts.push(() => ({
     rows.forEach(r => { r.vsExt = r.owner === 'شركة' && extAvg && r.perTon ? this.round(r.perTon - extAvg) : null; });
     return { rows: rows.sort((a, b) => b.kg - a.kg), extAvg: this.round(extAvg) };
   },
+  vehVs(r) { return r.vsExt === null ? '' : r.vsExt > 0 ? 'أغلى من الخارجي بـ ' + this.fmt(r.vsExt) : 'أوفر من الخارجي بـ ' + this.fmt(-r.vsExt); },
+  printVehicles() {
+    const V = this.vehicleReport, R = V.rows, S = k => this.round(R.reduce((s, r) => s + this.num(r[k]), 0), 3);
+    this.printHtml('تقرير النقل', this.docHtml({
+      title: 'تقرير النقل', info: [['الفترة', this.docRange(this.veh.from, this.veh.to)], ['متوسط الطن بالخارجي', V.extAvg && this.fmt(V.extAvg) + ' ج']],
+      tables: [{ none: 'مفيش نقلات في الفترة دي', head: ['العربية', 'الملكية', 'نقلات', 'طن', 'التكلفة', 'الطن بكام', 'المقارنة'], cls: ['r', 'r', 'n', 'n', 'n', 'n', 'r'],
+        rows: R.map(r => [r.name, r.owner === 'شركة' ? 'ملك الشركة' : r.owner === 'خارجي' ? 'خارجية' : '', r.trips, r.tons, r.cost, r.perTon || '—', this.vehVs(r)]).concat(R.length ? [{ k: 't', c: [{ t: 'الإجمالي', s: 2 }, S('trips'), S('tons'), S('cost'), { t: '', s: 2 }] }] : []) }],
+      notes: ['التكلفة = أجرة النقل في الفواتير + مصاريف العربية (سولار، سواق، صيانة) اللي اتسجلت عليها.']
+    }));
+  },
 
   /* ---------- ربحية العملاء والموردين ---------- */
   openProfit() { this.prof = { show: true, tab: 'c', from: this.thisMonth().slice(0, 4) + '-01-01', to: '', q: '' }; },
@@ -89,6 +99,20 @@ window.DaftryParts.push(() => ({
         trTon: r.kg ? this.round(r.tr / (r.kg / 1000)) : 0, days: this.payDays(r.name, sale ? 'c' : 's'), bal: this.round(this.partyBalance(r.name)) };
     }).filter(r => !this.prof.q || r.name.includes(this.prof.q)).sort((a, b) => sale ? b.net - a.net : b.total - a.total);
   },
+  printProfit() {
+    const sale = this.prof.tab === 'c', R = this.profitRows, title = sale ? 'ربحية العملاء' : 'تقييم الموردين';
+    const S = k => this.round(R.reduce((s, r) => s + this.num(r[k]), 0)), days = v => v === null ? '—' : v + ' يوم', T = S('total');
+    const total = !R.length ? [] : [{ k: 't', c: sale ? ['الإجمالي', S('tons'), T, S('wo') || '—', S('net'), (T ? this.round(S('net') / T * 100, 1) : 0) + '%', '', S('bal')] : ['الإجمالي', S('tons'), T, { t: '', s: 5 }] }];
+    this.printHtml(title, this.docHtml({
+      title, info: [['الفترة', this.docRange(this.prof.from, this.prof.to)], ['بحث عن', this.prof.q], [sale ? 'عدد العملاء' : 'عدد الموردين', R.length]],
+      tables: [Object.assign({ none: 'مفيش فواتير في الفترة دي' }, sale ? { head: ['العميل', 'أطنان', 'مبيعات', 'خصم/معدوم', 'صافي الربح', 'هامش', 'بيسدد بعد', 'رصيده'], cls: ['r', 'n', 'n', 'n', 'n', 'n', 'n', 'n'],
+        rows: R.map(r => [r.name, r.tons, r.total, r.wo || '—', r.net, r.margin + '%', days(r.days), r.bal || '—']).concat(total) }
+        : { head: ['المورد', 'أطنان', 'مشتريات', 'متوسط الطن', 'مقارنة بالباقيين', 'شوائب', 'نقل الطن', 'بندفع له بعد'], cls: ['r', 'n', 'n', 'n', 'n', 'n', 'n', 'n'],
+          rows: R.map(r => [r.name, r.tons, r.total, r.perTon || '—', this.profIdx(r), r.impurity + '%', r.trTon || '—', days(r.days)]).concat(total) })],
+      notes: [sale ? 'صافي الربح = المبيعات − تكلفتها − الخصم المسموح والديون المعدومة. «بيسدد بعد» = متوسط الأيام من الفاتورة لحد ما فلوسها اتحصلت.' : '«مقارنة بالباقيين» = سعره قصاد متوسط سعر نفس الأصناف عند كل الموردين في الفترة. «شوائب» = خصم الوزن من بضاعته.']
+    }));
+  },
+  profIdx(r) { return r.idx === null ? '—' : r.idx > 0 ? 'أغلى ' + r.idx + '%' : r.idx < 0 ? 'أرخص ' + (-r.idx) + '%' : 'زي المتوسط'; },
   exportProfit() {
     const sale = this.prof.tab === 'c', R = this.profitRows;
     const head = sale ? ['العميل', 'الفواتير', 'أطنان', 'المبيعات', 'التكلفة', 'مجمل الربح', 'خصم وديون معدومة', 'صافي الربح', 'الهامش %', 'متوسط أيام التحصيل', 'عليه دلوقتي']
@@ -108,6 +132,15 @@ window.DaftryParts.push(() => ({
     const days = new Date(+month.slice(0, 4), +month.slice(5, 7), 0).getDate(), passed = month === this.thisMonth() ? new Date().getDate() : days;
     return cats.map(c => { const b = this.num(B[c]), s = this.round(spent[c] || 0); return { cat: c, budget: b, spent: s, pct: b ? Math.round(s / b * 100) : null, left: b ? this.round(b - s) : null, pace: b && passed < days ? this.round(s / passed * days) : null }; })
       .sort((a, b) => (b.pct === null ? -1 : b.pct) - (a.pct === null ? -1 : a.pct) || b.spent - a.spent);
+  },
+  budgetText(r) { return r.budget ? (r.pct >= 100 ? 'عدّى الميزانية بـ ' + this.fmt(-r.left) : 'فاضل ' + this.fmt(r.left)) + (r.pace && r.pace > r.budget && r.pct < 100 ? ' — بالمعدل ده هيوصل ' + this.fmt(r.pace) : '') : 'من غير ميزانية'; },
+  printBudgets() {
+    const R = this.budgetRows(this.bud.month), S = k => this.round(R.reduce((s, r) => s + this.num(r[k]), 0));
+    this.printHtml('ميزانية المصروفات', this.docHtml({
+      title: 'ميزانية المصروفات', no: 'شهر ' + this.bud.month, info: [['عدد البنود', R.length], ['عدّى الميزانية', R.filter(r => r.pct >= 100).length + ' بند'], ['حتى', this.today()]],
+      tables: [{ none: 'مفيش مصروفات ولا ميزانية للشهر ده', head: ['البند', 'اتصرف', 'الميزانية', 'النسبة', 'الموقف'], cls: ['r', 'n', 'n', 'n', 'r'],
+        rows: R.map(r => [r.cat, r.spent, r.budget || '—', r.budget ? r.pct + '%' : '—', this.budgetText(r)]).concat(R.length ? [{ k: 't', c: ['الإجمالي', S('spent'), S('budget') || '—', '', ''] }] : []) }]
+    }));
   },
   get budgetNow() { return this.budgetRows(this.thisMonth()); },
   openBudgets() { this.bud = { show: true, month: this.thisMonth(), edit: null }; },

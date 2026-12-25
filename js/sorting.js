@@ -323,4 +323,16 @@ window.DaftryParts.push(() => ({
       };
     },
     get sortReport() { return this.sortReportOf(this.srep.id); },
+    printSortReport() {
+      if (!this.srep.id) return this.notify('مفيش خلطة مخصصة للفرز', 'error');
+      const r = this.sortReport, u = r.unit, q = v => this.qtyT(v, u), both = (a, b) => [q(a), b];
+      this.printHtml('كشف فرز ' + r.name, this.docHtml({
+        title: 'كشف فرز', no: r.name, info: [['الفترة', this.docRange(this.filter.from, this.filter.to)], ['نسبة الاستخراج', r.stQty ? r.pct + '%' : 'بعد أول تصفية'], ['الهالك', r.stQty && r.wastePct + '%'], [r.gain >= 0 ? 'مكسب الفرز' : 'خسارة الفرز', this.fmt(Math.abs(r.gain)) + ' ج']],
+        tables: [{ head: ['البيان', 'الكمية', 'القيمة'], cls: ['r', 'n', 'n'], rows: [['مشتريات'].concat(both(r.buyQty, r.buyValue)), ['المستخلص (' + r.exCount + ' عملية)', '—', r.exValue], r.sellQty && ['بيع خلطة زي ما هي'].concat(both(r.sellQty, r.sellValue)),
+          ['لسه ما اتصفاش'].concat(both(r.remQty, r.remValue)), ['مستخلص من آخر تصفية'].concat(both(r.pending.qty, r.pending.value)), { k: 't', c: [{ t: 'لسه ما رجعش', s: 2 }, Math.max(r.remValue - r.pending.value + r.pending.gain, 0)] }].filter(Boolean) },
+          { t: 'الأصناف المستخلصة', none: 'مفيش استخلاص في الفترة دي', head: ['الصنف', 'الكمية', 'القيمة'], cls: ['r', 'n', 'n'], rows: r.outputs.map(o => [o.name, this.qtyT(o.qty, o.unit), this.round(o.value)]) },
+          { t: 'التصفيات', none: 'مفيش تصفيات في الفترة دي', head: ['التاريخ', 'اتفرز', 'مستخلص', 'استخراج', 'هالك', 'التكلفة', 'القيمة', 'مكسب / خسارة'], cls: ['r', 'n', 'n', 'n', 'n', 'n', 'n', 'n'],
+            rows: r.settlements.map(s => [this.fmtDate(s.Date), q(s.Qty), q(s.Out_Qty), this.stPct(s) + '%', q(this.num(s.Qty) - this.num(s.Out_Qty)), this.num(s.Cost), this.num(s.Out_Value), this.num(s.Gain)]) }]
+      }));
+    }
 }));
