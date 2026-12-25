@@ -2,8 +2,9 @@ window.DaftryParts.push(() => ({
     /* ---------- تعديل أي سجل (للمدير) ---------- */
     deleteActionOf(type) { return { inv: 'deleteInvoice', tx: 'deleteTransaction', move: 'deleteStockMove', pay: 'deletePayment', exp: 'deleteExpense', adv: 'deleteAdvance', ct: 'deleteCashTransfer', pt: 'deletePartyTransfer', wtx: 'deleteWorkerTx', sort: 'deleteSort', ex: 'deleteExtract', ptx: 'deletePartnerTx', cc: 'deleteCashCount', wo: 'deleteWriteOff', fat: 'deleteAssetTx' }[type]; },
     openEdit(ref) {
-      const r = ref.rec;
+      const r = ref.rec, ic = this.icLinked(ref.type, r);
       this.ledger.show = false;
+      if (ic) return this.openIc(ic);
       if (ref.type === 'inv') this.openInvoice(r.Type, null, r);
       else if (ref.type === 'move') this.openMoveModal(r.Type, null, r);
       else if (ref.type === 'pay') this.openPaymentModal(r.Type, '', '', r);
@@ -289,6 +290,8 @@ window.DaftryParts.push(() => ({
       this.waOpen(this.partyPhone(name), text);
     },
     confirmDelete(action, id, message, key = 'id') {
+      const ic = (action === 'deleteInvoice' || action === 'deletePayment') && this.icLinked('inv', { ID: id });
+      if (ic) return this.deleteIc(ic);
       this.confirmAction(message, () => this.run(action, { [key]: id }, 'تم الحذف'));
     },
 

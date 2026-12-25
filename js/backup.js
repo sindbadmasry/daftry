@@ -120,7 +120,7 @@ window.DaftryParts.push(() => ({
         if (exs.length || f === 'sort') {
           const lines = [];
           exs.forEach(b => b.lines.forEach(l => lines.push([this.xd(b.Date), this.whName(b.Warehouse_ID), b.Source_Name, l.Material_Name, this.xq(l.Qty, this.unitOf(l.Material_ID)), this.unitT(this.unitOf(l.Material_ID))]
-            .concat(money ? [this.xn(l.Price), this.xn(l.Value), this.xn(l.Gain)] : [], [b.Settle_ID ? 'اتصفى' : 'مفتوح', b.Notes || '', b.User || '']))));
+            .concat(money ? [this.xp(l.Price, this.unitOf(l.Material_ID)), this.xn(l.Value), this.xn(l.Gain)] : [], [b.Settle_ID ? 'اتصفى' : 'مفتوح', b.Notes || '', b.User || '']))));
           sheets.push({ name: 'الاستخلاص', head: ['التاريخ', 'المخزن', 'الخلطة', 'الصنف', 'الكمية', 'الوحدة'].concat(money ? ['السعر', 'القيمة', 'مكسب مبكر'] : [], ['الحالة', 'ملاحظات', 'المستخدم']), rows: lines });
         }
         const sts = money ? (this.data.Settlements || []).filter(s => this.inRange(s.Date) && this.inWh(s.Warehouse_ID)).sort(this.byDateDesc) : [];
@@ -331,6 +331,7 @@ window.DaftryParts.push(() => ({
       this.restoreW.show = false;
       this.notify('تم استرجاع النسخة بنجاح');
       await this.fetchData();
+      if (this.companies.length > 1) await this.loadAllCos();
       this.refreshSnaps();
     },
 }));

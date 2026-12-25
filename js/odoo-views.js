@@ -460,7 +460,7 @@ window.DaftryParts.push(() => ({
     this.rowPop = { show: true, k: k || '', x: Math.max(8, Math.min(r.left, window.innerWidth - 232)), y: up ? r.top - h : Math.min(r.bottom + 2, Math.max(8, window.innerHeight - h)), items };
   },
   rowPopRun(it) { this.rowPop.show = false; it.run(); },
-  vwPage(d) { const v = this.vw; if (v.rec) { const i = this.vwInfo.idx + d, L = DO.last.rows; if (L.length) { const x = L[(i + L.length) % L.length]; v.rec = x.k; v.tab = 0; } return; } v.page = (v.page + d + this.vwInfo.pages) % this.vwInfo.pages; this.vwTop(); },
+  vwPage(d) { const v = this.vw; if (v.rec) { const i = this.vwInfo.idx + d, L = DO.last.rows; if (L.length) { const x = L[(i + L.length) % L.length]; if (x.k !== v.rec) { HIST.swap = true; v.rec = x.k; v.tab = 0; } } return; } v.page = (v.page + d + this.vwInfo.pages) % this.vwInfo.pages; this.vwTop(); },
   vwType(t) { const v = this.vw; v.type = t; v.rec = ''; v.page = 0; this.vwMenu = ''; this.rowPop.show = false; DO.mem[v.act] = Object.assign({}, DO.mem[v.act], { type: t }); },
 
   /* ---------- جديد وقايمة الأدوات ---------- */

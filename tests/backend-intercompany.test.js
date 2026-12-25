@@ -115,4 +115,14 @@ const cust=N.c('saveParty',{Name:'عميل ضريبي',Kind:'عميل'}).id;N.c(
 N.c('saveInvoice',{Type:'بيع',Party:'عميل ضريبي',Tax_Rate:14,Paid:0,lines:[{Material_ID:N.mat('حديد').ID,Qty:1,Unit_Price:100}]});
 N.c('saveParty',{ID:cust,Name:'اسم جديد',Kind:'عميل'});
 eq('rename carries tax rows',N.rows('Taxes').map(t=>t.Party),['اسم جديد']);
+// ---------- رقم الشركة اتغيّر بعد استرجاع نسختها في شركة جديدة ----------
+const G1=mk(),set=(o,k)=>(o.rows('Settings').find(z=>z.Key===k)||{}).Value||'';
+G1.c('saveInterCompany',{ID:'IC-250111000000-1',Kind:'cash',Side:'in',Own_ID:'g1',Peer_ID:'old',Peer_Name:'الفرع',Amount:500});
+eq('company remembers its own id',[set(G1,'Company_ID'),set(G1,'Company_Was')],['g1','']);
+eq('peer moved: transfers and party follow',[G1.c('relinkCompany',{Own_ID:'g1',map:{old:'new'}}).moved,G1.rows('InterCompany')[0].Peer_ID,G1.rows('Parties').filter(z=>z.Company_ID).map(z=>[z.Name,z.Company_ID]),set(G1,'Company_Was')],[1,'new',[['الفرع','new']],'']);
+G1.c('relinkCompany',{Own_ID:'g2'});G1.c('relinkCompany',{Own_ID:'g3'});G1.c('relinkCompany',{Own_ID:'g3'});
+eq('own id moved: old ids kept',[set(G1,'Company_ID'),set(G1,'Company_Was')],['g3','g1,g2']);
+eq('new transfers use the same party',[G1.c('saveInterCompany',{ID:'IC-250111000000-2',Kind:'cash',Side:'in',Own_ID:'g3',Peer_ID:'new',Peer_Name:'الفرع',Amount:20}).party,G1.rows('Parties').filter(z=>z.Company_ID).length],['الفرع',1]);
+eq('ids are never copied to another company',(()=>{const Z=mk();Z.c('importMaster',{materials:[],parties:[],settings:{Company_ID:'g3',Company_Was:'g1',Tax_On:'نعم'},prices:true});return [set(Z,'Company_ID'),set(Z,'Company_Was'),set(Z,'Tax_On')];})(),['','','نعم']);
+
 console.log('\n'+ok+' passed, '+fail+' failed');process.exit(fail?1:0);

@@ -62,7 +62,7 @@ window.DaftryParts.push(() => ({
     DO.fns = [];
     if (!C.length) { this.grpHtml = '<p class="o-none">مفيش شركات تقدر تشوف أرقامها</p>'; return; }
     const prev = raw.grpPrev(), G0 = prev ? raw.grpCalc(prev[0], prev[1]) : null;
-    const cell = (v, cls, fn) => '<td class="n' + (cls || '') + (v < 0 ? ' neg' : '') + '">' + (fn ? '<button type="button"' + DO.fn(fn) + '>' + e(fmt(v)) + '</button>' : v ? e(fmt(v)) : '<span class="o-nil">—</span>') + '</td>';
+    const cell = (v, cls, fn) => '<td class="n' + (cls || '') + (v < 0 ? ' neg' : '') + '">' + (!v ? '<span class="o-nil">—</span>' : fn ? '<button type="button"' + DO.fn(fn) + '>' + e(fmt(v)) + '</button>' : e(fmt(v))) + '</td>';
     // الأرقام الكبيرة
     const kpi = (k, l, cmp) => { const v = G.tot[k], p = cmp && G0 ? G0.tot[k] : 0, g = p ? Math.round((v - p) / Math.abs(p) * 100) : null, d = g !== null && Math.abs(g) < 1000 ? g : null; return '<div class="o-kpi"><b>' + e(fmt(v)) + '</b><small>' + l + '</small>' + (cmp && G0 && d !== null ? '<em class="' + (d >= 0 ? 'o-green' : 'o-red') + '"><i class="fa-solid ' + (d >= 0 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down') + '"></i> <bdi dir="ltr">' + (d > 0 ? '+' : '') + d + '%</bdi> <span>عن الفترة اللي قبلها</span></em>' : '') + '</div>'; };
     let html = '<div class="o-kpis grp-kpis">' + kpi('sell', 'مبيعات المجموعة', 1) + kpi('net', 'صافي الربح', 1) + kpi('cash', 'النقدية') + kpi('stock', 'البضاعة') + kpi('rec', 'لينا') + kpi('pay', 'علينا') + '</div>';

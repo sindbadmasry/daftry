@@ -170,6 +170,7 @@ function runAction_(action, data, user) {
     saveInterCompany:   admin(() => saveInterCompany_(data, user)),
     deleteInterCompany: admin(() => deleteInterCompany_(data, user)),
     linkCompanyParty:   admin(() => linkCompanyParty_(data)),
+    relinkCompany:      admin(() => relinkCompany_(data)),
     importMaster:       admin(() => importMaster_(data, user)),
     saveCashCount:      admin(() => saveCashCount_(data, user)),
     deleteCashCount:    admin(() => deleteById_('CashCounts', data.id, user)),
@@ -1797,6 +1798,31 @@ function linkCompanyParty_(data) {
   if (target) updateRow_('Parties', findById_('Parties', target.ID)._row, { Company_ID: peer });
   return { success: true };
 }
+/* رقم الشركة بيتغيّر لما نسختها الاحتياطية تترجع في شركة جديدة (جهاز تاني، أو من الجهاز لـ Firebase).
+   كل شركة بتحتفظ برقمها (Company_ID) وأرقامها القديمة (Company_Was) جوه بياناتها، فالشركات الشقيقة بتتعرف على بعض بعد النقل */
+function ownId_(id) {
+  id = clean_(id);
+  const was = clean_(settingValue_('Company_ID'));
+  if (!id || was === id) return;
+  if (was) {
+    const old = clean_(settingValue_('Company_Was')).split(',').filter(x => x && x !== id && x !== was);
+    saveSetting_('Company_Was', old.concat([was]).join(','));
+  }
+  saveSetting_('Company_ID', id);
+}
+/** map: { الرقم القديم للشركة الشقيقة: رقمها الجديد } — التحويلات والحساب الجاري بيتنقلوا على الرقم الجديد */
+function relinkCompany_(data) {
+  ownId_(data.Own_ID);
+  let moved = 0;
+  Object.keys(data.map || {}).forEach(from => {
+    const to = clean_(data.map[from]);
+    if (!to || to === from) return;
+    const parties = readSheet_('Parties'), p = parties.find(x => clean_(x.Company_ID) === from);
+    if (p && !parties.some(x => clean_(x.Company_ID) === to)) updateRow_('Parties', p._row, { Company_ID: to });
+    readSheet_('InterCompany').filter(r => String(r.Peer_ID) === from).forEach(r => { updateRow_('InterCompany', r._row, { Peer_ID: to }); moved++; });
+  });
+  return { success: true, moved: moved };
+}
 /** صنف الاستلام: بالرقم، أو بالاسم، أو بيتضاف جديد بنفس بيانات الصنف عند اللي بعت */
 function icMaterial_(l, user) {
   if (clean_(l.Material_ID)) {
@@ -1850,6 +1876,7 @@ function saveInterCompany_(data, user) {
   const row = { Date: dateOf_(date), Dir: out ? 'صادر' : 'وارد', Kind: goods ? 'بضاعة' : 'فلوس', Peer_ID: peerId, Peer_Name: peerName, Ref_ID: ref, Amount: amount, Items: items.length ? JSON.stringify(items) : '', Notes: notes };
   if (old) { row.Edited_By = user.username; row.Edited_At = new Date(); updateRow_('InterCompany', icRow_(id)._row, row); }
   else { row.ID = id; row.User = user.username; appendObj_('InterCompany', row); }
+  if (!clean_(settingValue_('Company_ID'))) ownId_(data.Own_ID);
   return { success: true, id: id, ref: ref, amount: amount, party: party };
 }
 function deleteInterCompany_(data, user) {

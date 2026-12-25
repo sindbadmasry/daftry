@@ -28,6 +28,7 @@ window.DaftryParts.push(() => ({
     try {
       if (this.isOffline) await this.unlockLocal();
       await Promise.all(this.companies.filter(c => c.id !== this.company.id && !c.archived && this.sessionOf(c.id)).map(c => this.loadCo(c.id)));
+      await this.icRelink();
     } finally { this.coLoading = false; }
   },
   /* سياق كل شركة مفتوحة وبياناتها متحمّلة. want: admin / seeAll */
@@ -50,12 +51,13 @@ window.DaftryParts.push(() => ({
     void this.coTick; void this.data;
     if (!this.company) return [];
     return this.companies.map(c => {
-      const cur = c.id === this.company.id, u = this.coUser(c.id), x = cur || this.coData(c.id) ? this.coCtx(c.id, true) : null;
-      return { c, id: c.id, cur, on: this.isActive(c), locked: !u, user: u ? u.username : '', role: u ? u.role : c.role || '', admin: !!u && u.role === 'admin', logo: x ? this.logoOf(x) : '', fig: this.coFig(x) };
+      const cur = c.id === this.company.id, u = this.coUser(c.id), x = cur || this.coData(c.id) ? this.coCtx(c.id, true) : null, fig = this.coFig(x);
+      return { c, id: c.id, cur, on: this.isActive(c), locked: !u, user: u ? u.username : '', role: u ? u.role : c.role || '', admin: !!u && u.role === 'admin', logo: x ? this.logoOf(x) : '', has: !!fig, fig: fig || {} };
     }).sort((a, b) => !!a.c.archived - !!b.c.archived || b.cur - a.cur);
   },
   coSub(r) { return [r.locked ? 'محتاجة دخول' : r.user + ' · ' + this.roleName(r.role), r.c.mode === 'cloud' ? 'أونلاين' : 'على الجهاز ده'].join(' · '); },
-  coMenu(r, el) {
+  /* أوامر الكارت المسموح بيها ليه بس */
+  coActs(r) {
     const c = r.c, two = this.companies.filter(z => !z.archived).length > 1, adm = r.admin && !c.archived, items = [];
     const add = (ok, l, i, run, del) => { if (ok) items.push({ l, i, run, del: !!del }); };
     add(adm, 'بيانات الشركة', 'fa-pen', () => this.openCoEd(c));
@@ -69,8 +71,9 @@ window.DaftryParts.push(() => ({
     add(c.mode === 'cloud' && !c.mine && this.companies.length > 1, 'سيب الشركة', 'fa-right-from-bracket', () => this.coLeave(c), true);
     // شركة على الجهاز ومحدش فاكر كلمة مرورها: مدير الشركة المفتوحة يقدر يحذفها
     add(c.mode === 'cloud' ? r.admin && (c.mine || this.isSystemOwner) : r.admin || (r.locked && this.isAdmin), 'حذف نهائي', 'fa-trash', () => this.openCoDel(c), true);
-    this.popAt(el, items, 'co|' + c.id);
+    return items;
   },
+  coMenu(r, el) { this.popAt(el, this.coActs(r), 'co|' + r.id); },
 
   /* ---------- بيانات الشركة على الورق والشاشة ---------- */
   logoOf(x) { const v = String(x.setting('Shop_Logo', '') || ''); return /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : ''; },
@@ -184,7 +187,7 @@ window.DaftryParts.push(() => ({
     const cos = this.coCtxs('admin'), map = new Map(), me = String(this.user.username).toLowerCase();
     cos.forEach((x, i) => (x.data.Users || []).forEach(u => {
       const k = String(u.Username).toLowerCase(); let p = map.get(k);
-      if (!p) map.set(k, p = { u: String(u.Username), me: k === me, n: 0, cells: cos.map(() => null) });
+      if (!p) map.set(k, p = { u: String(u.Username), me: k === me, n: 0, cells: cos.map(() => ({ no: true })) });
       p.cells[i] = { l: this.roleName(u.Role), r: u.Role, wh: u.Role === 'worker' && u.Warehouse_ID ? x.whName(u.Warehouse_ID) : '', off: u.Active === 'لا', own: x.ownerUser === String(u.Username) };
       p.n++;
     }));

@@ -33,17 +33,17 @@
               <template x-if="r.logo"><img :src="r.logo" alt="" class="co-logo"></template>
               <template x-if="!r.logo"><span class="co-av" x-text="coIni(r.c)"></span></template>
               <div><b x-text="r.c.name"></b><small x-text="coSub(r)"></small></div>
-              <button type="button" class="o-ico" @click.stop="coMenu(r, $el)" :aria-label="'أوامر ' + r.c.name" title="أوامر"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+              <button type="button" class="o-ico" x-show="coActs(r).length" @click.stop="coMenu(r, $el)" :aria-label="'أوامر ' + r.c.name" title="أوامر"><i class="fa-solid fa-ellipsis-vertical"></i></button>
             </header>
             <p class="co-badges"><span x-show="r.cur" class="o-badge ob-v">بتشتغل عليها دلوقتي</span><span x-show="r.on && !r.cur" class="o-badge ob-t">معروضة معاها</span><span x-show="r.c.archived" class="o-badge">في الأرشيف</span><span x-show="r.locked" class="o-badge ob-o">مقفولة</span></p>
-            <template x-if="r.fig">
+            <template x-if="r.has">
               <dl>
                 <div><dt>مبيعات الشهر</dt><dd x-text="fmt(r.fig.sales)"></dd></div><div><dt>صافي ربح الشهر</dt><dd dir="ltr" x-text="fmt(r.fig.net)" :class="r.fig.net < 0 ? 'o-red' : ''"></dd></div>
                 <div><dt>النقدية</dt><dd dir="ltr" x-text="fmt(r.fig.cash)" :class="r.fig.cash < 0 ? 'o-red' : ''"></dd></div><div><dt>البضاعة</dt><dd x-text="fmt(r.fig.stock)"></dd></div>
                 <div><dt>لينا</dt><dd x-text="fmt(r.fig.rec)"></dd></div><div><dt>علينا</dt><dd x-text="fmt(r.fig.pay)"></dd></div>
               </dl>
             </template>
-            <template x-if="!r.fig"><p class="co-nofig" x-text="r.locked ? 'ادخل عليها باسم المستخدم وكلمة المرور بتوعها' : r.c.archived ? 'رجّعها من الأرشيف عشان تفتحها' : r.role === 'worker' ? 'دورك فيها موظف: افتحها وسجّل شغلك' : 'جاري تحميل الأرقام...'"></p></template>
+            <template x-if="!r.has"><p class="co-nofig" x-text="r.locked ? 'ادخل عليها باسم المستخدم وكلمة المرور بتوعها' : r.c.archived ? 'رجّعها من الأرشيف عشان تفتحها' : r.role === 'worker' ? 'دورك فيها موظف: افتحها وسجّل شغلك' : 'جاري تحميل الأرقام...'"></p></template>
             <footer x-show="!r.c.archived">
               <button type="button" class="o-btn" :class="r.cur ? '' : 'o-pri'" @click="r.cur ? openLauncher() : pickCo(r.c).then(ok => ok && openLauncher())" x-text="r.locked ? 'دخول' : 'افتح'"></button>
               <label x-show="!r.cur"><input type="checkbox" :checked="r.on" @change="toggleCo(r.c)"> <span x-text="'اعرضها مع «' + company.name + '»'"></span></label>
@@ -64,7 +64,7 @@
           <template x-for="p in coPeople" :key="p.u">
             <tr class="r" tabindex="0" @click="openUsr(p.u)" @keydown.enter="openUsr(p.u)">
               <td class="o-b"><span class="o-usr"><i :style="'--cc:' + CO_COLORS[p.u.length % CO_COLORS.length]" x-text="p.u.slice(0, 1)"></i><span x-text="p.u"></span><small x-show="p.me" class="o-muted">(إنت)</small></span></td>
-              <template x-for="(c, i) in p.cells" :key="i"><td><template x-if="c"><span><span class="o-badge" :class="c.off ? '' : c.r === 'admin' ? 'ob-v' : c.r === 'viewer' ? 'ob-b' : 'ob-g'" x-text="c.off ? 'موقوف' : c.l"></span> <small class="o-muted" x-text="c.own ? 'صاحب الشركة' : c.wh"></small></span></template><template x-if="!c"><span class="o-nil">—</span></template></td></template>
+              <template x-for="(c, i) in p.cells" :key="i"><td><template x-if="!c.no"><span><span class="o-badge" :class="c.off ? '' : c.r === 'admin' ? 'ob-v' : c.r === 'viewer' ? 'ob-b' : 'ob-g'" x-text="c.off ? 'موقوف' : c.l"></span> <small class="o-muted" x-text="c.own ? 'صاحب الشركة' : c.wh"></small></span></template><template x-if="c.no"><span class="o-nil">—</span></template></td></template>
             </tr>
           </template>
         </tbody>

@@ -278,7 +278,9 @@ window.DaftryParts.push(() => ({
     if (!h.on || !this.inApp) return;
     if (h.mute) { h.mute = false; return; }
     const top = h.list[h.i];
-    if (top && top.key === key) { top.snap = snap; return; }
+    const swap = h.swap; h.swap = false;
+    // التقليب بين السجلات (السابق / التالي) نفس الخطوة: الرجوع منه يوصّل للقايمة على طول
+    if (top && (top.key === key || swap)) { top.key = key; top.snap = snap; return; }
     h.list = h.list.slice(0, h.i + 1); h.list.push({ key, snap }); h.i = h.list.length - 1;
     try { history.pushState({ d: h.off + h.i + 1 }, ''); } catch (e) { /* */ }
   },
@@ -314,4 +316,4 @@ window.DaftryParts.push(() => ({
   navReset() { this.nav = []; this.scr = ''; this.launcher = false; this.currentTab = 'home'; this.curAppId = 'board'; this.navOpen = ''; this.sideOpen = false; this.gOpen = false; this.vwMenu = ''; HIST.off += HIST.i + 1; HIST.list = []; HIST.i = -1; }
 }));
 /* الشاشات اللي اتفتحت: برة الكائن التفاعلي عشان ما يعيدش الرسم. off = عدد الخطوات القديمة في تاريخ المتصفح */
-const HIST = { on: false, mute: false, list: [], i: -1, off: 0 };
+const HIST = { on: false, mute: false, swap: false, list: [], i: -1, off: 0 };

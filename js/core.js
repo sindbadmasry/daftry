@@ -29,6 +29,8 @@ function memo(key, src, fn) {
   m.set(key, val);
   return val;
 }
+/* كل النوافذ والفورم زي أول ما البرنامج بيفتح: بترجع كده مع كل شركة، عشان مايفضلش فيها أصناف أو حسابات من الشركة اللي قبلها */
+const FORMS0 = {};
 function niceStep(raw) {
   if (!(raw > 0)) return 1;
   const p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
@@ -160,5 +162,9 @@ function daftryApp() {
     },
   };
   for (const part of window.DaftryParts) Object.defineProperties(app, Object.getOwnPropertyDescriptors(part()));
+  Object.keys(app).forEach(k => {
+    const v = Object.getOwnPropertyDescriptor(app, k).value;
+    if (v && typeof v === 'object' && !Array.isArray(v) && (/Form$/.test(k) || 'show' in v) && !['toast', 'confirmBox'].includes(k)) FORMS0[k] = JSON.stringify(v);
+  });
   return app;
 }

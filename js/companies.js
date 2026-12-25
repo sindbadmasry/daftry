@@ -44,6 +44,7 @@ window.DaftryParts.push(() => ({
     /* فتح شركة: بياناتها من نسخة الجهاز فوراً، وبعدها من القاعدة. opts.keep = يفضل في نفس الشاشة */
     selectCompany(c, opts) {
       opts = opts || {};
+      Object.keys(FORMS0).forEach(k => { this[k] = JSON.parse(FORMS0[k]); });
       this.company = c; this.boot = '';
       this.storageSet(CURRENT_KEY, c.id);
       this.hookCloud(c);
@@ -206,7 +207,7 @@ window.DaftryParts.push(() => ({
         return !!(d && d.value && typeof d.value === 'object' && d.value.show === true);
       });
     },
-    closeForms() { this.openForms.forEach(k => { this[k].show = false; }); this.queueModal = false; this.plusOpen = false; this.permEd = null; },
+    closeForms() { this.openForms.forEach(k => { this[k].show = false; }); this.queueModal = false; this.plusOpen = false; this.permEd = null; this.capReport = false; this.distReport = false; this.partnersReport = false; this.periodView = null; },
     /* سؤال بنعم/لا كـ Promise */
     ask(message, ok) {
       return new Promise(r => {

@@ -23,6 +23,7 @@ DO.icState = (r, c) => {
   const p = root.coCtx(id, true);
   if (!p || !p.seeAll || p.limited || !(p.data.Warehouses || []).length) return 'none';
   const o = DO.icMap(p).get(String(r.ID));
+  if (o && String(o.Peer_ID) !== String(c.company.id)) return 'none';
   if (!o) return (p.data.Periods || []).some(x => p.dateKey(x.Cutoff) >= p.dateKey(r.Date)) ? 'lock' : 'miss';
   return o.Dir !== r.Dir && o.Kind === r.Kind && Math.abs(c.num(o.Amount) - c.num(r.Amount)) < .01 && p.dateKey(o.Date) === c.dateKey(r.Date) ? 'ok' : 'diff';
 };
@@ -122,6 +123,11 @@ window.DaftryParts.push(() => ({
     g.orig = ra ? JSON.parse(JSON.stringify(this.icBuild(g, rec.ID, true))) : null;
     g.show = true;
   },
+  /* فاتورة أو سند مربوط بتحويل بين شركتين: تعديله وحذفه من التحويل نفسه، عشان الشركتين يفضلوا متطابقين */
+  icLinked(type, r) {
+    const id = type === 'exp' || type === 'tax' ? r.Ref_ID : type === 'inv' || type === 'pay' ? r.ID : '';
+    return id && (this.data.InterCompany || []).find(z => String(z.Ref_ID) === String(id)) || null;
+  },
   txWhOf(x, i) { return i.Warehouse_ID || x.mainWh; },
 
   icCheck() {
@@ -151,7 +157,7 @@ window.DaftryParts.push(() => ({
     const a = this.coCtx(f.from, true), b = this.coCtx(f.to, true);
     const day = f.odate && this.dateKey(f.odate) === f.date ? f.odate : f.date === this.today() ? new Date().toISOString() : f.date;
     const base = Object.assign({ ID: id, Kind: f.kind, Date: day, Notes: String(f.notes).trim() }, edit ? { Edit: true } : {});
-    const out = Object.assign({}, base, { Side: 'out', Peer_ID: f.to, Peer_Name: b.company.name }), inn = Object.assign({}, base, { Side: 'in', Peer_ID: f.from, Peer_Name: a.company.name });
+    const out = Object.assign({}, base, { Side: 'out', Own_ID: f.from, Peer_ID: f.to, Peer_Name: b.company.name }), inn = Object.assign({}, base, { Side: 'in', Own_ID: f.to, Peer_ID: f.from, Peer_Name: a.company.name });
     if (f.kind === 'cash') { Object.assign(out, { Amount: this.round(f.amount), Cashbox_ID: f.fcb }); Object.assign(inn, { Amount: this.round(f.amount), Cashbox_ID: f.tcb }); return { out, inn }; }
     out.lines = []; inn.lines = [];
     f.lines.filter(l => l.m).forEach(l => {
@@ -218,6 +224,30 @@ window.DaftryParts.push(() => ({
     this.printHtml('إذن تحويل ' + r.ID, body);
   },
 
+  /* شركة اترجعت من نسخة احتياطية جوه شركة جديدة: رقمها اتغيّر، والتحويلات القديمة لسه بتشاور على الرقم القديم.
+   * كل شركة شايلة أرقامها القديمة في إعداداتها، فبنربط الشقايق ببعض تاني من غير ما المستخدم يعمل حاجة */
+  async icRelink() {
+    if (this.readMode && this.readMode.on) return;
+    const Z = this.coCtxs('admin').map(x => {
+      const own = String(x.setting('Company_ID', '') || ''), was = String(x.setting('Company_Was', '') || '').split(',').concat(own).filter(i => i && i !== x.company.id);
+      const peers = [...new Set((x.data.InterCompany || []).map(r => String(r.Peer_ID)).concat((x.data.Parties || []).map(p => String(p.Company_ID || '')).filter(Boolean)))];
+      return { id: x.company.id, mode: x.company.mode, own, was, peers };
+    });
+    for (const z of Z) {
+      const map = {}, me = z.was.concat(z.id), knows = q => q.peers.some(i => me.includes(i));
+      z.peers.forEach(p => {
+        const live = !!this.coById(p), P = Z.find(q => q.id === p);
+        if (P && P.peers.includes(z.id)) return; // الاتنين شايفين بعض: الربط سليم
+        // الشقيقة القديمة لسه موجودة (نسخة منها اتنقلت بس): بنتربط باللي اتنقلت لو هي كمان شايلة رقمنا
+        let c = Z.filter(q => q !== z && q.was.includes(p)); const sure = c.filter(knows);
+        if (live || sure.length) c = sure;
+        const to = c.find(q => q.mode === z.mode) || c[c.length - 1];
+        if (to && to.id !== p) map[p] = to.id;
+      });
+      if (Object.keys(map).length || (z.peers.length ? z.own !== z.id : z.own && z.own !== z.id)) await this.coRequest(z.id, 'relinkCompany', { Own_ID: z.id, map }, { withData: true });
+    }
+  },
+
   /* ---------- المطابقة: حساب كل شركة عند التانية لازم يطلع متعاكس ---------- */
   async openIcMatch() {
     this.loading = true; await this.loadAllCos(); this.loading = false;
@@ -256,7 +286,7 @@ window.DaftryParts.push(() => ({
   /* تحويل متسجل في شركة وناقص في التانية: نسجّل الناقص بنفس البيانات */
   async icComplete(p) {
     const r = p.r, have = this.coCtx(p.co, true), peer = String(r.Peer_ID), miss = this.coCtx(peer, true), goods = r.Kind === 'بضاعة', side = r.Dir === 'صادر' ? 'in' : 'out';
-    const d = { ID: r.ID, Side: side, Kind: goods ? 'goods' : 'cash', Peer_ID: p.co, Peer_Name: have.company.name, Date: r.Date, Notes: r.Notes || '' };
+    const d = { ID: r.ID, Side: side, Kind: goods ? 'goods' : 'cash', Own_ID: peer, Peer_ID: p.co, Peer_Name: have.company.name, Date: r.Date, Notes: r.Notes || '' };
     if (goods) {
       const inv = DO.invMap(have).get(String(r.Ref_ID)); d.Warehouse_ID = miss.mainWh; if (inv) { d.Truck_No = inv.Truck_No; d.Driver = inv.Driver; }
       d.lines = DO.icItems(r).map((it, i) => {
