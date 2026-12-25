@@ -27,6 +27,7 @@ window.DaftryParts.push(() => ({
     },
     confirmAction(message, fn, ok) { this.confirmBox = { show: true, message, fn, ok: ok || '' }; },
     runConfirm() { const fn = this.confirmBox.fn; this.confirmBox.show = false; if (fn) fn(); },
+    cancelConfirm() { const no = this.confirmBox.no; this.confirmBox.show = false; if (no) no(); },
     escape(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
     dateParam(d) { return d === this.today() ? '' : d; },
     /* عند التعديل: لو اليوم لم يتغير نحتفظ بالوقت الأصلي */
@@ -46,23 +47,18 @@ window.DaftryParts.push(() => ({
       return res;
     },
     async callApiRaw(action, data = {}, url, opts = {}) {
-      if (!url && this.isCloud) {
-        if (!this.cloudReady) return { success: false, error: 'إعدادات Firebase غير موجودة على هذا الجهاز. افتح رابط الدعوة مرة أخرى' };
-        try {
-          const res = await this.cloudEngine().request({ action, data, token: this.token, ref: opts.ref || '', withData: !!opts.withData, fresh: !!opts.fresh });
-          this.online = !(res && res.offline);
-          if (res && res.authError) { this.notify(res.error, 'error'); this.logout(); }
-          return res;
-        } catch (e) { return { success: false, error: 'خطأ في الاتصال بـ Firebase: ' + (e.message || e) }; }
-      }
-      if (!url && this.isOffline) {
-        try {
-          const res = await DaftryLocal.engine(this.company.id).request({ action, data, token: this.token, ref: opts.ref || '', withData: !!opts.withData });
-          if (res && res.authError) { this.notify(res.error, 'error'); this.logout(); }
-          return res;
-        } catch (e) { return { success: false, error: 'خطأ في قاعدة البيانات المحلية: ' + (e.message || e) }; }
-      }
-      return { success: false, error: 'هذه الشركة على نظام Google Sheets القديم وتم إلغاؤه. استخدم شركة أوفلاين أو أونلاين (Firebase)' };
+      const c = this.company;
+      if (!c || (c.mode !== 'cloud' && c.mode !== 'offline')) return { success: false, error: 'مفيش شركة مفتوحة' };
+      const cloud = c.mode === 'cloud';
+      if (cloud && !this.cloudReady) return { success: false, error: 'إعدادات Firebase غير موجودة على هذا الجهاز' };
+      try {
+        const res = await this.engineOf(c).request({ action, data, token: this.token, ref: opts.ref || '', withData: !!opts.withData, fresh: !!opts.fresh });
+        // البيانات متعلّم عليها شركتها: لو اتنقل لشركة تانية قبل ما ترجع ما تتعرضش مكانها
+        [res, res && res.data].forEach(x => { if (x && typeof x === 'object') Object.defineProperty(x, '__co', { value: c.id, configurable: true }); });
+        if (cloud) this.online = !(res && res.offline);
+        if (res && res.authError && this.company && this.company.id === c.id && !this.isCtx) { if (cloud) this.cloudLost(c.id, res.error); else { this.notify(res.error, 'error'); this.logout(); } }
+        return res;
+      } catch (e) { return { success: false, error: (cloud ? 'خطأ في الاتصال بـ Firebase: ' : 'خطأ في قاعدة البيانات المحلية: ') + (e.message || e) }; }
     },
     uuid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); },
     /* opts.queue: لو انقطع الإنترنت تُحفظ العملية على الجهاز وتُرسل لاحقاً (للإضافات فقط) */
@@ -89,17 +85,25 @@ window.DaftryParts.push(() => ({
     async flushQueue() {
       if (this.flushing || (this.readMode && this.readMode.on) || !this.queue.length || !this.isLoggedIn || this.isOffline) return;
       this.flushing = true;
+      const id = this.company.id, here = () => !!this.company && this.company.id === id;
       let sent = 0, failed = 0;
-      while (this.queue.length) {
+      while (here() && this.queue.length) {
         const it = this.queue[0];
         const res = await this.callApi(it.action, it.data, null, { ref: it.ref });
         if (!res || res.offline || res.authError) break;
+        if (!here()) {
+          // اتنقل لشركة تانية في النص: طابور الشركة دي محفوظ لوحده
+          const q = JSON.parse(this.storageGet(QUEUE_KEY + ':' + id) || '[]').filter(x => x.ref !== it.ref);
+          this.storageSet(QUEUE_KEY + ':' + id, JSON.stringify(q));
+          if (!res.success) this.storageSet(FAILED_KEY + ':' + id, JSON.stringify(JSON.parse(this.storageGet(FAILED_KEY + ':' + id) || '[]').concat([{ ...it, error: res.error || 'خطأ' }])));
+          break;
+        }
         this.queue.shift();
         if (res.success) sent++; else { failed++; this.failedQueue.push({ ...it, error: res.error || 'خطأ' }); }
         this.saveQueue();
       }
       this.flushing = false;
-      if (sent || failed) {
+      if ((sent || failed) && here()) {
         this.notify(failed ? 'تم إرسال ' + sent + ' عملية، و' + failed + ' عملية رفضها الخادم' : 'تم إرسال ' + sent + ' عملية محفوظة', failed ? 'error' : 'ok');
         await this.fetchData();
       }
@@ -113,29 +117,44 @@ window.DaftryParts.push(() => ({
 
     /* ---------- الدخول ---------- */
     async login() {
-      if (!this.company) return;
-      if (!this.isOffline && !this.isCloud) return this.notify('نظام Google Sheets القديم تم إلغاؤه. احذف هذه الشركة من الجهاز وأنشئ شركة جديدة واسترجع فيها نسخة احتياطية', 'error');
-      if (!this.loginForm.username || !this.loginForm.password) return this.notify('أدخل اسم المستخدم وكلمة المرور', 'error');
+      const f = this.loginForm;
+      if (!f.username || !f.password) return this.notify('أدخل اسم المستخدم وكلمة المرور', 'error');
+      if (!this.company || this.isCloud) return this.loginCloud();
       this.loading = true;
-      const res = await this.callApi('login', this.loginForm);
+      const res = await this.callApi('login', f);
       this.loading = false;
-      if (res && res.success) {
-        this.user = res.user; this.token = res.token; this.isLoggedIn = true; this.currentTab = 'home';
-        this.storageSet(this.ck(SESSION_KEY), JSON.stringify({ user: res.user, token: res.token }));
-        this.loginForm.password = '';
-        await this.fetchData();
-        this.flushQueue();
-        this.afterLogin();
-      } else {
-        this.notify(res && res.error || 'خطأ في تسجيل الدخول', 'error');
-      }
+      if (!res || !res.success) return this.notify(res && res.error || 'خطأ في تسجيل الدخول', 'error');
+      this.saveSession(this.company.id, res.user, res.token);
+      this.loginForm.password = '';
+      await this.selectCompany(this.company);
     },
-    logout() {
-      if (this.isCloud && this.cloudReady) { try { this.cloudEngine().logout(); } catch (e) {} }
-      this.storageRemove(this.ck(SESSION_KEY));
+    /* حساب واحد لكل الشركات: بعد الدخول بتظهر الشركات اللي مضاف لها */
+    async loginCloud() {
+      if (!this.cloudReady) return;
+      const f = this.loginForm;
+      this.loading = true;
+      const r = await DaftryCloud.signIn(f.username, f.password);
+      if (!r.success) { this.loading = false; return this.notify(r.error || 'خطأ في تسجيل الدخول', 'error'); }
+      f.password = '';
+      this.closeCompany();
+      const ok = await this.refreshCompanies();
+      this.loading = false;
+      if (!ok) { this.boot = 'error'; return; }
+      this.openFirst();
+    },
+    async logout() {
+      if (this.isCloud || this.boot === 'none') {
+        this.clearCloud(); this.boot = 'login';
+        try { await DaftryCloud.signOut(); } catch (e) { /* */ }
+        if (!this.sysMain) this.sysMain = await DaftryCloud.main().catch(() => null);
+        return;
+      }
+      // على الجهاز: خروج من كل الشركات اللي اتفتحت بنفس المستخدم
+      const me = this.user.username;
+      this.localCompanies.forEach(c => { const s = this.sessionOf(c.id); if (s && (s.user.username === me || (this.company && c.id === this.company.id))) this.dropSession(c.id); });
+      this.closeForms();
       this.isLoggedIn = false; this.token = ''; this.user = { username: '', role: '' };
-      this.data = EMPTY_DATA();
-      this.storageRemove(this.ck(CACHE_KEY));
+      this.data = EMPTY_DATA(); this.activeCos = [];
     },
     /* fresh: زرار التحديث — يقرأ من السيرفر مباشرة بدل نسخة الذاكرة */
     async fetchData(fresh) {
@@ -149,14 +168,23 @@ window.DaftryParts.push(() => ({
       else if (res && !res.authError && res.error !== 'no url') this.notify(res.error || 'تعذر تحميل البيانات', 'error');
     },
     applyData(res, cache = true) {
+      if (res && res.__co && this.company && res.__co !== this.company.id) return;
       if (this.readMode && this.readMode.on) cache = false;
       this.data = Object.assign(EMPTY_DATA(), res);
       this.refreshUsage();
       this.settingsForm = { Shop_Name: this.setting('Shop_Name', ''), Shop_Phone: this.setting('Shop_Phone', '') };
       if (this.defaultWh && !this.whById(this.defaultWh)) this.defaultWh = '';
-      const shop = String(this.setting('Shop_Name', '') || '').trim();
-      if (shop && this.company && this.company.name !== shop) { this.company.name = shop; const c = this.companies.find(x => x.id === this.company.id); if (c) c.name = shop; this.saveCompanies(); }
+      if (!(this.readMode && this.readMode.on)) this.syncCompany();
       if (cache && !this.isOffline) { try { localStorage.setItem(this.ck(CACHE_KEY), JSON.stringify({ user: this.user.username, data: res })); } catch (e) {} }
+    },
+
+    /* اسم الشركة ولونها في قايمة الشركات من إعداداتها */
+    syncCompany() {
+      const c = this.company; if (!c) return;
+      const name = String(this.setting('Shop_Name', '') || '').trim() || c.name, color = Number(this.setting('Shop_Color', 0)) || 0;
+      if (name === c.name && color === (Number(c.color) || 0)) return;
+      c.name = name; c.color = color;
+      this.saveCompanies();
     },
 
     /* ---------- مراجع ---------- */

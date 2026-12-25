@@ -1,4 +1,6 @@
-const COMPANIES_KEY = 'daftry_companies', CURRENT_KEY = 'daftry_current';
+const COMPANIES_KEY = 'daftry_companies', CURRENT_KEY = 'daftry_current', ACTIVE_KEY = 'daftry_active';
+/* ألوان الشركات (رقم اللون محفوظ في إعداد Shop_Color) */
+const CO_COLORS = ['#714b67', '#017e84', '#d9822b', '#2f7de1', '#c0392b', '#2e8b57', '#8e44ad', '#b7791f', '#0e7490', '#be185d', '#4b5563', '#1f2d5c'];
 // رابط التطبيق على الويب (للدعوات وفحص التحديثات): من الإعدادات، أو الموقع المفتوح منه الآن، أو GitHub Pages
 const APP_URL = (window.DAFTRY_CONFIG && DAFTRY_CONFIG.appUrl) ||
   (location.protocol === 'https:' && !/^(localhost|127\.)/.test(location.hostname) ? location.origin + location.pathname.replace(/[^/]*$/, '') : 'https://sindbadmasry.github.io/daftry/');
@@ -8,20 +10,23 @@ const XLSX_URL = 'vendor/xlsx.full.min.js';
 const SHEET_LABELS = {
   Warehouses: 'المخازن', Cashboxes: 'الخزائن', Materials: 'الأصناف', Stock: 'أرصدة المخازن', Transactions: 'البيع والشراء',
   StockMoves: 'النقل والهالك والجرد والإضافة', Payments: 'السندات', Expenses: 'المصروفات', Advances: 'السلف والعهد', CashTransfers: 'تحويلات الخزائن', PartyTransfers: 'تحويلات بين الحسابات',
-  Approvals: 'طلبات الموافقة', Cheques: 'الشيكات', Vehicles: 'العربيات', Taxes: 'الضرايب', Workers: 'العمال', WorkerTx: 'حركات العمال والرواتب', Attendance: 'الحضور', Parties: 'العملاء والموردين', Sorts: 'الفرز (قديم)', Extracts: 'الاستخلاص', Settlements: 'تصفيات الفرز', CashCounts: 'جرد الخزن', WriteOffs: 'الشطب والخصومات', Assets: 'الأصول الثابتة', AssetTx: 'شراء وبيع الأصول', Partners: 'الشركاء والمُقرضين', PartnerTx: 'حركات الشركاء والقروض', Prices: 'سجل الأسعار', Periods: 'الفترات المقفلة', AuditLog: 'سجل التعديلات', Users: 'المستخدمين', Settings: 'الإعدادات'
+  Approvals: 'طلبات الموافقة', InterCompany: 'تحويلات بين الشركات', Cheques: 'الشيكات', Vehicles: 'العربيات', Taxes: 'الضرايب', Workers: 'العمال', WorkerTx: 'حركات العمال والرواتب', Attendance: 'الحضور', Parties: 'العملاء والموردين', Sorts: 'الفرز (قديم)', Extracts: 'الاستخلاص', Settlements: 'تصفيات الفرز', CashCounts: 'جرد الخزن', WriteOffs: 'الشطب والخصومات', Assets: 'الأصول الثابتة', AssetTx: 'شراء وبيع الأصول', Partners: 'الشركاء والمُقرضين', PartnerTx: 'حركات الشركاء والقروض', Prices: 'سجل الأسعار', Periods: 'الفترات المقفلة', AuditLog: 'سجل التعديلات', Users: 'المستخدمين', Settings: 'الإعدادات'
 };
-const EMPTY_DATA = () => ({ Approvals: [], Cheques: [], Vehicles: [], Taxes: [], Warehouses: [], Cashboxes: [], Materials: [], Stock: [], Transactions: [], StockMoves: [], Payments: [], Expenses: [], Advances: [], CashTransfers: [], PartyTransfers: [], Workers: [], WorkerTx: [], Attendance: [], Parties: [], Sorts: [], Extracts: [], Settlements: [], CashCounts: [], WriteOffs: [], Assets: [], AssetTx: [], Partners: [], PartnerTx: [], Prices: [], Periods: [], Settings: [], Users: [] });
+const EMPTY_DATA = () => ({ InterCompany: [], Approvals: [], Cheques: [], Vehicles: [], Taxes: [], Warehouses: [], Cashboxes: [], Materials: [], Stock: [], Transactions: [], StockMoves: [], Payments: [], Expenses: [], Advances: [], CashTransfers: [], PartyTransfers: [], Workers: [], WorkerTx: [], Attendance: [], Parties: [], Sorts: [], Extracts: [], Settlements: [], CashCounts: [], WriteOffs: [], Assets: [], AssetTx: [], Partners: [], PartnerTx: [], Prices: [], Periods: [], Settings: [], Users: [] });
 const SHEET_AR = Object.assign({}, SHEET_LABELS, { Transactions: 'فاتورة بيع/شراء', AuditLog: 'السجل', Attendance: 'الحضور', Prices: 'الأسعار', 'الكل': 'كل البيانات' });
 const STATUS_DAYS = { 'حاضر': 1, 'نصف يوم': 0.5, 'غائب': 0 };
 const QUEUE_KEY = 'daftry_queue', FAILED_KEY = 'daftry_failed', CACHE_KEY = 'daftry_cache';
-/* حساب مرة واحدة لكل نسخة بيانات (يُعاد عند تحميل بيانات جديدة) */
-const MEMO = new Map();
+/* حساب مرة واحدة لكل نسخة بيانات (يُعاد عند تحميل بيانات جديدة). كل شركة مفتوحة ليها حساباتها:
+   المفتاح هو كائن البيانات نفسه، فبيتمسح من الذاكرة لوحده لما البيانات تتغيّر */
+const MEMO = new WeakMap();
 function memo(key, src, fn) {
   const raw = window.Alpine && Alpine.raw ? Alpine.raw(src) : src;
-  const m = MEMO.get(key);
-  if (m && m.src === raw) return m.val;
+  if (!raw || typeof raw !== 'object') return fn();
+  let m = MEMO.get(raw);
+  if (!m) MEMO.set(raw, m = new Map());
+  if (m.has(key)) return m.get(key);
   const val = fn();
-  MEMO.set(key, { src: raw, val });
+  m.set(key, val);
   return val;
 }
 function niceStep(raw) {
@@ -107,8 +112,8 @@ function daftryApp() {
     attW: { show: false, day: '', rows: [] }, auditW: { show: false, rows: [], filter: '' },
     userModal: { show: false }, queueModal: false, queue: [], failedQueue: [], online: true, flushing: false,
     hover: { daily: null, price: null }, showDailyTable: false,
-    companies: [], company: null, boot: 'loading', claimPending: false, isNative: false, updateInfo: null,
-    wizard: { show: false, mode: '', name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '' },
+    companies: [], company: null, boot: 'loading', activeCos: [], coTick: 0, sysMain: null, unlockW: { show: false, id: '', username: '', password: '' }, isNative: false, updateInfo: null,
+    wizard: { show: false, mode: '', name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '', color: 0, own: false, from: '', copy: { materials: true, parties: false, settings: true } },
     pdfW: { show: false, url: '', name: '', title: '', file: null, canShare: false },
     pickW: { show: false, q: '', rows: [] },
     qrW: { show: false, svg: '', link: '' },
@@ -149,7 +154,6 @@ function daftryApp() {
       window.addEventListener('online', () => { this.online = true; this.flushQueue(); });
       window.addEventListener('offline', () => { this.online = false; });
       setInterval(() => { if (this.isLoggedIn && this.queue.length) this.flushQueue(); }, 30000);
-      // شركة واحدة: لو فيه بقايا شركات قديمة على الجهاز (أوفلاين أو أكثر من شركة) نتجاهلها ونعتمد على شركة المشروع
       this.initCompany();
       this.checkUpdate();
       // التطبيق المثبت بيفضل مفتوح فترات طويلة: نشيك على التحديث كل ما يرجع للشاشة

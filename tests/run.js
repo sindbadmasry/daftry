@@ -4,7 +4,7 @@
  * - backend: منطق النظام في Node (سريع، بدون متصفح)
  * - ui: التطبيق في متصفح Chromium (Playwright) على شركات محفوظة على الجهاز
  * - firebase: النظام الأونلاين على محاكي Firebase (يحتاج firebase-tools و Java)
- * الملفات بتشتغل مع بعض (JOBS=عدد، الافتراضي عدد المعالجات بحد أقصى 6)، واللي بيستخدم نفس البورت بيستنى دوره.
+ * الملفات بتشتغل مع بعض (JOBS=عدد، الافتراضي ضعف عدد المعالجات بحد أقصى 8)، واللي بيستخدم نفس البورت بيستنى دوره.
  * الاختبار ينجح لو انتهى بـ "N passed, 0 failed" أو "N ok, 0 failed" وكود خروج 0.
  */
 const { spawn } = require('child_process');
@@ -15,7 +15,7 @@ const files = fs.readdirSync(dir).filter(f => f.endsWith('.test.js')).sort()
   .filter(f => which === 'all' || f.startsWith(which + '-') || f === which + '.test.js')
   .filter(f => !part || f.includes(part));
 if (!files.length) { console.error('لا توجد اختبارات لـ ' + which); process.exit(1); }
-const JOBS = Math.max(1, Number(process.env.JOBS) || Math.min(6, os.cpus().length));
+const JOBS = Math.max(1, Number(process.env.JOBS) || Math.min(8, os.cpus().length * 2)); // معظم وقت اختبارات الواجهة انتظار مش حساب
 
 // كل ملف محتاج إيه لوحده: بورت السيرفر، والمحاكي لاختبارات Firebase
 const locksOf = f => {

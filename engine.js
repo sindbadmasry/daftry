@@ -260,6 +260,23 @@
       });
     }
 
+    /** بصمة كلمة مرور مستخدم شغال، أو '' (الكلمة نفسها مش متخزنة) */
+    async userHash(username) {
+      await this.ready;
+      const rows = this.sheets.Users ? this.sheets.Users.rows : [], h = rows[0] || [];
+      const r = rows.slice(1).find(x => String(x[h.indexOf('Username')]) === String(username));
+      return r && r[h.indexOf('Active')] !== 'لا' ? String(r[h.indexOf('Password_Hash')] || '') : '';
+    }
+    /** جلسة في الشركة دي لنفس المستخدم اللي داخل شركة تانية على الجهاز: بس لو ليه نفس كلمة المرور هنا */
+    async openAs(username, hash) {
+      if (!hash || (await this.userHash(username)) !== hash) return null;
+      const rows = this.sheets.Users.rows, h = rows[0], r = rows.slice(1).find(x => String(x[h.indexOf('Username')]) === String(username));
+      const v = r[h.indexOf('Role')], role = v === 'admin' || v === 'viewer' ? v : 'worker';
+      const token = this.api.makeToken(String(username), role);
+      await this.persist();
+      return { user: { username: String(username), role, warehouse: role === 'worker' ? String(r[h.indexOf('Warehouse_ID')] || '') : '' }, token };
+    }
+
     /** نسخة كاملة بصيغة ملف الاسترجاع (نفس صيغة الأونلاين) */
     async exportJSON() {
       await this.ready;

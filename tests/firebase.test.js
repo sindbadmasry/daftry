@@ -34,11 +34,11 @@ const wait=async(fn,ms=6000)=>{const t=Date.now();while(Date.now()-t<ms){if(awai
  eq('invoice via run',r1,true);
  eq('stock A',await A.app((x,m)=>x.stockIn(m,'WH-MAIN'),cu),100);
  eq('app link (no company id)',await A.app(x=>x.joinLink.includes('#')),false);
- // second device just opens the app → login screen of the same company
+ // second device just opens the app → account login screen
  const Bp=await device(b,'B');
  await Bp.goto('http://127.0.0.1:5199/index.html');
- eq('B sees login of main company',await wait(()=>Bp.app(x=>!!x.company&&x.company.name==='خردة السلام'&&x.boot===''&&!x.wizard.show)),true);
- eq('B no company switch button',await Bp.locator('button:has-text("تغيير الشركة")').count(),0);
+ eq('B sees account login',await wait(()=>Bp.app(x=>!x.company&&x.boot==='login'&&x.sysMain.name==='خردة السلام'&&!x.wizard.show)),true);
+ eq('B cannot create a company (signup closed)',await Bp.locator('button:has-text("شركة جديدة"):visible').count(),0);
  await Bp.fill('input[placeholder="اسم المستخدم"] >> visible=true','admin');await Bp.fill('input[placeholder="كلمة المرور"] >> visible=true','wrong12');await Bp.click('button:text-is("دخول")');
  await Bp.waitForTimeout(1500);eq('wrong pass rejected',await Bp.app(x=>x.isLoggedIn),false);
  await Bp.fill('input[placeholder="كلمة المرور"] >> visible=true','secret1');await Bp.click('button:text-is("دخول")');
@@ -82,6 +82,9 @@ console.log('CC',JSON.stringify(x2)); eq('concurrent both ok',[x1.success,x2.suc
  eq('login new pw',await wait(()=>Bp.app(x=>x.isLoggedIn)),true);
  await A.api('updateUser',{username:'ali',role:'worker',warehouse:'WH-MAIN',active:false});
  eq('deactivated kicked',await wait(()=>Bp.app(x=>!x.isLoggedIn)),true);
+ eq('account without companies',await wait(()=>Bp.app(x=>x.boot==='none'&&x.companies.length===0)),true);
+ await Bp.locator('button:text-is("خروج"):visible').click();
+ eq('back to login',await wait(()=>Bp.app(x=>x.boot==='login'&&!DaftryCloud.who)),true);
  // viewer (مراقب): يقرأ كل شيء، والقواعد نفسها ترفض أي كتابة منه حتى لو تخطّى التطبيق
  eq('add viewer',(await A.api('addUser',{username:'mona',password:'mona12',role:'viewer',warehouse:'WH-MAIN'})).success,true);
  eq('viewer member stored',await A.app(x=>x.callApi('getAllData').then(r=>r.Users.find(u=>u.Username==='mona')).then(u=>[u.Role,u.Warehouse_ID])),['viewer','']);
@@ -89,7 +92,7 @@ console.log('CC',JSON.stringify(x2)); eq('concurrent both ok',[x1.success,x2.suc
  eq('viewer login',await wait(()=>Bp.app(x=>x.isLoggedIn&&x.user.role==='viewer')),true);
  eq('viewer sees costs',await Bp.app(x=>x.callApi('getAllData').then(r=>[!r.limited,'Avg_Cost' in r.Materials[0]])),[true,true]);
  eq('viewer write refused by app',(await Bp.api('saveInvoice',{Type:'شراء',Party:'م',lines:[{Material_ID:cu,Qty:1,Unit_Price:1}]})).success,false);
- const direct=await Bp.evaluate(async()=>{const app=Object.values(firebase.apps).find(a=>a.name.startsWith('co-'));const db=app.firestore();
+ const direct=await Bp.evaluate(async()=>{const db=firebase.app('daftry').firestore();
    const cid=document.body._x_dataStack[0].company.id;const st=db.collection('companies').doc(cid).collection('store');
    const r={};for(const [k,fn] of [['set',()=>st.doc('hack').set({x:1})],['meta',()=>st.doc('_meta').update({counter:firebase.firestore.FieldValue.increment(1)})],['file',()=>db.collection('companies').doc(cid).collection('files').doc('f1').set({d:'x'})]]){
      try{await fn();r[k]='ok'}catch(e){r[k]=e.code}}
@@ -100,19 +103,20 @@ console.log('CC',JSON.stringify(x2)); eq('concurrent both ok',[x1.success,x2.suc
  eq('change pw',(await A.api('changePassword',{oldPassword:'secret1',newPassword:'secret2'})).success,true);
  // session survives reload
  await A.reload();await A.waitForTimeout(1500);console.log('RS',await A.app(x=>[x.isLoggedIn,x.data.Materials.length,x.toast.message,x.loading]));eq('A session restored',await wait(()=>A.app(x=>x.isLoggedIn&&x.data.Materials.length===3)),true);
- // a second company on the same project is refused
+ // a stranger cannot create a company until the system owner opens signup
  const C=await device(b,'C');await C.goto('http://127.0.0.1:5199/index.html');await C.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await C.waitForTimeout(300);
  const dup=await C.evaluate(async()=>{try{await DaftryCloud.createCompany('شركة تانية','admin','secret9');return 'created';}catch(e){return e.code||e.message;}});
- eq('second company refused',dup,'company-exists');
- eq('main still first company',await C.evaluate(async()=>(await DaftryCloud.mainCompany()).name),'خردة السلام');
+ eq('stranger company refused',dup,'signup-closed');
+ eq('system owner is the first admin',await C.evaluate(async()=>{const m=await DaftryCloud.main();return [m.owner,m.name,m.signup]}),['admin','خردة السلام','owner']);
  // blocking: flag the company via emulator admin
  const cid=await A.app(x=>x.company.id);
  await fetch(`${FS}/v1/projects/${P}/databases/(default)/documents/companies/${cid}?updateMask.fieldPaths=blocked`,{method:'PATCH',headers:{Authorization:'Bearer owner','Content-Type':'application/json'},body:JSON.stringify({fields:{blocked:{booleanValue:true}}})});
  const blk=await A.api('saveMaterial',{Name:'x'});
  eq('blocked write denied',blk.success,false);
- await A.app(x=>{x.logout()});await A.waitForTimeout(300);
+ eq('blocked company closes, account stays',await wait(()=>A.app(x=>!x.isLoggedIn&&x.boot==='none'&&!!DaftryCloud.who)),true);
+ await A.app(x=>x.logout());await A.waitForTimeout(500);
  await A.fill('input[placeholder="اسم المستخدم"] >> visible=true','admin');await A.fill('input[placeholder="كلمة المرور"] >> visible=true','secret2');await A.click('button:text-is("دخول")');await A.waitForTimeout(2000);
- eq('blocked login refused',await A.app(x=>x.isLoggedIn),false);
+ eq('blocked company not opened',await A.app(x=>[x.isLoggedIn,x.boot]),[false,'none']);
  // rules: anonymous REST read denied
  const anon=await fetch(`${FS}/v1/projects/${P}/databases/(default)/documents/companies/${cid}/store/_meta`);
  eq('anon read denied',anon.status,403);

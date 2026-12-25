@@ -10,6 +10,14 @@
  *    وإلا يُحدّث البيانات ويعيد تنفيذ العملية تلقائياً (لا يضيع تعديل جهاز آخر).
  *  - مستمع واحد على store يجعل كل الأجهزة تتحدّث لحظياً.
  *  - الدخول بحسابات Firebase Authentication (بريد داخلي لكل مستخدم)، والحماية بقواعد firestore.rules.
+ *
+ * الشركات المتعددة: حساب واحد (اسم مستخدم + كلمة مرور) ممكن يبقى عضو في أكتر من شركة بدور مختلف في كل واحدة.
+ *  - names/{مفتاح}            البريد الداخلي (بيتقري قبل الدخول)
+ *  - accounts/{مفتاح}         الحساب: uid ، شركته الأساسية (مديرها يقدر يغيّر كلمة مروره) ، self = صاحب شركة مستقل
+ *  - accounts/{مفتاح}/companies/{cid}  فهرس شركات الحساب
+ *  - logins/{uid}             الحساب بتاع جلسة الدخول دي
+ *  - companies/{cid}/members/{مفتاح}   العضوية والدور — هي اللي القواعد بتعتمد عليها
+ *  - config/main              صاحب النظام، ومين مسموح له يعمل شركات جديدة
  */
 (function () {
   'use strict';
@@ -43,15 +51,32 @@
   }
   const builtIn = () => { const c = (window.DAFTRY_CONFIG || {}).firebase; return !!(c && c.apiKey && c.projectId); };
 
-  /** تطبيق Firebase مستقل لكل شركة: جلسة دخول منفصلة لكل شركة على نفس الجهاز */
-  const apps = {};
-  function appFor(cid) {
-    if (apps[cid]) return apps[cid];
+  /** إعدادات Firebase تلقائياً لو الموقع منشور على Firebase Hosting (الرابط ده بيقدّمه Hosting نفسه) */
+  let autoTried = false;
+  async function autoConfig() {
+    if (config() || autoTried || !/^https?:$/.test(location.protocol)) return config();
+    autoTried = true;
+    if (!/\.(web\.app|firebaseapp\.com)$/.test(location.hostname)) return null;
+    try {
+      const r = await fetch('/__/firebase/init.json', { cache: 'no-cache' });
+      const c = r.ok ? await r.json() : null;
+      if (c && c.apiKey && c.projectId) (window.DAFTRY_CONFIG = window.DAFTRY_CONFIG || {}).firebase = c;
+    } catch (e) { /* مفيش إعدادات تلقائية */ }
+    return config();
+  }
+
+  /* ---------- جلسة واحدة لكل الشركات ---------- */
+  const engines = {};
+  let theApp = null, authReady = null, who = null;
+  const hooks = { signedOut: null, companies: null };
+  let acctUnsubs = [];
+  function app() {
+    if (theApp) return theApp;
     const cfg = config();
     if (!cfg) throw new Error('لم يتم ضبط إعدادات Firebase بعد');
     if (!window.firebase) throw new Error('مكتبة Firebase غير محمّلة');
-    const app = firebase.initializeApp(cfg, 'co-' + cid);
-    const db = app.firestore(), auth = app.auth();
+    theApp = firebase.initializeApp(cfg, 'daftry');
+    const db = theApp.firestore(), auth = theApp.auth();
     if (cfg.emulator) {
       const [h, p] = cfg.emulator.firestore.split(':');
       db.useEmulator(h, Number(p));
@@ -59,35 +84,106 @@
     } else {
       db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
     }
-    return (apps[cid] = app);
+    authReady = new Promise(r => { const un = auth.onAuthStateChanged(() => { un(); r(); }); });
+    // خروج أو تغيير حساب من تبويب تاني
+    authReady.then(() => auth.onAuthStateChanged(u => {
+      if (who && (!u || u.uid !== who.uid)) { dropSession(); if (hooks.signedOut) hooks.signedOut(''); }
+    }));
+    return theApp;
   }
-  /* تطبيق Firebase عام (بدون تسجيل دخول) لقراءة مؤشر الشركة الوحيدة config/main */
-  let mainApp = null;
-  function mainDb() {
-    if (!mainApp) {
-      const cfg = config();
-      if (!cfg) throw new Error('لم يتم ضبط إعدادات Firebase بعد');
-      if (!window.firebase) throw new Error('مكتبة Firebase غير محمّلة');
-      mainApp = firebase.initializeApp(cfg, 'main');
-      if (cfg.emulator) { const [h, p] = cfg.emulator.firestore.split(':'); mainApp.firestore().useEmulator(h, Number(p)); }
-    }
-    return mainApp.firestore();
+  const DB = () => app().firestore();
+  const doc = (col, id) => DB().collection(col).doc(id);
+  /** مفتاح الحساب: اسم المستخدم من غير فرق بين الحروف الكبيرة والصغيرة */
+  const keyOfUser = u => clean(u).toLowerCase().replace(/\s+/g, ' ');
+  const badName = u => !u || u.length > 60 || /[\/\\]/.test(u) || /^\.{1,2}$/.test(u) || /^__.*__$/.test(u);
+  function dropSession() {
+    who = null;
+    acctUnsubs.forEach(f => { try { f(); } catch (e) { /* */ } }); acctUnsubs = [];
+    Object.keys(engines).forEach(cid => engines[cid].reset());
   }
-  /** الشركة الوحيدة في هذا المشروع: { cid, name } أو null لو لسه ما اتعملتش */
-  async function mainCompany() {
-    const s = await mainDb().collection('config').doc('main').get({ source: 'server' });
+  /** الحساب اللي داخل دلوقتي: { uid, key, username } أو null */
+  async function session() {
+    const auth = app().auth();
+    await authReady;
+    const u = auth.currentUser;
+    if (!u) return null;
+    if (who && who.uid === u.uid) return who;
+    const d = await doc('logins', u.uid).get();
+    if (!d.exists) return null;
+    who = { uid: u.uid, key: d.data().key, username: d.data().username };
+    acctUnsubs.forEach(f => f());
+    acctUnsubs = [
+      // كلمة المرور اتغيّرت من المدير = مستند الجلسة القديمة اتمسح
+      doc('logins', u.uid).onSnapshot(x => { if (!x.exists && !x.metadata.fromCache) kicked(u.uid); }, () => {}),
+      // اتضاف لشركة أو اتشال من شركة
+      doc('accounts', who.key).collection('companies').onSnapshot(() => { if (hooks.companies) { clearTimeout(hooks.t); hooks.t = setTimeout(() => hooks.companies(), 400); } }, () => {})
+    ];
+    return who;
+  }
+  function kicked(uid) {
+    if (!who || who.uid !== uid) return;
+    signOut();
+    if (hooks.signedOut) hooks.signedOut('كلمة مرور حسابك اتغيّرت، ادخل بالكلمة الجديدة');
+  }
+  /** الجلسة لسه سليمة على السيرفر؟ (بعد رفض صلاحية) */
+  async function alive() {
+    const u = app().auth().currentUser;
+    if (!u) return false;
+    // جوه معاملة عشان تتقري من السيرفر فعلاً (get العادية بترجّع نسخة المستمع المفتوح على نفس المستند)
+    const d = await DB().runTransaction(tx => tx.get(doc('logins', u.uid))).catch(() => null);
+    if (d && !d.exists) { kicked(u.uid); return false; }
+    return true;
+  }
+  async function signIn(username, password) {
+    username = clean(username); password = String(password || '');
+    if (!username || !password) return { success: false, error: 'أدخل اسم المستخدم وكلمة المرور' };
+    const wrong = { success: false, error: 'اسم المستخدم أو كلمة المرور غير صحيحة' };
+    try {
+      if (badName(username)) return wrong;
+      const n = await doc('names', keyOfUser(username)).get();
+      if (!n.exists) return wrong;
+      const auth = app().auth();
+      await authReady;
+      dropSession();
+      try { await auth.signInWithEmailAndPassword(n.data().email, password); }
+      catch (e) { if (AUTH_ERRORS[e.code]) return wrong; throw e; }
+      const me = await session();
+      if (!me) { await signOut(); return wrong; }
+      return { success: true, username: me.username };
+    } catch (e) { return friendly(e); }
+  }
+  async function signOut() { dropSession(); try { await app().auth().signOut(); } catch (e) { /* */ } }
+
+  /** صاحب النظام وإعداداته: { owner, signup, name } أو null لو لسه مفيش أي شركة على المشروع */
+  async function main() {
+    const s = await doc('config', 'main').get({ source: 'server' });
     return s.exists ? s.data() : null;
   }
-  /** شركة قديمة (قبل نظام الشركة الواحدة): مديرها يسجّلها كشركة المشروع لو المؤشر مش موجود */
-  async function claimMain(cid, name) {
-    const db = appFor(cid).firestore(), ref = db.collection('config').doc('main');
-    const s = await ref.get({ source: 'server' });
-    if (s.exists) return s.data();
-    await ref.set({ cid, name: clean(name), createdAt: new Date().toISOString() });
-    return { cid, name: clean(name) };
+  const isOwner = m => !!(m && who && m.owner === who.key);
+  async function setSignup(open) { await doc('config', 'main').update({ signup: open ? 'open' : 'owner' }); }
+
+  /** شركات الحساب اللي داخل: الاسم واللون والدور في كل شركة */
+  async function companies() {
+    const me = await session();
+    if (!me) return [];
+    const list = await doc('accounts', me.key).collection('companies').get();
+    const out = await Promise.all(list.docs.map(async x => {
+      const ref = doc('companies', x.id);
+      try {
+        const [co, mem] = await Promise.all([ref.get(), ref.collection('members').doc(me.key).get()]);
+        if (!co.exists || !mem.exists) return null;
+        const c = co.data(), m = mem.data();
+        return { id: x.id, name: c.name || 'شركة', color: Number(c.color) || 0, role: normRole(m.Role), warehouse: clean(m.Warehouse_ID), active: m.Active !== 'لا', blocked: !!c.blocked, archived: !!c.archived, createdAt: c.createdAt || '', mine: c.createdBy === me.key };
+      } catch (e) { if (e && e.code === 'permission-denied') return null; throw e; }
+    }));
+    return out.filter(Boolean).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  }
+  /** كل شركات المشروع (لصاحب النظام بس) */
+  async function allCompanies() {
+    const s = await DB().collection('companies').get();
+    return s.docs.map(x => Object.assign({ id: x.id }, x.data())).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   }
   const newEmail = () => 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) + EMAIL_DOMAIN;
-  const nameKey = (cid, u) => cid + '__' + String(u).replace(/\//g, '_');
   const clean = v => String(v === undefined || v === null ? '' : v).trim();
   const normRole = r => (r === 'admin' || r === 'viewer' ? r : 'worker');
 
@@ -102,8 +198,8 @@
   }
 
   /** حساب دخول جديد بدون تغيير جلسة المستخدم الحالي (تطبيق Firebase ثانوي مؤقت) */
-  async function createLogin(app, password) {
-    const sec = firebase.initializeApp(app.options, 'sec-' + Date.now() + Math.random().toString(36).slice(2));
+  async function createLogin(password) {
+    const sec = firebase.initializeApp(app().options, 'sec-' + Date.now() + Math.random().toString(36).slice(2));
     try {
       const a = sec.auth();
       const cfg = config();
@@ -118,36 +214,52 @@
 
   class CloudEngine extends L.LocalEngine {
     async init() {
-      this.app = appFor(this.cid);
+      this.app = app();
       this.db = this.app.firestore();
       this.auth = this.app.auth();
       this.coRef = this.db.collection('companies').doc(this.cid);
       this.store = this.coRef.collection('store');
-      this.buckets = {}; this.counter = -1; this.members = {}; this.me = null; this.blocked = false;
-      this.unsubs = []; this.waiters = []; this.seq = 0;
+      this.unsubs = []; this.waiters = [];
+      this.reset();
       this.props = { TOKEN_SECRET: L.uuid() + L.uuid() };
       await this.loadCode();
       this.SHEETS = this.api.SHEETS;
       this.DATED = {};
       this.api.PERIOD_SHEETS.concat(['Prices', 'AuditLog', 'Requests']).forEach(n => { this.DATED[n] = 1; });
-      await new Promise(r => { const un = this.auth.onAuthStateChanged(() => { un(); r(); }); });
+      await authReady;
       if (this.auth.currentUser) await this.start().catch(() => {});
       return this;
     }
-
-    /** بعد الدخول: بيانات الحساب + الاستماع لكل تغييرات الشركة */
-    async start() {
+    /** نسيان كل بيانات الشركة من الذاكرة (خروج أو تغيير حساب) */
+    reset() {
       this.stop();
-      const u = this.auth.currentUser;
-      if (!u) return null;
-      const s = await this.db.collection('logins').doc(u.uid).get();
-      const d = s.exists ? s.data() : null;
-      if (!d || d.cid !== this.cid) { this.me = null; return null; }
-      const co = await this.coRef.get();
-      this.blocked = !!(co.exists && co.data().blocked);
-      this.coName = co.exists ? co.data().name : '';
-      if (d.active !== true || this.blocked) { this.me = null; return d; }
-      this.me = { username: d.username, role: normRole(d.role), warehouse: clean(d.warehouse) };
+      this.buckets = {}; this.counter = -1; this.members = {}; this.me = null; this.blocked = false; this.co = {}; this.seq = 0; this.listenError = null;
+    }
+
+    /** بعد الدخول: عضوية الحساب في الشركة + الاستماع لكل تغييرات الشركة. يرجّع سبب الرفض لو مش مسموح */
+    start() {
+      // نداءين مع بعض = تشغيل واحد (المستمعين ما يتكررش)
+      if (this.starting) return this.starting;
+      const p = this.starting = this.startNow();
+      const end = () => { if (this.starting === p) this.starting = null; };
+      p.then(end, end);
+      return p;
+    }
+    async startNow() {
+      this.stop();
+      const s = await session();
+      if (!s) { this.me = null; return 'none'; }
+      const memRef = this.coRef.collection('members').doc(s.key);
+      let co, mem;
+      try { [co, mem] = await Promise.all([this.coRef.get(), memRef.get()]); }
+      catch (e) { if (e && e.code === 'permission-denied') { this.me = null; return 'none'; } throw e; }
+      const m = mem.exists ? mem.data() : null;
+      this.co = co.exists ? co.data() : {};
+      this.blocked = !!this.co.blocked;
+      if (!m || !co.exists) { this.me = null; return 'none'; }
+      if (this.blocked) { this.me = null; return 'blocked'; }
+      if (m.Active === 'لا') { this.me = null; return 'inactive'; }
+      this.me = { username: s.username, role: normRole(m.Role), warehouse: normRole(m.Role) === 'worker' ? clean(m.Warehouse_ID) : '' };
       let gotStore, gotMembers;
       this.synced = Promise.all([new Promise(r => { gotStore = r; }), new Promise(r => { gotMembers = r; })]);
       this.unsubs.push(this.store.onSnapshot(snap => {
@@ -166,18 +278,38 @@
         if (!snap.docs.some(x => x.id === '_meta') && this.counter < 0) this.counter = 0;
         gotStore();
         this.notify(snap.metadata.hasPendingWrites);
-      }, e => { gotStore(); this.listenError = e; }));
+      }, e => { gotStore(); this.listenError = e; this.denied(e); }));
       this.unsubs.push(this.coRef.collection('members').onSnapshot(snap => {
-        this.members = {};
-        snap.docs.forEach(x => { this.members[x.id] = x.data(); });
+        this.setMembers(snap);
         gotMembers();
-      }, e => { gotMembers(); this.listenError = e; }));
-      this.unsubs.push(this.db.collection('logins').doc(u.uid).onSnapshot(x => {
+      }, e => { gotMembers(); this.listenError = e; this.denied(e); }));
+      // إيقاف الحساب أو حذفه من الشركة دي: بيخرج منها هي بس
+      this.unsubs.push(memRef.onSnapshot(x => {
         const v = x.exists ? x.data() : null;
-        if (!v || v.active !== true) { this.me = null; if (this.onAuthLost) this.onAuthLost(); }
-        else if (this.me) { this.me.role = normRole(v.role); this.me.warehouse = clean(v.warehouse); }
-      }, () => {}));
-      return d;
+        if (!v && x.metadata.fromCache) return;
+        if (!v || v.Active === 'لا') { this.me = null; if (this.onAuthLost) this.onAuthLost(); }
+        else if (this.me) {
+          const was = this.me.role + this.me.warehouse;
+          this.me.role = normRole(v.Role); this.me.warehouse = this.me.role === 'worker' ? clean(v.Warehouse_ID) : '';
+          if (was !== this.me.role + this.me.warehouse && this.onChange) this.onChange();
+        }
+      }, e => this.denied(e)));
+      return '';
+    }
+    /** السيرفر وقّف الاستماع برفض صلاحية: يا إما الجلسة اتلغت، أو العضوية في الشركة دي اتشالت، أو الشركة اتوقفت */
+    async denied(e) {
+      if (!e || e.code !== 'permission-denied' || this.checking || !this.me) return;
+      this.checking = true;
+      try {
+        if (!(await alive())) return;
+        await this.start();
+        if (!this.me && this.onAuthLost) this.onAuthLost();
+      } catch (x) { /* مفيش نت: الطلب الجاي هيبان فيه السبب */ }
+      finally { setTimeout(() => { this.checking = false; }, 5000); }
+    }
+    setMembers(snap) {
+      this.members = {};
+      snap.docs.forEach(x => { const m = x.data(); this.members[m.Username || x.id] = m; });
     }
     /** زرار التحديث: قراءة كل البيانات من السيرفر مباشرة (مش من الذاكرة)، وإعادة تشغيل الاستماع لو كان واقف */
     async pull() {
@@ -193,8 +325,7 @@
       });
       this.buckets = buckets;
       if (meta) { this.meta = meta; this.counter = Number(meta.counter) || 0; } else if (this.counter < 0) this.counter = 0;
-      this.members = {};
-      mem.docs.forEach(x => { this.members[x.id] = x.data(); });
+      this.setMembers(mem);
       if (this.listenError) { this.listenError = null; await this.start(); await this.synced; }
       this.waiters.splice(0).forEach(w => w());
     }
@@ -386,12 +517,12 @@
 
     async handle(body) {
       const action = body.action, data = body.data || {};
-      if (action === 'ping') return { success: true, message: 'تم الاتصال بنجاح', company: this.coName || '' };
+      if (action === 'ping') return { success: true, message: 'تم الاتصال بنجاح', company: this.co.name || '' };
       if (action === 'login') return this.login(data);
       if (!this.auth.currentUser) return { success: false, authError: true, error: 'انتهت الجلسة، سجّل الدخول مرة أخرى' };
-      if (!this.me) await this.start().catch(() => {});
-      if (this.blocked) return { success: false, authError: true, error: 'هذه الشركة موقوفة، تواصل مع صاحب التطبيق' };
-      if (!this.me) return { success: false, authError: true, error: 'هذا الحساب موقوف أو محذوف' };
+      let why = '';
+      if (!this.me) why = await this.start();
+      if (!this.me) return this.lost(why);
       if (USER_ACTIONS[action]) return this.userAction(action, data);
       await this.synced;
       if (body.fresh) await this.pull();
@@ -413,6 +544,7 @@
         try {
           if (Object.keys(files).length) await this.saveFiles(files);
           if (n || Object.keys(files).length) await this.commit(plan, base, Object.keys(files).length);
+          if (Object.keys(plan).some(id => plan[id].s === 'Settings')) this.syncInfo();
           return res;
         } catch (e) {
           if (e && e.conflict) { await this.waitNewer(base); continue; }
@@ -421,6 +553,10 @@
             const m = await this.store.doc('_meta').get({ source: 'server' }).catch(() => null);
             const cur = m && m.exists ? Number(m.data().counter) || 0 : null;
             if (cur !== null && cur !== base) { await this.waitNewer(base); continue; }
+            // العضوية أو الشركة نفسها اتوقفت: نعرف السبب من السيرفر
+            if (!(await alive())) return { success: false, authError: true, error: 'انتهت الجلسة، سجّل الدخول مرة أخرى' };
+            const now = await this.start();
+            if (!this.me) return this.lost(now);
           }
           throw e;
         }
@@ -428,21 +564,32 @@
       return { success: false, error: 'تعذر الحفظ بسبب تعديلات متزامنة من أجهزة أخرى، حاول مرة أخرى' };
     }
 
+    lost(why) {
+      return { success: false, authError: true, error: this.blocked || why === 'blocked' ? 'هذه الشركة موقوفة، تواصل مع صاحب التطبيق' : why === 'inactive' ? 'حسابك موقوف في الشركة دي' : 'حسابك مش مضاف للشركة دي' };
+    }
+    settingOf(key) {
+      for (const id of Object.keys(this.buckets)) { const b = this.buckets[id]; if (b.s === 'Settings' && b.rows[key]) return b.rows[key].Value; }
+      return '';
+    }
+    /** اسم الشركة ولونها في مستند الشركة نفسه (عشان قايمة الشركات تظهر من غير ما نحمّل بياناتها) */
+    syncInfo() {
+      if (!this.me || this.me.role !== 'admin') return;
+      const name = clean(this.settingOf('Shop_Name')) || this.co.name || '', color = Number(this.settingOf('Shop_Color')) || 0;
+      if (name === (this.co.name || '') && color === (Number(this.co.color) || 0)) return;
+      this.co.name = name; this.co.color = color;
+      this.coRef.update({ name, color }).catch(() => {});
+    }
+
     async login(data) {
-      const username = clean(data.username), password = String(data.password || '');
-      if (!username || !password) return { success: false, error: 'أدخل اسم المستخدم وكلمة المرور' };
-      const s = await this.db.collection('names').doc(nameKey(this.cid, username)).get();
-      if (!s.exists) return { success: false, error: 'اسم المستخدم أو كلمة المرور غير صحيحة' };
-      try { await this.auth.signInWithEmailAndPassword(s.data().email, password); }
-      catch (e) { if (AUTH_ERRORS[e.code]) return { success: false, error: 'اسم المستخدم أو كلمة المرور غير صحيحة' }; throw e; }
-      const d = await this.start();
-      if (this.blocked) { await this.logout(); return { success: false, error: 'هذه الشركة موقوفة، تواصل مع صاحب التطبيق' }; }
-      if (!this.me) { await this.logout(); return { success: false, error: d && d.active !== true ? 'هذا الحساب موقوف، تواصل مع مدير الشركة لتفعيله' : 'اسم المستخدم أو كلمة المرور غير صحيحة' }; }
+      const r = await signIn(data.username, data.password);
+      if (!r.success) return r;
+      const why = await this.start();
+      if (!this.me) return { success: false, code: 'not-member', error: why === 'blocked' ? 'هذه الشركة موقوفة، تواصل مع صاحب التطبيق' : why === 'inactive' ? 'هذا الحساب موقوف، تواصل مع مدير الشركة لتفعيله' : 'حسابك مش مضاف للشركة دي' };
       return { success: true, user: Object.assign({}, this.me), token: 'firebase' };
     }
-    async logout() { this.stop(); this.me = null; this.buckets = {}; this.counter = -1; this.members = {}; try { await this.auth.signOut(); } catch (e) { /* */ } }
+    async logout() { this.reset(); }
 
-    /* ---------- المستخدمين (حسابات Firebase) ---------- */
+    /* ---------- أعضاء الشركة (حسابات Firebase) ---------- */
     async userAction(action, data) {
       if (action === 'changePassword') {
         const u = this.auth.currentUser;
@@ -454,102 +601,177 @@
         return { success: true };
       }
       if (this.me.role !== 'admin') return { success: false, error: 'هذه العملية متاحة للمدير فقط' };
-      const username = clean(data.username);
-      const memRef = this.coRef.collection('members').doc(username);
-      const nameRef = this.db.collection('names').doc(nameKey(this.cid, username));
-      const res = () => ({ success: true });
+      const boss = clean(this.settingOf('Owner_User'));
+      if (boss && boss !== this.me.username) return { success: false, error: 'العملية دي لصاحب الشركة بس' };
+      const username = clean(data.username), key = keyOfUser(username);
+      if (badName(username)) return { success: false, error: username ? 'اسم المستخدم غير صالح' : 'أدخل اسم المستخدم وكلمة المرور' };
+      const memRef = this.coRef.collection('members').doc(key), mirror = doc('accounts', key).collection('companies').doc(this.cid);
+      const role = normRole(data.role), wh = role !== 'worker' ? '' : clean(data.warehouse), active = data.active === false ? 'لا' : 'نعم';
+      const password = String(data.password || '').trim(), now = new Date().toISOString();
+      const mine = Object.keys(this.members).find(u => keyOfUser(u) === key);
+      const m = mine ? this.members[mine] : (await memRef.get()).data();
+      const put = (name, extra) => Object.assign({ Username: name, Role: role, Warehouse_ID: wh, Active: active, Created_At: m && m.Created_At || now }, extra || {});
+      const keep = x => { this.members[x.Username] = x; return { success: true }; };
+
       if (action === 'addUser') {
-        const password = String(data.password || '').trim();
-        if (!username || !password) return { success: false, error: 'أدخل اسم المستخدم وكلمة المرور' };
-        if (/[\/]/.test(username) || username.length > 60) return { success: false, error: 'اسم المستخدم غير صالح' };
-        if (password.length < 6) return { success: false, error: 'كلمة المرور قصيرة (6 أحرف على الأقل)' };
-        if (this.members[username] || (await memRef.get()).exists) return { success: false, error: 'اسم المستخدم موجود بالفعل' };
-        const role = normRole(data.role);
-        const wh = role !== 'worker' ? '' : clean(data.warehouse);
-        const active = data.active === false ? 'لا' : 'نعم';
-        const login = await createLogin(this.app, password);
+        if (m) return { success: false, error: 'اسم المستخدم موجود بالفعل' };
+        const taken = (await doc('names', key).get()).exists;
+        if (!taken) {
+          if (!password) return { success: false, error: data.link ? 'مفيش حساب بالاسم ده' : 'أدخل اسم المستخدم وكلمة المرور' };
+          if (password.length < 6) return { success: false, error: 'كلمة المرور قصيرة (6 أحرف على الأقل)' };
+          const login = await createLogin(password);
+          const b = this.db.batch(), rec = put(username);
+          b.set(doc('accounts', key), { username, uid: login.uid, home: this.cid, self: false, createdAt: now });
+          b.set(doc('names', key), { email: login.email });
+          b.set(doc('logins', login.uid), { username, key, at: now });
+          b.set(memRef, rec); b.set(mirror, { at: now });
+          await b.commit();
+          return keep(rec);
+        }
+        const acc = await account(key);
+        if (acc && acc.home === this.cid && !acc.self && password) {
+          // موظف قديم في نفس الشركة بيرجع: بكلمة مرور جديدة
+          if (password.length < 6) return { success: false, error: 'كلمة المرور قصيرة (6 أحرف على الأقل)' };
+          const rec = put(acc.username);
+          await resetPassword(key, acc, password, b => { b.set(memRef, rec); b.set(mirror, { at: now }); });
+          return keep(rec);
+        }
+        if (!data.link) return { success: false, code: 'account-exists', error: 'الاسم «' + username + '» عليه حساب موجود على النظام. لو هو نفس الشخص ضيفه للشركة بكلمة مروره الحالية، أو اختار اسم تاني' };
+        const rec = put(acc ? acc.username : username);
         const b = this.db.batch();
-        b.set(memRef, { Role: role, Warehouse_ID: wh, Active: active, Created_At: new Date().toISOString(), uid: login.uid });
-        b.set(nameRef, { email: login.email });
-        b.set(this.db.collection('logins').doc(login.uid), { cid: this.cid, username, role, warehouse: wh, active: active === 'نعم' });
+        b.set(memRef, rec); b.set(mirror, { at: now });
         await b.commit();
-        this.members[username] = { Role: role, Warehouse_ID: wh, Active: active, uid: login.uid };
-        return res();
+        return keep(rec);
       }
-      const m = this.members[username] || ((await memRef.get()).data());
+
       if (!m) return { success: false, error: 'المستخدم غير موجود' };
+      const isMe = key === who.key, founder = this.co.createdBy === key;
       if (action === 'deleteUser') {
-        if (username === this.me.username) return { success: false, error: 'لا يمكنك حذف حسابك الحالي' };
+        if (isMe) return { success: false, error: 'لا يمكنك حذف حسابك الحالي' };
+        if (founder) return { success: false, error: 'ده الحساب اللي أنشأ الشركة، مينفعش يتحذف منها' };
+        // بيتشال من الشركة دي بس؛ حسابه وعضويته في شركات تانية زي ما هي
         const b = this.db.batch();
-        b.delete(memRef); b.delete(nameRef);
-        if (m.uid) b.delete(this.db.collection('logins').doc(m.uid));
+        b.delete(memRef); b.delete(mirror);
         await b.commit();
-        delete this.members[username];
-        return res();
+        delete this.members[mine || username];
+        return { success: true };
       }
       // updateUser
-      const role = normRole(data.role);
-      if (username === this.me.username && role !== 'admin') return { success: false, error: 'لا يمكنك إلغاء صلاحية المدير عن حسابك الحالي' };
-      if (username === this.me.username && data.active === false) return { success: false, error: 'لا يمكنك إيقاف حسابك الحالي' };
-      const wh = role !== 'worker' ? '' : clean(data.warehouse);
-      const active = data.active === false ? 'لا' : 'نعم';
-      const password = String(data.password || '').trim();
-      if (password && username === this.me.username) return { success: false, error: 'لتغيير كلمة مرورك استخدم «تغيير كلمة المرور»' };
+      if (isMe && role !== 'admin') return { success: false, error: 'لا يمكنك إلغاء صلاحية المدير عن حسابك الحالي' };
+      if (isMe && data.active === false) return { success: false, error: 'لا يمكنك إيقاف حسابك الحالي' };
+      if (founder && !isMe && (role !== 'admin' || active === 'لا')) return { success: false, error: 'ده الحساب اللي أنشأ الشركة، لازم يفضل مدير' };
+      if (password && isMe) return { success: false, error: 'لتغيير كلمة مرورك استخدم «تغيير كلمة المرور»' };
       if (password && password.length < 6) return { success: false, error: 'كلمة المرور قصيرة (6 أحرف على الأقل)' };
-      let uid = m.uid;
-      const b = this.db.batch();
+      const rec = put(m.Username || username);
       if (password) {
-        const login = await createLogin(this.app, password);
-        if (m.uid) b.delete(this.db.collection('logins').doc(m.uid));
-        uid = login.uid;
-        b.set(nameRef, { email: login.email });
-      }
-      b.set(memRef, { Role: role, Warehouse_ID: wh, Active: active, Created_At: m.Created_At || '', uid });
-      b.set(this.db.collection('logins').doc(uid), { cid: this.cid, username, role, warehouse: wh, active: active === 'نعم' });
-      await b.commit();
-      this.members[username] = { Role: role, Warehouse_ID: wh, Active: active, Created_At: m.Created_At || '', uid };
-      return res();
+        const acc = await account(key);
+        if (!acc || (acc.self && !isOwner(await main().catch(() => null)))) return { success: false, error: 'كلمة مرور الحساب ده بيغيّرها صاحبه بنفسه، أو مدير شركته الأساسية' };
+        await resetPassword(key, acc, password, b => b.set(memRef, rec));
+      } else await memRef.set(rec);
+      return keep(rec);
     }
   }
 
-  /* ---------- إنشاء شركة جديدة ---------- */
-  async function createCompany(name, username, password) {
-    name = clean(name); username = clean(username) || 'admin';
+  /** بيانات حساب (متاحة لصاحبه ولمدير شركته الأساسية ولصاحب النظام) أو null */
+  async function account(key) {
+    try { const d = await doc('accounts', key).get(); return d.exists ? d.data() : null; }
+    catch (e) { if (e && e.code === 'permission-denied') return null; throw e; }
+  }
+  /** كلمة مرور جديدة = حساب دخول جديد لنفس الاسم؛ الجلسات القديمة بتقف فوراً */
+  async function resetPassword(key, acc, password, more) {
+    const login = await createLogin(password), b = DB().batch();
+    b.update(doc('accounts', key), { uid: login.uid });
+    b.set(doc('names', key), { email: login.email });
+    b.set(doc('logins', login.uid), { username: acc.username, key, at: new Date().toISOString() });
+    if (acc.uid) b.delete(doc('logins', acc.uid));
+    if (more) more(b);
+    await b.commit();
+  }
+
+  /* ---------- الشركات: إنشاء / تعديل / حذف ---------- */
+  /**
+   * شركة جديدة. لو مفيش حد داخل: حساب جديد (username/password) وشركته الأولى في خطوة واحدة.
+   * لو فيه حساب داخل: الشركة بتتعمل باسمه وهو مديرها.
+   */
+  async function createCompany(name, username, password, more) {
+    name = clean(name); more = more || {};
     if (!name) throw new Error('اكتب اسم الشركة');
-    if (password.length < 6) throw new Error('كلمة المرور 6 أحرف على الأقل');
+    const color = Number(more.color) || 0, now = new Date().toISOString();
     const cid = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    const app = appFor(cid);
-    const db = app.firestore(), auth = app.auth();
-    const email = newEmail();
-    const cred = await auth.createUserWithEmailAndPassword(email, password);
-    const uid = cred.user.uid;
-    const co = db.collection('companies').doc(cid);
-    const b = db.batch();
-    b.set(co, { name, createdBy: uid, createdAt: new Date().toISOString(), blocked: false });
-    // شركة واحدة لكل مشروع: القواعد ترفض الإنشاء لو المؤشر موجود
-    b.set(db.collection('config').doc('main'), { cid, name, createdAt: new Date().toISOString() });
-    b.set(co.collection('store').doc('_meta'), { counter: 0, by: username, at: new Date().toISOString() });
-    b.set(co.collection('members').doc(username), { Role: 'admin', Warehouse_ID: '', Active: 'نعم', Created_At: new Date().toISOString(), uid });
-    b.set(db.collection('names').doc(nameKey(cid, username)), { email });
-    b.set(db.collection('logins').doc(uid), { cid, username, role: 'admin', warehouse: '', active: true });
-    try { await b.commit(); }
-    catch (err) {
-      try { await cred.user.delete(); } catch (x) { /* */ }
-      if (err && err.code === 'permission-denied') {
-        const m = await mainCompany().catch(() => null);
-        if (m) { const x = new Error('توجد شركة بالفعل على هذا المشروع (' + (m.name || '') + ')'); x.code = 'company-exists'; x.main = m; throw x; }
-      }
-      throw err;
+    let me = await session(), cred = null;
+    const b = DB().batch(), co = doc('companies', cid);
+    const m = await main();
+    if (!me) {
+      username = clean(username) || 'admin'; password = String(password || '');
+      if (badName(username)) throw new Error('اسم المستخدم غير صالح');
+      if (password.length < 6) throw new Error('كلمة المرور 6 أحرف على الأقل');
+      const key = keyOfUser(username);
+      if (m && m.signup !== 'open') { const x = new Error('النظام شغال بالفعل (' + (m.name || '') + ')، والشركات الجديدة بيعملها صاحب النظام'); x.code = 'signup-closed'; throw x; }
+      if ((await doc('names', key).get()).exists) { const x = new Error('اسم المستخدم «' + username + '» محجوز، اختار اسم تاني'); x.code = 'name-taken'; throw x; }
+      const email = newEmail();
+      cred = await app().auth().createUserWithEmailAndPassword(email, password);
+      me = { uid: cred.user.uid, key, username };
+      b.set(doc('accounts', key), { username, uid: me.uid, home: cid, self: true, createdAt: now });
+      b.set(doc('names', key), { email });
+      b.set(doc('logins', me.uid), { username, key, at: now });
+    } else {
+      if (m && m.signup !== 'open' && m.owner !== me.key) { const x = new Error('إضافة شركات جديدة لصاحب النظام بس'); x.code = 'signup-closed'; throw x; }
+      // اللي بيعمل شركته بنفسه حسابه بيبقى مستقل: مدير شركته القديمة ما يقدرش يغيّر كلمة مروره
+      const acc = await account(me.key);
+      if (acc && !acc.self) b.update(doc('accounts', me.key), { self: true });
     }
+    if (!m) b.set(doc('config', 'main'), { owner: me.key, name, signup: 'owner', createdAt: now });
+    b.set(co, { name, color, createdBy: me.key, createdAt: now, blocked: false, archived: false });
+    b.set(co.collection('store').doc('_meta'), { counter: 0, by: me.username, at: now });
+    b.set(co.collection('members').doc(me.key), { Username: me.username, Role: 'admin', Warehouse_ID: '', Active: 'نعم', Created_At: now });
+    b.set(doc('accounts', me.key).collection('companies').doc(cid), { at: now });
+    try { await b.commit(); }
+    catch (err) { if (cred) { try { await cred.user.delete(); } catch (x) { /* */ } } throw err; }
     const e = engine(cid);
     await e.ready;
     await e.start();
     const r = await e.request({ action: 'saveSetting', data: { key: 'Shop_Name', value: name } });
     if (!r.success) throw new Error(r.error);
+    if (color) await e.request({ action: 'saveSetting', data: { key: 'Shop_Color', value: color } });
     return { cid, user: Object.assign({}, e.me) };
   }
+  async function updateCompany(cid, d) {
+    const o = {};
+    ['name', 'color', 'archived', 'blocked'].forEach(k => { if (d[k] !== undefined) o[k] = d[k]; });
+    await doc('companies', cid).update(o);
+    if (engines[cid] && engines[cid].co) Object.assign(engines[cid].co, o);
+  }
+  /** حذف نهائي: كل الجداول والصور والأعضاء. heir: شركة تانية بنديرها، حسابات الموظفين بتتنقل لها عشان كلمات مرورهم تفضل بتتغير */
+  async function deleteCompany(cid, heir) {
+    const me = await session(); if (!me) throw new Error('سجّل الدخول الأول');
+    const ref = doc('companies', cid);
+    const [store, files, mem] = await Promise.all([ref.collection('store').get(), ref.collection('files').get(), ref.collection('members').get()]);
+    if (engines[cid]) engines[cid].reset();
+    if (heir) {
+      for (const x of mem.docs) {
+        const acc = await account(x.id);
+        if (acc && !acc.self && acc.home === cid) await doc('accounts', x.id).update({ home: heir }).catch(() => {});
+      }
+    }
+    const dels = files.docs.concat(store.docs.filter(x => x.id !== '_meta')).map(x => x.ref);
+    // الجداول أحجامها كبيرة: دفعات صغيرة
+    for (let i = 0; i < dels.length; i += 100) { const b = DB().batch(); dels.slice(i, i + 100).forEach(r => b.delete(r)); await b.commit(); }
+    const b = DB().batch();
+    mem.docs.forEach(x => { b.delete(doc('accounts', x.id).collection('companies').doc(cid)); b.delete(x.ref); });
+    b.delete(ref.collection('store').doc('_meta')); b.delete(ref);
+    await b.commit();
+    delete engines[cid];
+  }
+  /** خروج نهائي من شركة (الحساب نفسه بيفضل) */
+  async function leaveCompany(cid) {
+    const me = await session(), b = DB().batch();
+    b.delete(doc('companies', cid).collection('members').doc(me.key));
+    b.delete(doc('accounts', me.key).collection('companies').doc(cid));
+    if (engines[cid]) engines[cid].reset();
+    await b.commit();
+    delete engines[cid];
+  }
 
-  const engines = {};
   function engine(cid) { return engines[cid] || (engines[cid] = new CloudEngine(cid)); }
 
   L.photoFallback = async id => {
@@ -563,7 +785,17 @@
   };
 
   window.DaftryCloud = {
-    config, builtIn, engine, createCompany, mainCompany, claimMain,
+    config, builtIn, autoConfig, engine, session, signIn, signOut, main, setSignup, companies, allCompanies,
+    createCompany, updateCompany, deleteCompany, leaveCompany, hooks,
+    get who() { return who; },
+    /** استهلاك اليوم لكل الشركات المفتوحة على الجهاز (حدود Firebase المجانية للمشروع كله مش لكل شركة) */
+    usage() {
+      const list = Object.keys(engines).filter(c => engines[c].me).map(c => engines[c].usage());
+      if (!list.length) return null;
+      const u = Object.assign({}, list[0], { biggest: Object.assign({}, list[0].biggest), companies: list.length });
+      list.slice(1).forEach(x => { ['docs', 'total', 'ops', 'writes'].forEach(k => { u[k] += x[k]; }); if (x.biggest.bytes > u.biggest.bytes) u.biggest = x.biggest; });
+      return u;
+    },
     get available() { return !!config() && !!window.firebase; },
     saveConfig(text) {
       let c = text;

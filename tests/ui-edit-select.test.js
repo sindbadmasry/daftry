@@ -27,7 +27,7 @@ eq('move package shown',(await sel('select[x-model="moveForm.Pack_Name"]')).map(
 await app(x=>{x.moveModal.show=false;});
 // تغيير الصنف من القائمة لسه شغال
 await app(x=>x.openEdit({type:'inv',rec:x.invoices[0]}));await p.waitForTimeout(300);
-await p.locator('select[x-model="l.Material_ID"]').first().selectOption({label:'خردة (متاح: 400 كجم)'}).catch(async()=>{const v=await app(x=>x.materials.find(m=>m.Name==='خردة').ID);await p.locator('select[x-model="l.Material_ID"]').first().selectOption(v);});
+await p.locator('select[x-model="l.Material_ID"]').first().selectOption({label:'خردة (متاح: 400 كجم)'},{timeout:500}).catch(async()=>{const v=await app(x=>x.materials.find(m=>m.Name==='خردة').ID);await p.locator('select[x-model="l.Material_ID"]').first().selectOption(v);});
 eq('change still works',await app(x=>x.materialById(x.invForm.lines[0].Material_ID).Name),'خردة');
 eq('no errors',errs,[]);
 console.log(ok+' ok, '+fail+' failed');

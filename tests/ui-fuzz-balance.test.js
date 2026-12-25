@@ -2,7 +2,7 @@ const {chromium}=require('playwright');
 // اختبار عشوائي: مئات العمليات من كل الأنواع بتواريخ قديمة وتعديل وحذف، وبعد كل واحدة الميزانية لازم تتوازن
 const N=+process.env.N||120, SEEDS=[3,11];let fails=0;
 (async()=>{const srv=await require('./helpers/server')(5181);const b=await chromium.launch();
-for(const SEED of SEEDS){const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await Promise.all(SEEDS.map(async SEED=>{const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
 const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
 await p.goto('http://127.0.0.1:5181/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await p.waitForTimeout(300);
 await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'a',pass:'1234',pass2:'1234'});await x.createOffline();});await p.waitForTimeout(400);
@@ -63,5 +63,5 @@ const res=await app(async (x,[N,SEED])=>{
 },[N,SEED]);
 const okLed=res.lg.ok&&!res.lg.bad.length&&Math.abs(res.lg.pl)<1&&Math.abs(res.lg.bs)<1;
 const okRun=okLed&&!res.bad.length&&Math.abs(res.capital.diff)<1&&!errs.length&&res.okN>N/3;if(!okRun)fails++;
-console.log((okRun?'✓ ':'✗ ')+'seed '+SEED+': '+res.okN+' عملية ناجحة، فرق الميزانية '+res.capital.diff+(okRun?'':' '+JSON.stringify(res.lg)+' '+JSON.stringify(res.bad[0]||errs).slice(0,3000)));await p.close();}
+console.log((okRun?'✓ ':'✗ ')+'seed '+SEED+': '+res.okN+' عملية ناجحة، فرق الميزانية '+res.capital.diff+(okRun?'':' '+JSON.stringify(res.lg)+' '+JSON.stringify(res.bad[0]||errs).slice(0,3000)));await p.close();}));
 console.log((SEEDS.length-fails)+' ok, '+fails+' failed');await b.close();srv.close();process.exit(fails?1:0);})();

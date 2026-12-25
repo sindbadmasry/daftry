@@ -4,88 +4,229 @@ window.DaftryParts.push(() => ({
     get isOffline() { return !!(this.company && this.company.mode === 'offline'); },
     get isCloud() { return !!(this.company && this.company.mode === 'cloud'); },
     get cloudReady() { return !!(window.DaftryCloud && DaftryCloud.available); },
-    cloudEngine() { return DaftryCloud.engine(this.company.id); },
+    cloudEngine(id) { return DaftryCloud.engine(id || this.company.id); },
+    engineOf(c) { return c.mode === 'cloud' ? DaftryCloud.engine(c.id) : DaftryLocal.engine(c.id); },
+    coById(id) { return this.companies.find(c => c.id === id) || null; },
+    coColor(c) { return CO_COLORS[(Number(c && c.color) || 0) % CO_COLORS.length]; },
+    saveCompanies() { this.storageSet(COMPANIES_KEY, JSON.stringify(this.companies)); },
+    /* الشركات اللي تتفتح (المؤرشفة بتظهر في شاشة الشركات بس) */
+    get openCompanies() { return this.companies.filter(c => !c.archived || (this.company && this.company.id === c.id)); },
+    get localCompanies() { return this.companies.filter(c => c.mode === 'offline'); },
+    /* جلسة كل شركة على الجهاز: { user, token } */
+    sessionOf(id) { try { const s = JSON.parse(this.storageGet(SESSION_KEY + ':' + id) || 'null'); return s && s.user && s.token ? s : null; } catch (e) { return null; } },
+    saveSession(id, user, token) { this.storageSet(SESSION_KEY + ':' + id, JSON.stringify({ user, token })); this.coTick++; },
+    dropSession(id) { this.storageRemove(SESSION_KEY + ':' + id); this.storageRemove(CACHE_KEY + ':' + id); this.dropCo(id); },
+    coLocked(c) { void this.coTick; return !this.sessionOf(c.id); },
+    coUser(id) { void this.coTick; const s = this.sessionOf(id); return s ? s.user : null; },
+
     /* تحديث تلقائي لما جهاز آخر يعدّل البيانات */
     hookCloud(c) {
       if (c.mode !== 'cloud' || !this.cloudReady) return;
       let e; try { e = DaftryCloud.engine(c.id); } catch (x) { return; }
       e.onChange = async () => {
-        if (!this.isLoggedIn || !this.company || this.company.id !== c.id || this.loading) return;
+        if (!this.isLoggedIn || !this.company) return;
+        if (this.company.id !== c.id) { if (this.activeCos.includes(c.id)) this.loadCo(c.id); return; }
+        if (e.me && (e.me.role !== this.user.role || (e.me.warehouse || '') !== (this.user.warehouse || ''))) { this.user = Object.assign({}, e.me); this.saveSession(c.id, this.user, 'firebase'); }
+        if (this.loading) return;
         const r = await this.callApi('getAllData');
-        if (!r || !r.success || (this.readMode && this.readMode.on)) return;
+        if (!r || !r.success || (this.readMode && this.readMode.on) || !this.company || this.company.id !== c.id) return;
         const before = this.pendingApprovals.map(x => x.ID);
         this.applyData(r);
         const fresh = this.pendingApprovals.filter(x => !before.includes(x.ID));
         if (this.isOwner && fresh.length) this.notify('طلب موافقة جديد من ' + fresh[0].User + ': ' + fresh[0].Summary, 'error');
         if (this.seeAll) this.loadAlertAudit();
       };
-      e.onAuthLost = () => { if (this.isLoggedIn && this.company && this.company.id === c.id) { this.notify('تم إيقاف حسابك أو حذفه', 'error'); this.logout(); } };
+      e.onAuthLost = () => this.cloudLost(c.id, 'تم إيقاف حسابك أو حذفه من «' + c.name + '»');
     },
-    saveCompanies() { this.storageSet(COMPANIES_KEY, JSON.stringify(this.companies)); },
-    selectCompany(c) {
-      this.company = c;
+
+    /* فتح شركة: بياناتها من نسخة الجهاز فوراً، وبعدها من القاعدة. opts.keep = يفضل في نفس الشاشة */
+    selectCompany(c, opts) {
+      opts = opts || {};
+      const tab = opts.keep ? this.currentTab : 'home';
+      this.company = c; this.boot = '';
       this.storageSet(CURRENT_KEY, c.id);
       this.hookCloud(c);
       this.isLoggedIn = false; this.token = ''; this.user = { username: '', role: '' };
-      this.data = EMPTY_DATA(); this.localPhotos = {}; this.offlineSnaps = []; this.backupReminder = '';
+      this.data = EMPTY_DATA(); this.localPhotos = {}; this.offlineSnaps = []; this.backupReminder = ''; this.alertAudit = []; this.revAudit = [];
       try { this.gdrive = Object.assign({ email: '', folderId: '', last: '', token: '', exp: 0 }, JSON.parse(this.storageGet('daftry_gdrive:' + c.id) || '{}')); } catch (e) { this.gdrive = { email: '', folderId: '', last: '', token: '', exp: 0 }; }
-      this.currentTab = 'home';
+      this.currentTab = tab; this.openRow = ''; this.filter.wh = ''; this.stockWh = ''; this.stockCat = '';
       this.defaultWh = this.storageGet(this.ck('daftry_default_wh')) || '';
       this.revCardLoad();
       this.loadWorkCtx();
       try { this.queue = JSON.parse(this.storageGet(this.ck(QUEUE_KEY)) || '[]'); this.failedQueue = JSON.parse(this.storageGet(this.ck(FAILED_KEY)) || '[]'); } catch (e) { this.queue = []; this.failedQueue = []; }
-      const saved = this.storageGet(this.ck(SESSION_KEY));
-      if (saved) {
-        try {
-          const s = JSON.parse(saved);
-          this.user = s.user; this.token = s.token; this.isLoggedIn = true;
-          try { const cache = JSON.parse(this.storageGet(this.ck(CACHE_KEY)) || 'null'); if (cache && cache.user === s.user.username) this.applyData(cache.data, false); } catch (e) {}
-          this.fetchData().then(() => { this.flushQueue(); this.afterLogin(); });
-        } catch (e) { this.storageRemove(this.ck(SESSION_KEY)); }
-      }
+      this.loadActive();
+      const s = this.sessionOf(c.id);
+      if (!s) return Promise.resolve(false);
+      this.user = s.user; this.token = s.token; this.isLoggedIn = true;
+      const ready = this.coData(c.id);
+      if (ready) this.applyData(ready, false);
+      else { try { const cache = JSON.parse(this.storageGet(this.ck(CACHE_KEY)) || 'null'); if (cache && cache.user === s.user.username) this.applyData(cache.data, false); } catch (e) {} }
+      return this.fetchData().then(() => {
+        if (!this.company || this.company.id !== c.id || !this.isLoggedIn) return false;
+        this.flushQueue(); this.afterLogin(!!opts.quiet); this.loadActiveData();
+        return true;
+      });
     },
-    /* ---------- شركة واحدة لكل مشروع ---------- */
-    /* boot: 'loading' جاري معرفة الشركة، 'setup' أول مرة (إنشاء الشركة)، 'error' تعذر الاتصال، '' جاهز */
+
+    /* ---------- بداية التشغيل ----------
+       boot: 'loading' جاري الاتصال، 'setup' أول مرة، 'login' دخول بحساب الأونلاين، 'pick' اختيار شركة على الجهاز،
+             'none' الحساب مش مضاف لأي شركة، 'error' تعذر الاتصال، '' جاهز (أو شاشة دخول شركة على الجهاز) */
     async initCompany() {
+      if (window.DaftryCloud && DaftryCloud.autoConfig && !DaftryCloud.config()) { try { await DaftryCloud.autoConfig(); } catch (e) { /* */ } }
+      const last = this.storageGet(CURRENT_KEY);
       if (!this.cloudReady) {
-        // وضع تجريبي (بدون إعدادات Firebase): شركة واحدة على الجهاز
-        const local = this.companies.find(c => c.mode === 'offline');
-        if (local) this.selectCompany(local); else this.boot = 'setup';
+        // من غير إعدادات Firebase: شركات على الجهاز ده بس
+        this.companies = this.localCompanies;
+        const c = this.openCompanies.find(x => x.id === last) || (this.openCompanies.length === 1 ? this.openCompanies[0] : null);
+        if (c) this.selectCompany(c); else this.boot = this.companies.length ? 'pick' : 'setup';
         return;
       }
-      const saved = this.companies.find(c => c.mode === 'cloud' && c.id === this.storageGet(CURRENT_KEY)) || this.companies.find(c => c.mode === 'cloud');
-      if (saved) this.selectCompany(saved); else this.boot = 'loading';
-      let m;
-      try { m = await DaftryCloud.mainCompany(); }
-      catch (e) { if (!saved) this.boot = 'error'; return; }
-      if (m && m.cid) {
-        this.claimPending = false;
-        if (!saved || saved.id !== m.cid) this.useMain(m);
-        this.boot = '';
-      } else if (saved) {
-        this.claimPending = true; this.boot = '';
-      } else {
-        this.boot = 'setup';
-        this.openWizard('cloud');
-      }
-    },
-    useMain(m) {
-      const c = { id: m.cid, name: m.name || 'الشركة', mode: 'cloud' };
-      this.companies = [c]; this.saveCompanies();
-      this.selectCompany(c);
+      DaftryCloud.hooks.signedOut = msg => this.cloudSignedOut(msg);
+      DaftryCloud.hooks.companies = () => this.refreshCompanies();
+      const c = this.companies.find(x => x.id === last);
+      if (c && this.sessionOf(c.id)) this.selectCompany(c); else this.boot = 'loading';
+      try {
+        if (await DaftryCloud.session()) {
+          await this.refreshCompanies();
+          if (!this.company) this.openFirst();
+          return;
+        }
+        if (this.company && this.isCloud) { this.clearCloud(); this.boot = 'loading'; }
+        this.sysMain = await DaftryCloud.main();
+        if (this.company) return;
+        if (this.sysMain) this.boot = 'login';
+        else if (this.localCompanies.length) this.boot = 'pick';
+        else { this.boot = 'setup'; this.openWizard('cloud'); }
+      } catch (e) { if (!this.company) this.boot = 'error'; }
     },
     retryBoot() { this.boot = 'loading'; this.initCompany(); },
-    /* شركة أُنشئت قبل نظام الشركة الواحدة: أول دخول للمدير يسجّلها كشركة المشروع */
-    async claimIfNeeded() {
-      if (!this.claimPending || !this.isCloud || !this.isAdmin) return;
-      try {
-        const m = await DaftryCloud.claimMain(this.company.id, this.shopName);
-        this.claimPending = false;
-        if (m && m.cid !== this.company.id) this.notify('تنبيه: المشروع مسجّل عليه شركة أخرى (' + (m.name || '') + ')', 'error');
-      } catch (e) { /* نحاول في الدخول القادم */ }
+
+    /* شركات الحساب من Firebase: الأسماء والأدوار، ولو اتشال من شركة بتختفي */
+    async refreshCompanies() {
+      let list, me;
+      try { me = await DaftryCloud.session(); if (!me) return false; list = await DaftryCloud.companies(); } catch (e) { return false; }
+      const mine = list.filter(c => c.active && !c.blocked);
+      mine.forEach(c => this.storageSet(SESSION_KEY + ':' + c.id, JSON.stringify({ user: { username: me.username, role: c.role, warehouse: c.role === 'worker' ? c.warehouse : '' }, token: 'firebase' })));
+      this.companies.filter(c => c.mode === 'cloud' && !mine.some(x => x.id === c.id)).forEach(c => this.dropSession(c.id));
+      this.companies = mine.map(c => ({ id: c.id, name: c.name, mode: 'cloud', color: c.color, role: c.role, archived: c.archived, mine: c.mine, createdAt: c.createdAt })).concat(this.localCompanies);
+      this.saveCompanies();
+      const cur = this.company && this.coById(this.company.id);
+      if (cur) this.company = cur;
+      this.coTick++;
+      return true;
     },
-    openWizard(mode) { this.wizard = { show: true, mode, name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '' }; },
-    /* ---------- إنشاء الشركة على Firebase (أول مرة فقط) ---------- */
+    /* يفتح آخر شركة اشتغل عليها، أو أول شركة في حسابه */
+    openFirst() {
+      const list = this.openCompanies.filter(c => c.mode === 'cloud'), c = list.find(x => x.id === this.storageGet(CURRENT_KEY)) || list[0];
+      if (c) { this.selectCompany(c); return true; }
+      this.company = null; this.isLoggedIn = false; this.boot = 'none';
+      return false;
+    },
+    clearCloud() {
+      this.companies.filter(c => c.mode === 'cloud').forEach(c => this.dropSession(c.id));
+      const was = this.isCloud;
+      this.companies = this.localCompanies; this.saveCompanies();
+      if (was) this.closeCompany();
+    },
+    closeCompany() {
+      this.company = null; this.isLoggedIn = false; this.token = ''; this.user = { username: '', role: '' }; this.data = EMPTY_DATA(); this.activeCos = [];
+      this.closeForms();
+    },
+    /* خروج من تبويب تاني، أو كلمة المرور اتغيّرت من المدير */
+    async cloudSignedOut(msg) {
+      const was = this.isCloud || this.boot === 'none';
+      this.clearCloud();
+      if (!was) return;
+      if (msg) this.notify(msg, 'error');
+      this.boot = 'login';
+      if (!this.sysMain) this.sysMain = await DaftryCloud.main().catch(() => null);
+    },
+    /* العضوية في شركة واحدة وقفت: باقي الشركات زي ما هي */
+    async cloudLost(id, msg) {
+      if (msg) this.notify(msg, 'error');
+      this.dropSession(id);
+      const me = await DaftryCloud.session().catch(() => null);
+      if (!me) return this.cloudSignedOut();
+      await this.refreshCompanies();
+      if (!this.company || this.company.id !== id) return;
+      if (this.sessionOf(id)) return this.selectCompany(this.company);
+      this.closeCompany();
+      this.openFirst();
+    },
+
+    /* ---------- التنقل بين الشركات ---------- */
+    async switchCompany(id, opts) {
+      const c = typeof id === 'string' ? this.coById(id) : id;
+      if (!c) return false;
+      if (this.company && this.company.id === c.id && this.isLoggedIn) return true;
+      if (this.readMode && this.readMode.on) { this.notify('اقفل وضع القراءة الأول', 'error'); return false; }
+      if (this.openForms.length && !(await this.ask('فيه شاشة مفتوحة، واللي مكتوب فيها ومتحفظش هيضيع. تنقل على «' + c.name + '»؟', 'أيوه، انقل'))) return false;
+      this.closeForms();
+      try { await REV_CHAIN; } catch (e) { /* */ }
+      if (!this.sessionOf(c.id) && c.mode === 'offline') await this.unlockLocal();
+      if (!this.sessionOf(c.id)) { this.askUnlock(c); return false; }
+      const prev = this.company, multi = this.activeCos.slice();
+      if (prev && this.isLoggedIn) this.setCoData(prev.id, this.data);
+      // زي Odoo: لو أكتر من شركة معروضة بيفضلوا معروضين والجديدة هي الأساسية
+      const others = multi.length ? multi.concat(prev ? [prev.id] : []).filter(x => x !== c.id) : [];
+      this.storageSet(ACTIVE_KEY, JSON.stringify(others));
+      await this.selectCompany(c, { keep: true, quiet: true });
+      return this.isLoggedIn;
+    },
+    /* شركة على الجهاز بكلمة مرور مختلفة */
+    askUnlock(c) { this.unlockW = { show: true, id: c.id, username: this.user.username || '', password: '' }; },
+    async unlockNow() {
+      const w = this.unlockW, c = this.coById(w.id);
+      if (!c || !w.username || !w.password) return this.notify('أدخل اسم المستخدم وكلمة المرور', 'error');
+      const r = await this.engineOf(c).request({ action: 'login', data: { username: w.username, password: w.password } });
+      if (!r || !r.success) return this.notify(r && r.error || 'خطأ في تسجيل الدخول', 'error');
+      this.saveSession(c.id, r.user, r.token);
+      this.unlockW = { show: false, id: '', username: '', password: '' };
+      await this.switchCompany(c);
+    },
+    /* نفس المستخدم بنفس كلمة المرور في شركات تانية على الجهاز: يفتحها من غير ما يكتبها تاني */
+    async unlockLocal() {
+      if (!this.isOffline || !this.isLoggedIn) return;
+      const id = this.company.id, me = this.user.username, e = DaftryLocal.engine(id);
+      if (!e.userHash) return;
+      const hash = await e.userHash(me);
+      for (const c of this.localCompanies) {
+        if (c.id === id || this.sessionOf(c.id)) continue;
+        try { const s = await DaftryLocal.engine(c.id).openAs(me, hash); if (s) this.saveSession(c.id, s.user, s.token); } catch (x) { /* */ }
+      }
+    },
+    /* شاشات الإدخال المفتوحة (نوافذ التطبيق كلها { show }) */
+    get openForms() {
+      const app = Alpine.raw(this.rootApp());
+      return Object.keys(app).filter(k => {
+        if (['toast', 'confirmBox', 'unlockW', 'wizard', 'coSwitch'].includes(k)) return false;
+        const d = Object.getOwnPropertyDescriptor(app, k);
+        return !!(d && d.value && typeof d.value === 'object' && d.value.show === true);
+      });
+    },
+    closeForms() { this.openForms.forEach(k => { this[k].show = false; }); this.queueModal = false; this.plusOpen = false; this.permEd = null; },
+    /* سؤال بنعم/لا كـ Promise */
+    ask(message, ok) {
+      return new Promise(r => {
+        this.confirmBox = { show: true, message, ok: ok || '', fn: () => r(true), no: () => r(false) };
+      });
+    },
+
+    /* ---------- إنشاء شركة ---------- */
+    openWizard(mode) {
+      const own = this.isLoggedIn && !!this.company && this.company.mode === (mode === 'cloud' ? 'cloud' : 'offline');
+      const color = [...CO_COLORS.keys()].find(i => !this.companies.some(c => (Number(c.color) || 0) === i));
+      this.wizard = { show: true, mode, name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '', color: this.companies.length ? color || 0 : 0, own, from: own && this.isAdmin ? this.company.id : '', copy: { materials: own && this.isAdmin, parties: false, settings: own && this.isAdmin } };
+    },
+    /* مين يقدر يضيف شركة على السيرفر: صاحب النظام، أو أي حد لو التسجيل مفتوح */
+    get canAddCloud() { const m = this.sysMain; void this.coTick; return this.cloudReady && (!m || m.signup === 'open' || !!(DaftryCloud.who && DaftryCloud.who.key === m.owner)); },
+    get canAddCompany() { return this.isOffline || !this.cloudReady || this.canAddCloud; },
+    get isSystemOwner() { void this.coTick; const m = this.sysMain; return !!(this.cloudReady && m && DaftryCloud.who && DaftryCloud.who.key === m.owner); },
+    async newCompany() {
+      if (this.isCloud && !this.sysMain) this.sysMain = await DaftryCloud.main().catch(() => null);
+      if (!this.canAddCompany) return this.notify('إضافة شركات جديدة لصاحب النظام بس', 'error');
+      this.openWizard(this.isCloud || (!this.company && this.cloudReady) ? 'cloud' : 'offline');
+    },
     saveCloudConfig(text) {
       try { DaftryCloud.saveConfig(text); this.notify('تم حفظ إعدادات Firebase'); return true; }
       catch (e) { this.notify(e.message, 'error'); return false; }
@@ -94,60 +235,77 @@ window.DaftryParts.push(() => ({
       const w = this.wizard;
       if (!this.cloudReady && !(w.cfg && this.saveCloudConfig(w.cfg))) return;
       if (!w.name.trim()) return this.notify('اكتب اسم الشركة', 'error');
-      if (w.pass.length < 6) return this.notify('كلمة المرور 6 أحرف على الأقل', 'error');
-      if (w.pass !== w.pass2) return this.notify('كلمتا المرور غير متطابقتين', 'error');
+      const mine = await DaftryCloud.session().catch(() => null);
+      if (!mine) {
+        if (w.pass.length < 6) return this.notify('كلمة المرور 6 أحرف على الأقل', 'error');
+        if (w.pass !== w.pass2) return this.notify('كلمتا المرور غير متطابقتين', 'error');
+      }
       if (navigator.onLine === false) return this.notify('إنشاء الشركة يحتاج إنترنت', 'error');
+      const master = this.masterData(w);
       this.loading = true; this.loadingText = 'جاري إنشاء الشركة...';
       let r;
-      try { r = await DaftryCloud.createCompany(w.name, w.adminUser, w.pass); }
+      try { r = await DaftryCloud.createCompany(w.name, w.adminUser, w.pass, { color: w.color }); }
       catch (e) {
         this.loading = false; this.loadingText = '';
         const code = e && e.code;
-        if (code === 'company-exists') { this.wizard.show = false; this.useMain(e.main); this.boot = ''; return this.notify(e.message + '. سجّل الدخول بحسابك', 'error'); }
+        if (code === 'signup-closed' && !mine) { this.wizard.show = false; this.sysMain = await DaftryCloud.main().catch(() => null); this.boot = 'login'; return this.notify(e.message + '. سجّل الدخول بحسابك', 'error'); }
         return this.notify(code === 'auth/operation-not-allowed' ? 'فعّل Email/Password من Firebase Console ← Authentication' : code === 'permission-denied' ? 'قواعد الأمان (firestore.rules) غير منشورة على Firebase' : 'تعذر إنشاء الشركة: ' + (e.message || e), 'error');
       }
+      this.wizard.show = false;
+      this.saveSession(r.cid, r.user, 'firebase');
+      await this.refreshCompanies();
+      this.sysMain = await DaftryCloud.main().catch(() => this.sysMain);
+      if (master) await this.coRequest(r.cid, 'importMaster', master);
       this.loading = false; this.loadingText = '';
-      const c = { id: r.cid, name: w.name.trim(), mode: 'cloud' };
-      this.companies = [c]; this.saveCompanies();
-      this.wizard.show = false; this.boot = '';
-      this.selectCompany(c);
-      this.user = r.user; this.token = 'firebase'; this.isLoggedIn = true; this.currentTab = 'home';
-      this.storageSet(this.ck(SESSION_KEY), JSON.stringify({ user: r.user, token: 'firebase' }));
-      await this.fetchData();
-      this.afterLogin();
+      const c = this.coById(r.cid) || { id: r.cid, name: w.name.trim(), mode: 'cloud', color: w.color, role: 'admin' };
+      if (!this.coById(c.id)) { this.companies = this.companies.concat([c]); this.saveCompanies(); }
+      this.closeForms();
+      await this.selectCompany(this.coById(c.id));
+    },
+    /* الأصناف والعملاء والإعدادات اللي هتتنسخ من شركة مفتوحة للشركة الجديدة (من غير أرصدة ولا حركات) */
+    masterData(w) {
+      const x = w.from && w.from === (this.company && this.company.id) ? this : null;
+      if (!x || !(w.copy.materials || w.copy.parties || w.copy.settings)) return null;
+      const settings = {};
+      if (w.copy.settings) (x.data.Settings || []).forEach(s => { settings[s.Key] = s.Value; });
+      return JSON.parse(JSON.stringify({ materials: w.copy.materials ? x.data.Materials : [], parties: w.copy.parties ? x.data.Parties : [], settings, prices: true }));
     },
     async createOffline() {
       const w = this.wizard;
-      const name = w.name.trim(), u = (w.adminUser || 'admin').trim();
+      const name = w.name.trim();
+      // شركة تانية على نفس الجهاز: بنفس المستخدم الحالي وكلمة مروره
+      const own = w.own && !w.pass, u = own ? this.user.username : (w.adminUser || 'admin').trim();
       if (!name) return this.notify('اكتب اسم الشركة', 'error');
-      if (w.pass.length < 4) return this.notify('كلمة المرور 4 أحرف على الأقل', 'error');
-      if (w.pass !== w.pass2) return this.notify('كلمتا المرور غير متطابقتين', 'error');
+      if (!own && w.pass.length < 4) return this.notify('كلمة المرور 4 أحرف على الأقل', 'error');
+      if (!own && w.pass !== w.pass2) return this.notify('كلمتا المرور غير متطابقتين', 'error');
       const id = 'c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const master = this.masterData(w);
       this.loading = true; this.loadingText = 'جاري إنشاء قاعدة البيانات على الجهاز...';
+      let session;
       try {
         const e = DaftryLocal.engine(id);
         const ok = r => { if (!r || !r.success) throw new Error(r && r.error || 'خطأ'); return r; };
+        const hash = own ? await DaftryLocal.engine(this.company.id).userHash(u) : DaftryLocal.sha256Hex('scrap::' + w.pass);
         const T = ok(await e.request({ action: 'login', data: { username: 'admin', password: 'admin' } })).token;
-        ok(await e.request({ action: 'saveSetting', token: T, data: { key: 'Shop_Name', value: name } }));
-        if (u === 'admin') ok(await e.request({ action: 'changePassword', token: T, data: { oldPassword: 'admin', newPassword: w.pass } }));
-        else {
-          ok(await e.request({ action: 'addUser', token: T, data: { username: u, password: w.pass, role: 'admin' } }));
-          const T2 = ok(await e.request({ action: 'login', data: { username: u, password: w.pass } })).token;
-          ok(await e.request({ action: 'deleteUser', token: T2, data: { username: 'admin' } }));
-        }
+        const req = (action, data, token) => e.request({ action, data, token: token || T }).then(ok);
+        await req('saveSetting', { key: 'Shop_Name', value: name });
+        if (w.color) await req('saveSetting', { key: 'Shop_Color', value: w.color });
+        if (u === 'admin') await req('updateUser', { username: 'admin', role: 'admin', hash });
+        else await req('addUser', { username: u, hash, role: 'admin' });
+        session = await e.openAs(u, hash);
+        if (!session) throw new Error('تعذر تجهيز المستخدم');
+        if (u !== 'admin') await req('deleteUser', { username: 'admin' }, session.token);
+        if (master) await req('importMaster', master, session.token);
       } catch (err) {
         this.loading = false; this.loadingText = '';
         if (window.DaftryLocal) await DaftryLocal.wipe(id);
         return this.notify('تعذر إنشاء الشركة: ' + err.message, 'error');
       }
       this.loading = false; this.loadingText = '';
-      const c = { id, name, mode: 'offline' };
-      this.companies = this.companies.filter(x => x.mode !== 'offline').concat([c]); this.saveCompanies();
-      this.wizard.show = false; this.boot = '';
-      this.selectCompany(c);
-      this.loginForm = { username: u, password: w.pass };
-      await this.login();
-      this.loginForm.password = '';
+      this.companies = this.companies.concat([{ id, name, mode: 'offline', color: w.color, createdAt: new Date().toISOString() }]); this.saveCompanies();
+      this.saveSession(id, session.user, session.token);
+      this.closeForms(); this.wizard.show = false;
+      await this.selectCompany(this.coById(id));
     },
     /* رابط التطبيق للموظفين: يفتحوه ويسجّلوا دخول باسم المستخدم وكلمة المرور */
     get joinLink() { return APP_URL; },
@@ -209,25 +367,26 @@ window.DaftryParts.push(() => ({
     safeName(s) { return String(s || 'company').replace(/[\\/:*?"<>|]+/g, '-').trim() || 'company'; },
 
     /* ---------- النظام الأوفلاين: نسخ تلقائي وصور ---------- */
-    async afterLogin() {
+    async afterLogin(quiet) {
       this.updateReminder();
       this.autoGoogleUpload();
-      this.claimIfNeeded();
-      this.securityAfterLogin();
+      this.securityAfterLogin(quiet);
+      if (this.isCloud && !this.sysMain) DaftryCloud.main().then(m => { this.sysMain = m; this.coTick++; }, () => {});
       if (!this.isOffline) return;
+      this.unlockLocal();
       await this.autoLocalBackup();
       this.refreshSnaps();
     },
     async autoLocalBackup() {
-      const cid = this.company.id, today = this.today();
+      const cid = this.company.id, name = this.company.name, today = this.today();
       if (this.storageGet('daftry_lastauto:' + cid) === today) { this.updateReminder(); return; }
       try {
         const json = JSON.stringify(await DaftryLocal.engine(cid).exportJSON());
         await DaftryLocal.saveSnapshot(cid, json, 14);
         if (this.isNative) {
-          const w = await this.nativeWrite(this.safeName(this.company.name) + '/auto/daftry-backup-' + today + '.json', new Blob([json], { type: 'application/json' }));
+          const w = await this.nativeWrite(this.safeName(name) + '/auto/daftry-backup-' + today + '.json', new Blob([json], { type: 'application/json' }));
           try {
-            const dir = 'Daftry/' + this.safeName(this.company.name) + '/auto';
+            const dir = 'Daftry/' + this.safeName(name) + '/auto';
             const list = (await this.fsPlugin.readdir({ path: dir, directory: 'DOCUMENTS' })).files.map(f => f.name || f).filter(n => /\.json$/.test(n)).sort();
             for (const n of list.slice(0, Math.max(list.length - 14, 0))) await this.fsPlugin.deleteFile({ path: dir + '/' + n, directory: 'DOCUMENTS' });
           } catch (e) {}
@@ -364,7 +523,7 @@ window.DaftryParts.push(() => ({
       const where = this.driveSyncOn ? 'على Google Drive الخاص بك' : 'احتياطية';
       this.backupReminder = (days === null ? 'لم تأخذ أي نسخة ' + where + ' بعد' : 'آخر نسخة ' + where + ' منذ ' + days + (days === 1 ? ' يوم' : ' أيام')) + ' — خذ نسخة اليوم';
     },
-    async refreshSnaps() { if (this.isOffline) this.offlineSnaps = await DaftryLocal.listSnapshots(this.company.id); },
+    async refreshSnaps() { if (!this.isOffline) return; const id = this.company.id, l = await DaftryLocal.listSnapshots(id); if (this.company && this.company.id === id) this.offlineSnaps = l; },
     async downloadSnapshot(key) {
       const json = await DaftryLocal.getSnapshot(key);
       const name = 'daftry-backup-' + key.split(':').slice(1).join(':').slice(0, 16).replace(/[T:]/g, '_') + '.json';

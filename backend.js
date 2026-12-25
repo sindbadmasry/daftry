@@ -689,6 +689,7 @@ function updateUser_(data, user) {
   if (String(u.Username) === user.username && data.active === false) throw new Error('لا يمكنك إيقاف حسابك الحالي');
   const obj = { Role: role, Warehouse_ID: role !== 'worker' ? '' : clean_(data.warehouse), Active: data.active === false ? 'لا' : 'نعم' };
   if (clean_(data.password)) obj.Password_Hash = hash_(clean_(data.password));
+  else if (/^[0-9a-f]{64}$/.test(clean_(data.hash))) obj.Password_Hash = clean_(data.hash);
   updateRow_('Users', u._row, obj);
   return { success: true };
 }

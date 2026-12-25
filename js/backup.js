@@ -1,7 +1,19 @@
 window.DaftryParts.push(() => ({
     async changePassword() {
-      if (!this.pwForm.oldPassword || !this.pwForm.newPassword) return this.notify('أدخل كلمتي المرور', 'error');
-      if (await this.run('changePassword', this.pwForm, 'تم تغيير كلمة المرور')) this.pwForm = { oldPassword: '', newPassword: '' };
+      const f = Object.assign({}, this.pwForm);
+      if (!f.oldPassword || !f.newPassword) return this.notify('أدخل كلمتي المرور', 'error');
+      if (!(await this.run('changePassword', f, 'تم تغيير كلمة المرور'))) return;
+      this.pwForm = { oldPassword: '', newPassword: '' };
+      if (!this.isOffline) return;
+      // نفس المستخدم في شركات تانية على الجهاز بنفس الكلمة القديمة: تتغيّر هناك كمان
+      let n = 0;
+      for (const c of this.localCompanies) {
+        const s = c.id !== this.company.id && this.sessionOf(c.id);
+        if (!s || s.user.username !== this.user.username) continue;
+        const r = await DaftryLocal.engine(c.id).request({ action: 'changePassword', token: s.token, data: f });
+        if (r && r.success) n++;
+      }
+      if (n) this.notify('تم تغيير كلمة المرور هنا وفي ' + n + (n === 1 ? ' شركة تانية' : ' شركات تانية'));
     },
 
     /* ---------- النسخ الاحتياطي ---------- */

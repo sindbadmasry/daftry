@@ -569,10 +569,21 @@ window.DaftryParts.push(() => ({
       this.userForm = u ? { edit: true, username: u.Username, role: u.Role || 'worker', warehouse: u.Warehouse_ID || '', password: '', active: u.Active !== 'لا' } : { edit: false, username: '', role: 'worker', warehouse: '', password: '', active: true };
       this.userModal.show = true;
     },
-    async saveUser() {
+    async saveUser(link) {
       const f = this.userForm;
-      if (!f.username || (!f.edit && !f.password)) return this.notify('أدخل اسم المستخدم وكلمة المرور', 'error');
-      if (await this.run(f.edit ? 'updateUser' : 'addUser', { username: f.username, password: f.password, role: f.role, warehouse: f.warehouse, active: !!f.active }, f.edit ? 'تم تعديل المستخدم' : 'تمت إضافة المستخدم')) this.userModal.show = false;
+      if (!f.username || (!f.edit && !f.password && !link)) return this.notify('أدخل اسم المستخدم وكلمة المرور', 'error');
+      const data = { username: f.username, password: link === true ? '' : f.password, role: f.role, warehouse: f.warehouse, active: !!f.active, link: link === true };
+      this.loading = true;
+      const res = await this.callApi(f.edit ? 'updateUser' : 'addUser', data, null, { withData: true });
+      this.loading = false;
+      // الاسم له حساب على النظام (موظف في شركة تانية): يتضاف للشركة دي بنفس كلمة مروره
+      if (res && res.code === 'account-exists') {
+        return this.confirmAction('«' + f.username + '» له حساب على النظام (في شركة تانية). تضيفه للشركة دي كـ' + this.roleName(f.role) + '؟ هيدخل بكلمة مروره الحالية.', () => this.saveUser(true), 'أيوه، ضيفه');
+      }
+      if (!res || !res.success) return res && res.authError ? undefined : this.notify(res && res.error || 'حدث خطأ', 'error');
+      this.notify(f.edit ? 'تم تعديل المستخدم' : 'تمت إضافة المستخدم');
+      if (res.data) this.applyData(res.data); else await this.fetchData();
+      this.userModal.show = false;
     },
 
     /* ---------- الحضور ---------- */

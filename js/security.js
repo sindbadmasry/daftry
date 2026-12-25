@@ -87,8 +87,8 @@ window.DaftryParts.push(() => ({
   /* ---------- مركز التنبيهات ---------- */
   async loadAlertAudit() {
     if (!this.seeAll || this.limited) return;
-    const res = await this.callApi('getAudit', { limit: 300 });
-    if (res && res.success) this.alertAudit = res.rows || [];
+    const id = this.company.id, res = await this.callApi('getAudit', { limit: 300 });
+    if (res && res.success && this.company && this.company.id === id) this.alertAudit = res.rows || [];
   },
   get alertSeen() { return this.company ? this.storageGet('daftry_alertseen:' + this.company.id) || '' : ''; },
   get recentChanges() {
@@ -116,12 +116,12 @@ window.DaftryParts.push(() => ({
   },
   get alertCount() { return this.alerts.filter(a => a.lvl !== 'info').length; },
   openAlerts(tab) { this.sec.show = true; this.sec.tab = tab || 'alerts'; this.loadAlertAudit(); },
-  async securityAfterLogin() {
+  async securityAfterLogin(quiet) {
     if (!this.seeAll || this.limited) return;
     await this.loadAlertAudit();
     await this.autoCloudBackup();
     const n = this.alertCount;
-    if (n) setTimeout(() => this.notify('عندك ' + n + ' تنبيه — دوس على الجرس', 'error'), 1500);
+    if (n && !quiet) setTimeout(() => this.notify('عندك ' + n + ' تنبيه — دوس على الجرس', 'error'), 1500);
   },
 
   /* ---------- نسخة يومية تلقائية على الجهاز (للشركات الأونلاين) ---------- */
@@ -134,7 +134,8 @@ window.DaftryParts.push(() => ({
       if (!res || !res.success) return;
       await DaftryLocal.saveSnapshot(cid, JSON.stringify(res.backup), 14);
       this.storageSet('daftry_lastauto:' + cid, today);
-      this.offlineSnaps = await DaftryLocal.listSnapshots(cid);
+      const l = await DaftryLocal.listSnapshots(cid);
+      if (this.company && this.company.id === cid) this.offlineSnaps = l;
     } catch (e) { /* النسخ التلقائي ما يوقفش الشغل */ }
   },
   async listLocalSnaps() { try { this.offlineSnaps = await DaftryLocal.listSnapshots(this.company.id); } catch (e) { this.offlineSnaps = []; } },

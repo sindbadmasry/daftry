@@ -1,59 +1,75 @@
 rules_version = '2';
-// قواعد حماية "دفتري" على Firebase (بدون سيرفر).
-// كل حساب دخول له مستند logins/{uid} فيه الشركة والدور؛ حذفه أو إيقافه يمنع الوصول فوراً.
-// صاحب التطبيق: أضف مستنداً يدوياً في owners/{uid} (من Firebase Console) ليظهر له إيقاف الشركات.
+// قواعد حماية "دفتري" على Firebase (بدون سيرفر) — شركات متعددة.
+//  logins/{uid}                     ← الحساب بتاع جلسة الدخول { key, username }
+//  accounts/{key}                   ← الحساب { uid, home, self }: uid هو المرجع، وhome الشركة اللي مديرها يقدر يغيّر كلمة المرور
+//  companies/{cid}/members/{key}    ← العضوية والدور: هي اللي بتفتح بيانات الشركة. حذفها أو إيقافها يمنع الوصول فوراً
+//  config/main                      ← صاحب النظام { owner } ، ومين يعمل شركات جديدة { signup: owner | open }
 service cloud.firestore {
   match /databases/{db}/documents {
     function signedIn() { return request.auth != null; }
     function loginPath() { return /databases/$(db)/documents/logins/$(request.auth.uid); }
-    function me() { return get(loginPath()).data; }
+    function accPath(key) { return /databases/$(db)/documents/accounts/$(key); }
     function coPath(cid) { return /databases/$(db)/documents/companies/$(cid); }
-    function isOwner() { return signedIn() && exists(/databases/$(db)/documents/owners/$(request.auth.uid)); }
+    function memPath(cid, key) { return /databases/$(db)/documents/companies/$(cid)/members/$(key); }
+    function mainPath() { return /databases/$(db)/documents/config/main; }
+
+    function hasLogin() { return signedIn() && exists(loginPath()); }
+    function myKey() { return get(loginPath()).data.key; }
+    // مفتاح الحساب بعد الدفعة (لأول تسجيل: مستند الدخول بيتعمل في نفس الدفعة)
+    function myKeyAfter() { return getAfter(loginPath()).data.key; }
+    function isOwner() { return hasLogin() && exists(mainPath()) && get(mainPath()).data.owner == myKey(); }
+
     function member(cid) {
-      return signedIn() && exists(loginPath()) && me().cid == cid && me().active == true
+      return hasLogin() && exists(memPath(cid, myKey())) && get(memPath(cid, myKey())).data.Active != 'لا'
         && get(coPath(cid)).data.blocked != true;
     }
-    function admin(cid) { return member(cid) && me().role == 'admin'; }
+    function admin(cid) { return member(cid) && get(memPath(cid, myKey())).data.Role == 'admin'; }
     // المراقب يقرأ كل شيء ولا يكتب أي بيانات
-    function writer(cid) { return member(cid) && me().role != 'viewer'; }
-    // إنشاء شركة جديدة: كل المستندات في نفس الدفعة مع مستند الشركة الذي أنشأه نفس الحساب
-    // شركة واحدة لكل مشروع: config/main يشير إليها
-    function mainPath() { return /databases/$(db)/documents/config/main; }
+    function writer(cid) { return member(cid) && get(memPath(cid, myKey())).data.Role != 'viewer'; }
+    // شركة بتتعمل في نفس الدفعة باسم الحساب ده
     function setup(cid) {
-      return signedIn() && !exists(coPath(cid))
-        && getAfter(coPath(cid)).data.createdBy == request.auth.uid;
+      return signedIn() && !exists(coPath(cid)) && getAfter(coPath(cid)).data.createdBy == myKeyAfter();
+    }
+    // الحساب اللي أنشأ الشركة ما يتشالش ولا ينزل دوره من مدير تاني
+    function notFounder(cid, key) { return get(coPath(cid)).data.createdBy != key || myKey() == key || isOwner(); }
+    // تغيير كلمة المرور: مدير الشركة الأساسية للحساب (لو مش حساب مستقل) أو صاحب النظام
+    function manages(key) {
+      return isOwner() || (exists(accPath(key)) && get(accPath(key)).data.self != true && admin(get(accPath(key)).data.home));
     }
 
     match /config/main {
       allow get: if true;
-      // ينشأ مع الشركة نفسها، أو يسجّله مدير شركة قديمة لو مش موجود
-      allow create: if signedIn() && request.resource.data.cid is string
-        && (setup(request.resource.data.cid) || admin(request.resource.data.cid));
-      allow update, delete: if false;
-    }
-
-    match /owners/{uid} {
-      allow get: if signedIn() && request.auth.uid == uid;
+      // أول شركة على المشروع: اللي ينشئها هو صاحب النظام
+      allow create: if signedIn() && request.resource.data.owner == myKeyAfter() && !exists(accPath(myKeyAfter()));
+      allow update: if isOwner() && request.resource.data.owner == resource.data.owner
+        && request.resource.data.signup in ['owner', 'open'];
+      allow delete: if false;
     }
 
     match /companies/{cid} {
-      allow get: if (signedIn() && exists(loginPath()) && me().cid == cid) || isOwner();
+      allow get: if hasLogin() && (exists(memPath(cid, myKey())) || isOwner());
       allow list: if isOwner();
-      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid && request.resource.data.blocked == false
-        && !exists(mainPath()) && getAfter(mainPath()).data.cid == cid;
+      allow create: if signedIn() && request.resource.data.createdBy == myKeyAfter() && request.resource.data.blocked == false
+        && (exists(mainPath())
+          ? (get(mainPath()).data.signup == 'open' || isOwner())
+          : getAfter(mainPath()).data.owner == myKeyAfter());
       allow update: if isOwner()
         || (admin(cid) && request.resource.data.blocked == resource.data.blocked && request.resource.data.createdBy == resource.data.createdBy);
+      allow delete: if hasLogin() && (resource.data.createdBy == myKey() || isOwner());
 
       // بيانات الشركة: كل الجداول + store/_meta (عداد يزيد 1 مع كل حفظ)
       match /store/{doc} {
         allow read: if member(cid);
         allow create: if writer(cid) || (setup(cid) && doc == '_meta');
         allow update: if writer(cid) && (doc != '_meta' || request.resource.data.counter == resource.data.counter + 1);
-        allow delete: if writer(cid) && doc != '_meta';
+        allow delete: if writer(cid) && (doc != '_meta' || (admin(cid) && !existsAfter(coPath(cid))));
       }
-      match /members/{username} {
-        allow read: if member(cid);
-        allow write: if admin(cid) || setup(cid);
+      match /members/{key} {
+        // كل واحد يقدر يقرأ عضويته هو (حتى لو موقوفة) عشان التطبيق يعرف إنه اتوقف
+        allow get: if member(cid) || (hasLogin() && myKey() == key);
+        allow list: if member(cid);
+        allow create, update: if (admin(cid) && notFounder(cid, key)) || (setup(cid) && key == myKeyAfter());
+        allow delete: if (admin(cid) && notFounder(cid, key)) || (hasLogin() && myKey() == key);
       }
       match /files/{id} {
         allow read: if member(cid);
@@ -62,18 +78,45 @@ service cloud.firestore {
       }
     }
 
-    // اسم المستخدم ← البريد الداخلي لتسجيل الدخول (المفتاح: رقم الشركة__اسم المستخدم)
+    // اسم المستخدم ← البريد الداخلي لتسجيل الدخول
     match /names/{key} {
       allow get: if true;
-      allow write: if admin(key.split('__')[0]) || setup(key.split('__')[0]);
+      // بيتعمل مع الحساب نفسه في نفس الدفعة (وقواعد الحساب هي اللي بتسمح أو ترفض)
+      allow create: if signedIn() && !exists(accPath(key)) && existsAfter(accPath(key));
+      allow update: if signedIn() && manages(key);
+      allow delete: if false;
     }
 
+    match /accounts/{key} {
+      allow get: if hasLogin() && (myKey() == key || isOwner() || admin(resource.data.home));
+      allow create: if signedIn() && (
+          // حساب جديد بيعمل شركته الأولى
+          (request.resource.data.self == true && request.resource.data.uid == request.auth.uid && setup(request.resource.data.home))
+          // مدير بيضيف موظف
+          || (request.resource.data.self == false && admin(request.resource.data.home)));
+      allow update: if hasLogin() && request.resource.data.username == resource.data.username && (
+          isOwner()
+          || (resource.data.self != true && request.resource.data.self != true && admin(resource.data.home)
+              && (request.resource.data.home == resource.data.home || admin(request.resource.data.home)))
+          || (myKey() == key && request.resource.data.uid == resource.data.uid && request.resource.data.home == resource.data.home && request.resource.data.self == true));
+      allow delete: if false;
+
+      // فهرس شركات الحساب (للعرض بس؛ الصلاحية من members)
+      match /companies/{cid} {
+        allow read: if hasLogin() && (myKey() == key || isOwner());
+        allow create, update: if admin(cid) || (setup(cid) && key == myKeyAfter());
+        allow delete: if admin(cid) || (hasLogin() && myKey() == key);
+      }
+    }
+
+    // accounts/{key}.uid هو المرجع: مستند الدخول لازم يطابقه، والقديم بيتمسح لما كلمة المرور تتغيّر
     match /logins/{uid} {
-      allow get: if signedIn() && (request.auth.uid == uid || admin(resource.data.cid));
-      allow create: if (setup(request.resource.data.cid) && uid == request.auth.uid && request.resource.data.role == 'admin')
-        || admin(request.resource.data.cid);
-      allow update: if admin(resource.data.cid) && request.resource.data.cid == resource.data.cid;
-      allow delete: if admin(resource.data.cid);
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.resource.data.key is string
+        && getAfter(accPath(request.resource.data.key)).data.uid == uid
+        && getAfter(accPath(request.resource.data.key)).data.username == request.resource.data.username;
+      allow update: if false;
+      allow delete: if signedIn() && getAfter(accPath(resource.data.key)).data.uid != uid;
     }
   }
 }

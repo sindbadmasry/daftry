@@ -76,7 +76,7 @@ window.DaftryParts.push(() => ({
     fbUse: null,
     refreshUsage() {
       if (!this.isCloud || !this.cloudReady) { this.fbUse = null; return; }
-      try { this.fbUse = this.cloudEngine().usage(); } catch (e) { this.fbUse = null; }
+      try { this.fbUse = DaftryCloud.usage(); } catch (e) { this.fbUse = null; }
     },
     usagePct(v, max) { return max ? Math.min(100, Math.round(v / max * 1000) / 10) : 0; },
     fmtBytes(b) { b = Number(b) || 0; return b >= 1048576 ? (Math.round(b / 104857.6) / 10) + ' م.ب' : Math.max(1, Math.round(b / 1024)) + ' ك.ب'; },

@@ -1,36 +1,108 @@
-<!-- شاشة البداية: شركة واحدة لكل مشروع (جاري الاتصال / أول مرة / خطأ اتصال) -->
-<div x-show="!isLoggedIn && !company" x-cloak class="fixed inset-0 z-[2100] login-hero overflow-y-auto p-5 flex items-center">
-  <div class="w-full max-w-md mx-auto space-y-4 py-4 text-center">
-    <img src="icon-192.png" alt="" class="w-24 h-24 rounded-full mx-auto mb-3 shadow-xl shadow-amber-200">
-    <h2 class="text-2xl font-black text-white">دفتري</h2>
-    <p x-show="boot === 'loading'" class="text-slate-300 font-bold text-sm"><i class="fa-solid fa-spinner fa-spin ml-1"></i> جاري الاتصال...</p>
-    <div x-show="boot === 'error'" class="bg-white p-5 rounded-2xl space-y-3">
-      <p class="font-black text-rose-600"><i class="fa-solid fa-wifi ml-1"></i> تعذر الاتصال</p>
-      <p class="text-[11px] font-bold text-slate-500">أول فتح للتطبيق على الجهاز محتاج إنترنت. اتأكد من الاتصال وحاول تاني.</p>
-      <button @click="retryBoot()" class="w-full py-3 bg-amber-600 text-white rounded-2xl font-black">إعادة المحاولة</button>
+<!-- ===================== شاشة الدخول واختيار الشركة ===================== -->
+<div x-show="!isLoggedIn" x-cloak class="lg">
+  <div class="lg-card">
+    <div class="lg-brand">
+      <img src="icon-192.png" alt="">
+      <h2 x-text="company ? company.name : (boot === 'login' && sysMain && sysMain.name ? sysMain.name : 'دفتري')"></h2>
+      <p x-text="company ? 'شركة على هذا الجهاز' : boot === 'login' ? 'دخول بحساب واحد لكل شركاتك' : boot === 'pick' ? 'اختار الشركة' : boot === 'none' ? 'أهلاً ' + (DaftryCloud.who ? DaftryCloud.who.username : '') : 'نظام إدارة شركات الخردة'"></p>
     </div>
-    <div x-show="boot === 'setup'" class="bg-white p-5 rounded-2xl space-y-3">
-      <p class="font-black" x-text="cloudReady ? 'أهلاً بك! أنشئ شركتك (أول مرة فقط)' : 'وضع تجريبي على هذا الجهاز'"></p>
-      <p class="text-[11px] font-bold text-slate-500" x-text="cloudReady ? 'التطبيق ده شركة واحدة. اللي ينشئها يبقى المدير، وبعد كده يضيف الموظفين من الإعدادات وهم يدخلوا من نفس الرابط.' : 'مفيش إعدادات Firebase، فالبيانات هتتحفظ على الجهاز ده بس (للتجربة).'"></p>
-      <button @click="openWizard(cloudReady ? 'cloud' : 'offline')" class="w-full py-3 bg-amber-600 text-white rounded-2xl font-black">إنشاء الشركة</button>
+
+    <div x-show="updateInfo" class="lg-note"><span x-text="'تحديث جديد متاح: ' + (updateInfo ? updateInfo.version : '')"></span><button @click="openUpdate()" class="mini bg-white" x-text="isNative ? 'تنزيل' : 'تحديث الآن'"></button></div>
+
+    <p x-show="!company && boot === 'loading'" class="lg-wait"><i class="fa-solid fa-spinner fa-spin"></i> جاري الاتصال...</p>
+
+    <div x-show="!company && boot === 'error'" class="space-y-3">
+      <p class="lg-err"><i class="fa-solid fa-wifi"></i> تعذر الاتصال</p>
+      <p class="lg-hint">أول فتح للتطبيق على الجهاز محتاج إنترنت. اتأكد من الاتصال وحاول تاني.</p>
+      <button @click="retryBoot()" class="o-btn o-pri w-full">إعادة المحاولة</button>
+    </div>
+
+    <div x-show="!company && boot === 'setup'" class="space-y-3">
+      <p class="lg-hint" x-text="cloudReady ? 'مفيش شركات لسه. اللي ينشئ أول شركة يبقى صاحب النظام: يضيف شركات تانية وموظفين، وكلهم يدخلوا من نفس الرابط.' : 'مفيش إعدادات Firebase، فالبيانات هتتحفظ على الجهاز ده. تقدر تعمل أكتر من شركة.'"></p>
+      <button @click="openWizard(cloudReady ? 'cloud' : 'offline')" class="o-btn o-pri w-full">إنشاء أول شركة</button>
+    </div>
+
+    <!-- الدخول: حساب الأونلاين (كل الشركات)، أو مستخدم الشركة اللي على الجهاز -->
+    <form x-show="company || boot === 'login'" @submit.prevent="login()" class="space-y-3">
+      <div><label class="lbl">اسم المستخدم</label><input type="text" x-model="loginForm.username" placeholder="اسم المستخدم" autocomplete="username" class="inp"></div>
+      <div><label class="lbl">كلمة المرور</label><input type="password" x-model="loginForm.password" placeholder="كلمة المرور" autocomplete="current-password" class="inp"></div>
+      <button type="submit" class="o-btn o-pri w-full lg-go">دخول</button>
+    </form>
+
+    <div x-show="!company && boot === 'none'" class="space-y-3">
+      <p class="lg-hint">حسابك مش مضاف لأي شركة دلوقتي. اطلب من مدير الشركة يضيفك باسم المستخدم بتاعك.</p>
+      <button x-show="canAddCloud" @click="openWizard('cloud')" class="o-btn o-pri w-full">إنشاء شركة جديدة</button>
+      <button @click="refreshCompanies().then(() => openFirst())" class="o-btn w-full"><i class="fa-solid fa-rotate"></i> تحديث</button>
+      <button @click="logout()" class="o-btn w-full">خروج</button>
+    </div>
+
+    <!-- الشركات اللي على الجهاز -->
+    <div x-show="(company || boot === 'pick' || boot === 'login') && localCompanies.filter(c => !company || c.id !== company.id).length" class="lg-cos">
+      <p class="lg-or" x-text="company ? 'شركات تانية على الجهاز' : 'شركات على هذا الجهاز'"></p>
+      <template x-for="c in localCompanies.filter(c => !company || c.id !== company.id)" :key="c.id">
+        <button type="button" @click="selectCompany(c)" class="lg-co"><span class="co-av" :style="'--cc:' + coColor(c)" x-text="c.name.slice(0, 1)"></span><b x-text="c.name"></b><i class="fa-solid fa-chevron-left"></i></button>
+      </template>
+    </div>
+    <div class="lg-foot" x-show="company || boot === 'pick' || boot === 'login'">
+      <button type="button" x-show="company && cloudReady" @click="company = null; retryBoot()">الدخول أونلاين</button>
+      <button type="button" x-show="boot === 'pick' || (company && isOffline) || (boot === 'login' && canAddCloud)" @click="openWizard(boot === 'login' ? 'cloud' : 'offline')"><i class="fa-solid fa-plus"></i> شركة جديدة</button>
     </div>
   </div>
 </div>
 
-<!-- شاشة الدخول -->
-<div x-show="!isLoggedIn && company" x-cloak class="fixed inset-0 z-[2000] login-hero flex items-center justify-center p-6 overflow-y-auto">
-  <div class="w-full max-w-md bg-white p-8 rounded-lg shadow-2xl">
-    <div class="text-center mb-6">
-      <img src="icon-192.png" alt="" class="w-24 h-24 rounded-full mx-auto mb-4 shadow-xl shadow-amber-200">
-      <h2 class="text-2xl font-black text-slate-800" x-text="company ? company.name : ''"></h2>
-      <p class="text-[11px] font-black mt-1" :class="isOffline ? 'text-slate-500' : 'text-emerald-700'" x-text="isOffline ? 'وضع تجريبي — على هذا الجهاز' : 'أونلاين — تحديث لحظي'"></p>
+<!-- ===================== شركة جديدة ===================== -->
+<div x-show="wizard.show" x-cloak class="fixed inset-0 z-[2600] bg-black/60 flex items-end sm:items-center justify-center sm:p-4">
+  <div class="bg-white w-full max-w-lg rounded-t-lg sm:rounded-lg p-6 max-h-[94vh] overflow-y-auto custom-scrollbar space-y-3">
+    <div class="flex justify-between items-center">
+      <h3 class="font-black text-xl" x-text="companies.length ? 'شركة جديدة' : 'إنشاء أول شركة'"></h3>
+      <button @click="wizard.show = false" class="text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
     </div>
-    <div x-show="updateInfo" class="mb-4 p-3 bg-sky-50 rounded-2xl text-xs font-black text-sky-800 flex justify-between items-center"><span x-text="'تحديث جديد متاح: ' + (updateInfo ? updateInfo.version : '')"></span><button @click="openUpdate()" class="mini bg-white" x-text="isNative ? 'تنزيل' : 'تحديث الآن'"></button></div>
-    <div class="space-y-4">
-      <input type="text" x-model="loginForm.username" placeholder="اسم المستخدم" class="inp p-5 text-center">
-      <input type="password" x-model="loginForm.password" @keyup.enter="login()" placeholder="كلمة المرور" class="inp p-5 text-center">
-      <button @click="login()" class="w-full py-5 bg-amber-600 hover:bg-amber-700 text-white rounded-2xl font-black text-lg shadow-lg shadow-amber-200 transition-all active:scale-95">دخول</button>
+    <p class="text-[12px] text-slate-500" x-text="wizard.mode === 'offline' ? 'كل البيانات بتتحفظ على الجهاز ده وبتشتغل من غير إنترنت، ومعاها نسخة احتياطية يومية تلقائية.' : 'البيانات على Firebase وبتتزامن لحظياً بين كل الأجهزة. بعد الإنشاء أضف الموظفين من «المستخدمين».'"></p>
+
+    <div x-show="wizard.mode === 'cloud' && !cloudReady" class="p-3 bg-slate-50 rounded border space-y-2">
+      <p class="text-[12px] font-bold">أول مرة: الصق firebaseConfig من Firebase Console ← Project settings ← Your apps (Web)</p>
+      <textarea x-model="wizard.cfg" rows="5" dir="ltr" class="inp text-[10px] font-mono" placeholder="const firebaseConfig = { apiKey: ..., projectId: ... }"></textarea>
     </div>
+
+    <div><label class="lbl">اسم الشركة</label><input type="text" x-model="wizard.name" class="inp"></div>
+    <div>
+      <span class="lbl">لون الشركة</span>
+      <div class="co-colors">
+        <template x-for="(h, i) in CO_COLORS" :key="h"><button type="button" @click="wizard.color = i" :class="wizard.color === i ? 'on' : ''" :style="'background:' + h" :aria-label="'لون ' + (i + 1)"></button></template>
+      </div>
+    </div>
+
+    <template x-if="!wizard.own">
+      <div class="space-y-3">
+        <div><label class="lbl">اسم مستخدم المدير</label><input type="text" x-model="wizard.adminUser" class="inp" dir="ltr"></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="lbl" x-text="wizard.mode === 'cloud' ? 'كلمة المرور (6+)' : 'كلمة المرور'"></label><input type="password" x-model="wizard.pass" class="inp"></div>
+          <div><label class="lbl">تأكيد كلمة المرور</label><input type="password" x-model="wizard.pass2" class="inp"></div>
+        </div>
+      </div>
+    </template>
+    <p x-show="wizard.own" class="lg-hint"><i class="fa-solid fa-user-check"></i> <span x-text="'هتبقى مديرها بنفس حسابك «' + user.username + '»، من غير كلمة مرور جديدة.'"></span></p>
+
+    <template x-if="wizard.own && wizard.from">
+      <div class="p-3 bg-slate-50 rounded border space-y-2">
+        <p class="text-[12px] font-bold" x-text="'انسخ من «' + (company ? company.name : '') + '» (من غير أرصدة ولا حركات)'"></p>
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="wizard.copy.materials" class="w-4 h-4"> <span x-text="'الأصناف وأسعارها (' + materials.length + ')'"></span></label>
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="wizard.copy.parties" class="w-4 h-4"> <span x-text="'أسماء العملاء والموردين (' + (data.Parties || []).length + ')'"></span></label>
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="wizard.copy.settings" class="w-4 h-4"> إعدادات الضرايب والعربيات والميزانية</label>
+      </div>
+    </template>
+    <button @click="wizard.mode === 'offline' ? createOffline() : createCloud()" class="o-btn o-pri w-full lg-go">إنشاء الشركة</button>
   </div>
+</div>
+
+<!-- ===================== شركة على الجهاز بكلمة مرور تانية ===================== -->
+<div x-show="unlockW.show" x-cloak class="fixed inset-0 z-[2650] bg-black/60 flex items-center justify-center p-4">
+  <form @submit.prevent="unlockNow()" class="bg-white w-full max-w-sm rounded-lg p-6 space-y-3">
+    <h3 class="font-black text-xl" x-text="'الدخول على ' + ((coById(unlockW.id) || {}).name || '')"></h3>
+    <p class="lg-hint">الشركة دي ليها مستخدمين لوحدها على الجهاز.</p>
+    <div><label class="lbl">اسم المستخدم</label><input type="text" x-model="unlockW.username" class="inp"></div>
+    <div><label class="lbl">كلمة المرور</label><input type="password" x-model="unlockW.password" class="inp"></div>
+    <div class="flex gap-2"><button type="submit" class="o-btn o-pri flex-1">فتح</button><button type="button" @click="unlockW.show = false" class="o-btn flex-1">إلغاء</button></div>
+  </form>
 </div>
 
