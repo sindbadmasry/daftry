@@ -5,13 +5,13 @@ let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b)
 const CFG={apiKey:'demo-key',projectId:P,authDomain:P+'.firebaseapp.com',emulator:{firestore:'127.0.0.1:8085',auth:'http://127.0.0.1:9099'}};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const wait=async(fn,ms=8000)=>{const t=Date.now();while(Date.now()-t<ms){if(await fn())return true;await sleep(200);}return false;};
-(async()=>{const srv=await require('./helpers/server')(5195);
+(async()=>{const srv=await require('./helpers/server')(5401);
  const b=await chromium.launch();
  const ctx=await b.newContext({viewport:{width:400,height:850}});
  await ctx.addInitScript(c=>{window.DAFTRY_CONFIG={firebase:null};if(!localStorage.getItem('daftry_fb_config'))localStorage.setItem('daftry_fb_config',c);},JSON.stringify(CFG));
  const A=await ctx.newPage();const errors=[];A.on('pageerror',e=>errors.push(e.message));
  const app=(fn,...a)=>A.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
- await A.goto('http://127.0.0.1:5195/index.html');await A.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await A.waitForTimeout(300);
+ await A.goto('http://127.0.0.1:5401/index.html');await A.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await A.waitForTimeout(300);
  await app(async x=>{x.openWizard('cloud');x.wizard.name='شركة كبيرة';x.wizard.pass='secret1';x.wizard.pass2='secret1';await x.createCloud();});
  eq('logged in',await wait(()=>app(x=>x.isLoggedIn&&x.data.Settings.length>0)),true);
 

@@ -16,10 +16,10 @@ async function device(b,name){
   return p;
 }
 const wait=async(fn,ms=6000)=>{const t=Date.now();while(Date.now()-t<ms){if(await fn().catch(()=>false))return true;await sleep(200);}return false;};
-(async()=>{const srv=await require('./helpers/server')(5199);
+(async()=>{const srv=await require('./helpers/server')(5404);
  const b=await chromium.launch();
  const A=await device(b,'A');
- await A.goto('http://127.0.0.1:5199/index.html');await A.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await A.waitForTimeout(300);
+ await A.goto('http://127.0.0.1:5404/index.html');await A.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await A.waitForTimeout(300);
  eq('first open → setup wizard',await wait(()=>A.app(x=>x.boot==='setup'&&x.wizard.show&&x.wizard.mode==='cloud')),true);
  const W=A.locator('div[x-show="wizard.show"]');
  await W.locator('input[x-model="wizard.name"]').fill('خردة السلام');
@@ -36,7 +36,7 @@ const wait=async(fn,ms=6000)=>{const t=Date.now();while(Date.now()-t<ms){if(awai
  eq('app link (no company id)',await A.app(x=>x.joinLink.includes('#')),false);
  // second device just opens the app → account login screen
  const Bp=await device(b,'B');
- await Bp.goto('http://127.0.0.1:5199/index.html');
+ await Bp.goto('http://127.0.0.1:5404/index.html');
  eq('B sees account login',await wait(()=>Bp.app(x=>!x.company&&x.boot==='login'&&x.sysMain.name==='خردة السلام'&&!x.wizard.show)),true);
  eq('B cannot create a company (signup closed)',await Bp.locator('button:has-text("شركة جديدة"):visible').count(),0);
  await Bp.fill('input[placeholder="اسم المستخدم"] >> visible=true','admin');await Bp.fill('input[placeholder="كلمة المرور"] >> visible=true','wrong12');await Bp.click('button:text-is("دخول")');
@@ -104,7 +104,7 @@ console.log('CC',JSON.stringify(x2)); eq('concurrent both ok',[x1.success,x2.suc
  // session survives reload
  await A.reload();await A.waitForTimeout(1500);console.log('RS',await A.app(x=>[x.isLoggedIn,x.data.Materials.length,x.toast.message,x.loading]));eq('A session restored',await wait(()=>A.app(x=>x.isLoggedIn&&x.data.Materials.length===3)),true);
  // a stranger cannot create a company until the system owner opens signup
- const C=await device(b,'C');await C.goto('http://127.0.0.1:5199/index.html');await C.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await C.waitForTimeout(300);
+ const C=await device(b,'C');await C.goto('http://127.0.0.1:5404/index.html');await C.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await C.waitForTimeout(300);
  const dup=await C.evaluate(async()=>{try{await DaftryCloud.createCompany('شركة تانية','admin','secret9');return 'created';}catch(e){return e.code||e.message;}});
  eq('stranger company refused',dup,'signup-closed');
  eq('system owner is the first admin',await C.evaluate(async()=>{const m=await DaftryCloud.main();return [m.owner,m.name,m.signup]}),['admin','خردة السلام','owner']);

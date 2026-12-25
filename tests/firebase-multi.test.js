@@ -3,9 +3,9 @@ const {chromium}=require('playwright');const ROOT=require('path').join(__dirname
 const CFG={apiKey:'demo-key',projectId:P,authDomain:P+'.firebaseapp.com',emulator:{firestore:'127.0.0.1:8085',auth:'http://127.0.0.1:9099'}};
 let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b);p?ok++:fail++;console.log((p?'✓ ':'✗ ')+n+(p?'':'  got='+JSON.stringify(a)+' want='+JSON.stringify(b)));};
 (async()=>{const BLANK='<!doctype html><meta charset="utf-8"><script>window.DAFTRY_CONFIG={firebase:'+JSON.stringify(CFG)+'}</script><script src="vendor/firebase/firebase-app-compat.js"></script><script src="vendor/firebase/firebase-auth-compat.js"></script><script src="vendor/firebase/firebase-firestore-compat.js"></script><script src="engine.js"></script><script src="firebase.js"></script>';
- const fs=require('fs');const srv=await new Promise(r=>{const s=require('http').createServer((q,res)=>{const u=q.url.split('?')[0];if(u==='/blank.html'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(BLANK);}const f=ROOT+u;if(!fs.existsSync(f)){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});fs.createReadStream(f).pipe(res);}).listen(5196,'127.0.0.1',()=>r(s));});const b=await chromium.launch();
+ const fs=require('fs');const srv=await new Promise(r=>{const s=require('http').createServer((q,res)=>{const u=q.url.split('?')[0];if(u==='/blank.html'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(BLANK);}const f=ROOT+u;if(!fs.existsSync(f)){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});fs.createReadStream(f).pipe(res);}).listen(5405,'127.0.0.1',()=>r(s));});const b=await chromium.launch();
  const dev=async()=>{const ctx=await b.newContext();const p=await ctx.newPage();p.on('pageerror',e=>console.log('ERR',e.message));
-  await p.goto('http://127.0.0.1:5196/blank.html');return p;};
+  await p.goto('http://127.0.0.1:5405/blank.html');return p;};
  const A=await dev(),B=await dev();
  const t=(p,fn,...a)=>p.evaluate(async([f,a])=>{try{return await new Function('a','return ('+f+')(...a)')(a)}catch(e){return 'ERR '+(e.code||'')+' '+e.message}},[fn.toString(),a]);
  eq('no system yet',await t(A,()=>DaftryCloud.main()),null);

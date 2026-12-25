@@ -101,9 +101,23 @@ window.DaftryParts.push(() => ({
         if (this.sysMain) this.boot = 'login';
         else if (this.localCompanies.length) this.boot = 'pick';
         else { this.boot = 'setup'; this.openWizard('cloud'); }
-      } catch (e) { if (!this.company) this.boot = 'error'; }
+      } catch (e) { this.fbWhy = this.fbNeed(e); if (!this.company) this.boot = 'error'; }
     },
-    retryBoot() { this.boot = 'loading'; this.initCompany(); },
+    retryBoot() { this.boot = 'loading'; this.fbWhy = ''; this.initCompany(); },
+    /* إعداد ناقص في مشروع Firebase (مش مشكلة نت): أنهي خطوة، ورابط صفحتها في المشروع نفسه */
+    fbNeed(e) { const c = String(e && e.code || '').replace('firestore/', ''); return c === 'permission-denied' ? 'rules' : c === 'auth/operation-not-allowed' || c === 'auth/configuration-not-found' ? 'auth' : c === 'not-found' ? 'db' : ''; },
+    get fbHelp() {
+      const id = this.fbWhy && window.DaftryCloud ? DaftryCloud.projectId : '', url = 'https://console.firebase.google.com/project/' + id + '/';
+      return {
+        rules: { t: 'فاضل خطوة: قواعد الأمان', s: 'قاعدة البيانات شغالة، بس قواعد الأمان بتاعة «دفتري» لسه متنشرتش على المشروع. انسخها، وافتح صفحة القواعد، وامسح اللي مكتوب، والصقها مكانه، واضغط Publish.', b: 'افتح صفحة القواعد', url: url + 'firestore/rules' },
+        auth: { t: 'فاضل خطوة: تسجيل الدخول', s: 'افتح صفحة Authentication واضغط Get started، وبعدها اختار Email/Password وفعّله واضغط Save. وارجع هنا كمّل.', b: 'افتح صفحة Authentication', url: url + 'authentication/providers' },
+        db: { t: 'فاضل خطوة: قاعدة البيانات', s: 'افتح صفحة Firestore واضغط Create database، واختار production mode. وبعدها انشر قواعد الأمان.', b: 'افتح صفحة Firestore', url: url + 'firestore' }
+      }[this.fbWhy] || {};
+    },
+    async copyRules() {
+      try { const r = await fetch('firestore.rules', { cache: 'no-cache' }); if (!r.ok) throw 0; await this.copyText(await r.text(), 'اتنسخت القواعد. الصقها في صفحة Rules واضغط Publish'); }
+      catch (e) { this.notify('تعذر النسخ. القواعد في ملف firestore.rules على GitHub', 'error'); }
+    },
 
     /* شركات الحساب من Firebase: الأسماء والأدوار، ولو اتشال من شركة بتختفي */
     async refreshCompanies() {
@@ -247,14 +261,17 @@ window.DaftryParts.push(() => ({
       }
       if (navigator.onLine === false) return this.notify('إنشاء الشركة يحتاج إنترنت', 'error');
       const master = this.masterData(w);
+      this.fbWhy = '';
       this.loading = true; this.loadingText = 'جاري إنشاء الشركة...';
       let r;
       try { r = await DaftryCloud.createCompany(w.name, w.adminUser, w.pass, { color: w.color }); }
       catch (e) {
         this.loading = false; this.loadingText = '';
         const code = e && e.code;
+        this.fbWhy = this.fbNeed(e);
+        if (this.fbWhy) return this.notify(this.fbHelp.t, 'error');   // الخطوة ورابطها بيظهروا في نفس الشاشة
         if (code === 'signup-closed' && !mine) { this.wizard.show = false; this.sysMain = await DaftryCloud.main().catch(() => null); this.boot = 'login'; return this.notify(e.message + '. سجّل الدخول بحسابك', 'error'); }
-        return this.notify(code === 'auth/operation-not-allowed' ? 'فعّل Email/Password من Firebase Console ← Authentication' : code === 'permission-denied' ? 'قواعد الأمان (firestore.rules) غير منشورة على Firebase' : 'تعذر إنشاء الشركة: ' + (e.message || e), 'error');
+        return this.notify('تعذر إنشاء الشركة: ' + (e.message || e), 'error');
       }
       this.wizard.show = false;
       this.saveSession(r.cid, r.user, 'firebase');

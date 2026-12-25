@@ -1,10 +1,10 @@
 // الشركات المتعددة أونلاين من الشاشة نفسها: نقل شركتين من الجهاز لـ Firebase (والتحويلات بينهم بتفضل مربوطة)، تحويل جديد،
 // موظف على جهاز تاني بيشوف الشركتين مع بعض لحظياً، شاشة صاحب النظام (إيقاف وتشغيل)، وحذف شركة
-const {chromium}=require('playwright');const P='demo-k',PORT=5197;
+const {chromium}=require('playwright');const P='demo-k',PORT=5402;
 const CFG={apiKey:'demo-key',projectId:P,authDomain:P+'.firebaseapp.com',emulator:{firestore:'127.0.0.1:8085',auth:'http://127.0.0.1:9099'}};
 let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b);p?ok++:fail++;console.log((p?'✓ ':'✗ ')+n+(p?'':'  got='+JSON.stringify(a)+' want='+JSON.stringify(b)));};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),wait=async(fn,ms=9000)=>{const t=Date.now();while(Date.now()-t<ms){if(await fn().catch(()=>false))return true;await sleep(150);}return false;};
-(async()=>{const srv=await require('./helpers/server')(5197);const b=await chromium.launch({env:Object.assign({},process.env,{LANG:'C.UTF-8',LC_ALL:'C.UTF-8'})});
+(async()=>{const srv=await require('./helpers/server')(5402);const b=await chromium.launch({env:Object.assign({},process.env,{LANG:'C.UTF-8',LC_ALL:'C.UTF-8'})});
 const dev=async vp=>{const ctx=await b.newContext({viewport:vp,acceptDownloads:true});
  // المحاكي بس: إعدادات المشروع الحقيقي بتتلغي
  await ctx.addInitScript(c=>{window.DAFTRY_CONFIG={firebase:null};if(!localStorage.getItem('daftry_fb_config'))localStorage.setItem('daftry_fb_config',c);},JSON.stringify(CFG));

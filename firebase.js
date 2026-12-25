@@ -195,7 +195,7 @@
     if (code === 'permission-denied') return { success: false, error: 'ليس لديك صلاحية، أو الشركة موقوفة. لو استمرت المشكلة: أعد نشر قواعد الأمان (firestore.rules).' };
     if (code === 'auth/too-many-requests') return { success: false, error: 'محاولات كثيرة. انتظر قليلاً ثم حاول مرة أخرى' };
     if (code === 'auth/weak-password') return { success: false, error: 'كلمة المرور ضعيفة (6 أحرف على الأقل)' };
-    if (code === 'auth/operation-not-allowed') return { success: false, error: 'فعّل تسجيل الدخول بالبريد وكلمة المرور (Email/Password) من Firebase Console ← Authentication' };
+    if (code === 'auth/operation-not-allowed' || code === 'auth/configuration-not-found') return { success: false, error: 'فعّل تسجيل الدخول بالبريد وكلمة المرور (Email/Password) من Firebase Console ← Authentication' };
     return { success: false, error: String((e && e.message) || e) };
   }
 
@@ -813,6 +813,7 @@
     config, builtIn, autoConfig, engine, session, signIn, signOut, main, setSignup, companies, allCompanies,
     createCompany, updateCompany, deleteCompany, leaveCompany, hooks,
     get who() { return who; },
+    get projectId() { const c = config(); return c ? c.projectId : ''; },
     /** استهلاك اليوم لكل الشركات المفتوحة على الجهاز (حدود Firebase المجانية للمشروع كله مش لكل شركة) */
     usage() {
       const list = Object.keys(engines).filter(c => engines[c].me).map(c => engines[c].usage());

@@ -12,8 +12,19 @@
     <p x-show="!company && boot === 'loading'" class="lg-wait"><i class="fa-solid fa-spinner fa-spin"></i> جاري الاتصال...</p>
 
     <div x-show="!company && boot === 'error'" class="space-y-3">
-      <p class="lg-err"><i class="fa-solid fa-wifi"></i> تعذر الاتصال</p>
-      <p class="lg-hint">أول فتح للتطبيق على الجهاز محتاج إنترنت. اتأكد من الاتصال وحاول تاني.</p>
+      <template x-if="!fbWhy"><div class="space-y-3">
+        <p class="lg-err"><i class="fa-solid fa-wifi"></i> تعذر الاتصال</p>
+        <p class="lg-hint">أول فتح للتطبيق على الجهاز محتاج إنترنت. اتأكد من الاتصال وحاول تاني.</p>
+      </div></template>
+      <!-- مشروع Firebase لسه ناقص إعداد: الخطوة بالظبط ورابطها -->
+      <template x-if="fbWhy"><div class="fb-need">
+        <b x-text="fbHelp.t"></b>
+        <p x-text="fbHelp.s"></p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" x-show="fbWhy === 'rules'" @click="copyRules()" class="o-btn"><i class="fa-regular fa-copy"></i> نسخ القواعد</button>
+          <a :href="fbHelp.url" target="_blank" rel="noopener" class="o-btn"><i class="fa-solid fa-arrow-up-right-from-square"></i> <span x-text="fbHelp.b"></span></a>
+        </div>
+      </div></template>
       <button @click="retryBoot()" class="o-btn o-pri w-full">إعادة المحاولة</button>
     </div>
 
@@ -37,7 +48,7 @@
     </div>
 
     <!-- الشركات اللي على الجهاز -->
-    <div x-show="(company || boot === 'pick' || boot === 'login') && localCompanies.filter(c => !company || c.id !== company.id).length" class="lg-cos">
+    <div x-show="(company || boot === 'pick' || boot === 'login' || boot === 'error') && localCompanies.filter(c => !company || c.id !== company.id).length" class="lg-cos">
       <p class="lg-or" x-text="company ? 'شركات تانية على الجهاز' : 'شركات على هذا الجهاز'"></p>
       <template x-for="c in localCompanies.filter(c => !company || c.id !== company.id)" :key="c.id">
         <button type="button" @click="selectCompany(c)" class="lg-co"><span class="co-av" :style="'--cc:' + coColor(c)" x-text="coIni(c)"></span><b x-text="c.name"></b><i class="fa-solid fa-chevron-left"></i></button>
@@ -91,6 +102,14 @@
         <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="wizard.copy.settings" class="w-4 h-4"> إعدادات الضرايب والعربيات والميزانية</label>
       </div>
     </template>
+    <template x-if="fbWhy && wizard.mode === 'cloud'"><div class="fb-need">
+      <b x-text="fbHelp.t"></b>
+      <p x-text="fbHelp.s"></p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" x-show="fbWhy === 'rules'" @click="copyRules()" class="o-btn"><i class="fa-regular fa-copy"></i> نسخ القواعد</button>
+        <a :href="fbHelp.url" target="_blank" rel="noopener" class="o-btn"><i class="fa-solid fa-arrow-up-right-from-square"></i> <span x-text="fbHelp.b"></span></a>
+      </div>
+    </div></template>
     <button @click="wizard.mode === 'offline' ? createOffline() : createCloud()" class="o-btn o-pri w-full lg-go">إنشاء الشركة</button>
   </div>
 </div>
