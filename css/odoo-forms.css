@@ -20,7 +20,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--o); }
 .date-warn { background-color: #fff8e6 !important; border-bottom-color: #e0a800 !important; color: #5c3b00; }
 .date-note { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: #83480a; }
 
-.o-g { display: grid; gap: 2px 40px; align-items: start; min-width: 0; }
+.o-g { display: grid; gap: 2px 40px; align-items: start; min-width: 0; } tr.o-g { display: table-row; }
 .o-fl { display: grid; gap: 0 14px; align-items: start; min-width: 0; padding: 4px 0; }
 .o-fl > .lbl i { color: var(--mut); font-size: 12px; margin-left: 3px; }
 .o-hint { display: block; font-size: 12.5px; line-height: 1.7; color: var(--mut); font-weight: 400; } .o-hint b { color: var(--ink-d); font-weight: 600; }
@@ -195,7 +195,7 @@ input[type=checkbox].o-tg { -webkit-appearance: none; appearance: none; position
 .o-dlg-bg.o-cf { z-index: 3500; } .o-dlg-bg.o-up { z-index: 2600; } .o-cf .o-dlg-b p { font-size: 15px; line-height: 1.9; color: var(--ink-d); overflow-wrap: anywhere; } .o-btn.o-dng, .o-btn.o-pri.o-dng { background: #c0392b; border-color: #c0392b; color: #fff; } .o-btn.o-dng:hover, .o-btn.o-pri.o-dng:hover { background: #a32d21; }
 
 /* رسم بياني جوه صفحة: مفتاح الألوان والقيمة تحت المؤشر */
-.o-leg { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--ink); margin-bottom: 6px; } .o-leg > span { display: inline-flex; align-items: center; gap: 7px; } .o-leg i { width: 14px; height: 3px; border-radius: 2px; } .o-plot { position: relative; margin-bottom: 14px; }
+.o-leg { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--ink); margin-bottom: 6px; } .o-leg > span { display: inline-flex; align-items: center; gap: 7px; } .o-leg.ln i { width: 14px; height: 3px; border-radius: 2px; } .o-plot { position: relative; margin-bottom: 14px; }
 
 /* تسجيل جديد */
 .ps-body { gap: 4px; } .ps-gh { margin: 8px 0 4px; } .ps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 0 10px; } .ps-it { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 8px; border-radius: 4px; text-align: right; font-size: 14px; line-height: 1.4; color: var(--ink); } .ps-it i { width: 20px; text-align: center; color: var(--o); font-size: 15px; flex-shrink: 0; } .ps-it:hover, .ps-it:focus-visible { background: var(--o-l); color: var(--o-d); }

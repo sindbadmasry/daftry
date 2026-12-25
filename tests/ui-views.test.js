@@ -49,6 +49,7 @@ await opt('كل الفترات');await shut();eq('all periods',await V.count(),4
 await opt('العميل / المورد');await shut();
 const G=()=>TT(p.locator('.o-list tr.o-g:visible'));
 eq('grouped with totals',await G(),['عميل ج (1) 0.5 طن 4,000 4,000 0','عميل ب (1) 1 طن 18,000 8,000 10,000','عميل أ (2) 0.15 طن 53,000 35,000 18,000']);
+eq('group rows are one line each',await p.locator('.o-list tr.o-g').evaluateAll(l=>l.every(e=>getComputedStyle(e).display==='table-row'&&e.offsetHeight<60)),true);
 await p.locator('.o-list tr.o-g').filter({hasText:'عميل أ'}).click();await W();
 eq('open a group',[await V.count(),await col('الإجمالي')],[2,['18,000','35,000']]);
 await search();await S.locator('.o-fd').filter({hasText:'التاريخ'}).first().click();await S.locator('.o-fs button:visible').filter({hasText:'شهر'}).first().click();await W();await shut();
@@ -94,6 +95,8 @@ eq('a bar opens its records',[await app(x=>x.vw.type),await V.count(),await face
 await app(x=>x.openAct('sales'));await W();await p.click('.o-sw [data-vt="calendar"]');await W(300);
 await app(x=>{x.vw.cal='2025-02';});await W(300);eq('calendar events',(await TT(p.locator('.o-view .o-cal [data-k]'))).length,2);
 await p.click('.o-sw [data-vt="kanban"]');await W(300);eq('cards',await V.count(),4);await p.click('.o-sw [data-vt="list"]');await W(200);
+await app(x=>x.openAct('salesan',{type:'kanban'}));await W();eq('a view the screen does not have falls back to its own',await app(x=>[x.vw.type,x.vwTypesOf(x.vwA).includes(x.vw.type)]),['graph',true]);await app(x=>x.openAct('sales'));await W();
+await p.click('.o-gear > button');await W();eq('tools menu stays inside the screen',await p.locator('.o-gear .o-dd').evaluate(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth}),true);await p.click('.o-gear > button');await W(80);
 
 // ---------- صفحة السجل ----------
 await p.locator('.o-list tr.r:visible').first().click();await W(300);
@@ -101,6 +104,13 @@ eq('record page',[await T(p.locator('.o-form h1, .o-form h2').first()),await T(p
 await p.locator('.o-pager button[aria-label="التالي"]').click();await W(250);eq('next record',await T(p.locator('.o-pager > span').first()),'2 / 4');
 await p.keyboard.press('Alt+ArrowLeft');await W(250);eq('keyboard next',await T(p.locator('.o-pager > span').first()),'3 / 4');
 await p.goBack();await W(300);eq('browser back returns to the list',[await app(x=>!!x.vwRec),await V.count()],[false,4]);
+
+// ---------- صفحة السجل على الموبايل: مفيش حاجة برّه الشاشة، والاسم والرقم في سطر واحد ----------
+await p.setViewportSize({width:390,height:844});await W();const wide=[],rows=[];
+for(const a of ['sales','purchases','parties','materials']){await app((x,a)=>{x.openAct(a,{all:1});},a);await W(250);await app(x=>x.vwOpen(DO.last.rows[0].k));await W(250);
+ for(let i=0,n=await p.locator('.o-tabs button').count()||1;i<n;i++){await app((x,i)=>{x.vw.tab=i;},i);await W(120);const r=await p.evaluate(()=>({w:document.documentElement.scrollWidth-innerWidth,l:[...document.querySelectorAll('.o-sub.stk tbody tr')].filter(t=>t.offsetParent&&t.querySelector('.nm')).map(t=>{const a=t.querySelector('.nm').getBoundingClientRect(),l=[...t.querySelectorAll('.ld')].filter(e=>e.offsetWidth);return l.length>0&&l.every(e=>e.getBoundingClientRect().top<a.bottom);})}));if(r.w>0)wide.push(a+i+':'+r.w);rows.push(...r.l);}}
+eq('phone record pages fit the screen',[wide,rows.length>8,rows.every(Boolean)],[[],true,true]);
+await p.setViewportSize({width:1366,height:900});await app(x=>{x.setPeriod('all');x.openAct('sales');});await W(300);
 
 // ---------- تحديد وحذف ----------
 await V.rec('عميل ب').locator('input[data-chk]').check();await V.rec('عميل ج').locator('input[data-chk]').check();await W();

@@ -86,7 +86,9 @@ window.DaftryParts.push(() => ({
     if (!types.includes(type)) type = types[0];
     const flt = {}; (A.def || []).forEach(k => { flt[k] = true; });
     const fav = this.favDefault(act);
-    return Object.assign({ act, type, rec: '', tab: 0, texts: [], fv: [], cf: [], flt, grp: (A.grp || []).slice(), sort: null, page: 0, open: {}, sel: {}, ms: '', ct: '', pr: null, pc: null, pm: null, cal: '' }, fav || {}, o || {});
+    const e = Object.assign({ act, type, rec: '', tab: 0, texts: [], fv: [], cf: [], flt, grp: (A.grp || []).slice(), sort: null, page: 0, open: {}, sel: {}, ms: '', ct: '', pr: null, pc: null, pm: null, cal: '' }, fav || {}, o || {});
+    if (!types.includes(e.type)) e.type = type;
+    return e;
   },
   vwTypesOf(A) { const M = DO.models[A.model]; return A.views || M.views || ['list', 'kanban', 'pivot', 'graph'].concat(M.date || M.calDate ? ['calendar'] : []); },
   /* حاجات ملهاش معنى في الشاشة دي (نوع الفاتورة في شاشة المبيعات مثلاً) */

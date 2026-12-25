@@ -11,10 +11,18 @@
   const link = (t, f) => t ? '<a class="o-lnk" role="button" tabindex="0"' + DO.fn(f) + '>' + E(t) + '</a>' : '';
   const L = (t, f) => ({ h: link(t, f) });
   const nm = s => String(s || '').trim();
-  /* جدول داخل صفحة السجل: [عنوان، رقم؟] والخلية نص أو {h: HTML} */
-  const table = DO.table = (heads, rows, foot) => '<div class="o-sub-wrap"><table class="o-sub"><thead><tr>' + heads.map(h => '<th' + (Array.isArray(h) ? ' class="n"' : '') + '>' + E(Array.isArray(h) ? h[0] : h) + '</th>').join('') + '</tr></thead><tbody>'
-    + (rows.length ? rows.map(r => '<tr>' + r.map((v, i) => '<td' + (Array.isArray(heads[i]) ? ' class="n"' : '') + '>' + (v && v.h !== undefined ? v.h : E(v)) + '</td>').join('') + '</tr>').join('') : '<tr><td colspan="' + heads.length + '" class="o-none">مفيش سطور</td></tr>') + '</tbody>'
-    + (foot ? '<tfoot><tr>' + foot.map((v, i) => '<td' + (Array.isArray(heads[i]) ? ' class="n"' : '') + '>' + (v && v.h !== undefined ? v.h : E(v)) + '</td>').join('') + '</tr></tfoot>' : '') + '</table></div>';
+  /* جدول داخل صفحة السجل: [عنوان، رقم؟] والخلية نص أو {h: HTML}
+     على الموبايل السطر الطويل بيتقسم: الاسم والرقم المهم فوق، والباقي تحتهم بعناوينه (stk) */
+  const LEAD = ['الرصيد', 'القيمة', 'مدين', 'دائن'], PLAIN = ['التاريخ', 'البيان', 'المخزن', 'النوع', 'الرصيد', 'القيمة'];
+  const table = DO.table = (heads, rows, foot) => {
+    const num = heads.map(h => Array.isArray(h)), lb = heads.map((h, i) => num[i] ? h[0] : h);
+    const stk = heads.length > 3 && !num[0] && num.filter(n => !n).length > 1, nm = lb[0] === 'التاريخ' ? 1 : 0;
+    let lead = lb.map((l, i) => num[i] && LEAD.includes(l)); if (!lead.includes(true)) lead = num.map((n, i) => n && i === num.lastIndexOf(true));
+    const at = heads.map((h, i) => { const c = [num[i] ? 'n' : '', stk && i === nm ? 'nm' : '', stk && lead[i] ? 'ld' : ''].filter(Boolean).join(' '); return (c ? ' class="' + c + '"' : '') + (stk && i !== nm && !PLAIN.includes(lb[i]) ? ' data-l="' + E(lb[i]) + '"' : ''); });
+    const line = r => '<tr>' + r.map((v, i) => '<td' + at[i] + '>' + (v && v.h !== undefined ? v.h : E(v)) + '</td>').join('') + '</tr>';
+    return '<div class="o-sub-wrap"><table class="o-sub' + (stk ? ' stk' : '') + '"><thead><tr>' + lb.map((h, i) => '<th' + (num[i] ? ' class="n"' : '') + '>' + E(h) + '</th>').join('') + '</tr></thead><tbody>'
+      + (rows.length ? rows.map(line).join('') : '<tr><td colspan="' + heads.length + '" class="o-none">مفيش سطور</td></tr>') + '</tbody>' + (foot ? '<tfoot>' + line(foot) + '</tfoot>' : '') + '</table></div>';
+  };
   /* كمية كل صنف بوحدته: مجموع الكيلو (بيتعرض طن)، ولو الفاتورة كلها بوحدة واحدة مجموعها */
   const linesQty = (c, lines) => {
     const u = {}; lines.forEach(l => { const un = c.unitOf(l.Material_ID), k = c.kgU(un) ? 'كجم' : un; u[k] = (u[k] || 0) + c.num(l.Qty); });
