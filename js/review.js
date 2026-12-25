@@ -36,7 +36,8 @@ window.DaftryParts.push(() => ({
     revJson(key, def) { try { const v = JSON.parse(this.setting(key, '') || 'null'); return Array.isArray(v) ? v : def; } catch (e) { return def; } },
     get reviewAtSet() { return !!this.setting('Review_At', ''); },
     /* أول مرة: آخر 7 أيام */
-    get reviewAt() { const t = new Date(this.setting('Review_At', '') || NaN).getTime(); return isNaN(t) ? Date.now() - 7 * 86400000 : t; },
+    /* لسه مفيش مراجعة = آخر 7 أيام. بالدقيقة مش باللحظة، عشان الكارت مايتحسبش من الأول مع كل قراءة */
+    get reviewAt() { const t = new Date(this.setting('Review_At', '') || NaN).getTime(); return isNaN(t) ? Math.floor(Date.now() / 60000) * 60000 - 7 * 86400000 : t; },
     get reviewOkSet() { return new Set(this.revJson('Review_OK', [])); },
     get reviewHideSet() { return new Set(this.revJson('Review_Hide', [])); },
     /* حفظ فوري على الشاشة ثم على السيرفر بالترتيب (من غير شاشة التحميل) */

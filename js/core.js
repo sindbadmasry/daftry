@@ -19,6 +19,8 @@ const QUEUE_KEY = 'daftry_queue', FAILED_KEY = 'daftry_failed', CACHE_KEY = 'daf
 /* حساب مرة واحدة لكل نسخة بيانات (يُعاد عند تحميل بيانات جديدة). كل شركة مفتوحة ليها حساباتها:
    المفتاح هو كائن البيانات نفسه، فبيتمسح من الذاكرة لوحده لما البيانات تتغيّر */
 const MEMO = new WeakMap();
+/* منسّق أرقام واحد لكل البرنامج: نفس ناتج toLocaleString بالظبط بس أسرع بكتير (آلاف الأرقام في كل شاشة) */
+const NUM_FMT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }), QTY_FMT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
 function memo(key, src, fn) {
   const raw = window.Alpine && Alpine.raw ? Alpine.raw(src) : src;
   if (!raw || typeof raw !== 'object') return fn();
@@ -114,7 +116,7 @@ function daftryApp() {
     attW: { show: false, day: '', rows: [] }, auditW: { show: false, rows: [], filter: '' },
     userModal: { show: false }, queueModal: false, queue: [], failedQueue: [], online: true, flushing: false,
     hover: { daily: null, price: null }, showDailyTable: false,
-    companies: [], company: null, boot: 'loading', activeCos: [], coTick: 0, sysMain: null, unlockW: { show: false, id: '', username: '', password: '' }, isNative: false, updateInfo: null,
+    companies: [], company: null, boot: 'loading', activeCos: [], coTick: 0, sysMain: null, blockedCos: [], unlockW: { show: false, id: '', username: '', password: '' }, isNative: false, updateInfo: null,
     wizard: { show: false, mode: '', name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '', color: 0, own: false, from: '', copy: { materials: true, parties: false, settings: true } },
     pdfW: { show: false, url: '', name: '', title: '', file: null, canShare: false },
     pickW: { show: false, q: '', rows: [] },

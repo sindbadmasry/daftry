@@ -252,8 +252,9 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line); bo
 .co-colors { display: flex; flex-wrap: wrap; gap: 7px; } .co-colors button { width: 28px; height: 28px; border-radius: 6px; } .co-colors button.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink-d); }
 
 /* ================= المقاسات ================= */
+.o-dd .o-ref-m { display: none; }
 @media (max-width: 767px) {
-  .o-nb { padding: 0 9px; } .o-brand { font-size: 16px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; } .o-ref { display: none; }
+  .o-nb { padding: 0 9px; } .o-brand { font-size: 16px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; } .o-ref { display: none; } .o-dd .o-ref-m { display: flex; }
   .o-nav .btn-add { display: none; }
   .o-dd-co { position: fixed; top: calc(var(--nav-h) + env(safe-area-inset-top)); left: 8px; right: 8px; width: auto; max-width: none; }
   .o-sm-box { position: fixed; inset: 0; z-index: 480; max-height: none; border: 0; border-radius: 0; align-content: start; padding-bottom: 30px; } .o-fi { padding-top: 8px !important; padding-bottom: 8px !important; font-size: 14.5px; }

@@ -37,6 +37,8 @@ window.DaftryParts.push(() => ({
     if (!this.company) return [];
     return this.openCompanies.map(c => c.id === this.company.id || this.coData(c.id) ? this.coCtx(c.id, true) : null).filter(x => x && (want === 'admin' ? x.isAdmin : x.seeAll) && !x.limited);
   },
+  /* نفس الشركات كبيانات بس للشاشة (سياق الشركة المفتوحة بيفضى أول ما تتقفل أو يخرج المستخدم) */
+  get coHeads() { return this.coCtxs('admin').map(x => ({ id: x.company.id, name: x.company.name, bg: 'background:' + this.coColor(x.company) })); },
   coName(id) { const c = this.coById(id); return c ? c.name : ''; },
 
   /* ---------- الكروت ---------- */

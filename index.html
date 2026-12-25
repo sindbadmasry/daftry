@@ -83,6 +83,7 @@
       <button type="button" class="o-nb" @click="navOpen = navOpen === 'user' ? '' : 'user'" :title="user.username" aria-label="حسابي" :aria-expanded="navOpen === 'user'"><span class="o-av" :style="'--cc:' + DO.hue(user.username)" x-text="(user.username || '?').slice(0, 1)"></span></button>
       <div x-show="navOpen === 'user'" class="o-dd">
         <p class="o-dd-h o-who"><b x-text="user.username"></b><small x-text="roleName(user.role) + (user.warehouse ? ' — ' + whName(user.warehouse) : '')"></small></p>
+        <button type="button" class="o-ref-m" @click="navOpen = ''; fetchData(true)"><i class="fa-solid fa-rotate"></i>تحديث البيانات</button>
         <button type="button" @click="openPrefs()"><i class="fa-solid fa-sliders"></i>تفضيلاتي</button>
         <button type="button" x-show="deskW" @click="navOpen = ''; keysW.show = true"><i class="fa-solid fa-keyboard"></i>اختصارات الكيبورد</button>
         <button type="button" x-show="isAdmin && isCloud" @click="navOpen = ''; showInvite()"><i class="fa-solid fa-qrcode"></i>دعوة موظف (QR)</button>

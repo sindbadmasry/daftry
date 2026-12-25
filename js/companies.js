@@ -38,7 +38,7 @@ window.DaftryParts.push(() => ({
         if (this.isOwner && fresh.length) this.notify('طلب موافقة جديد من ' + fresh[0].User + ': ' + fresh[0].Summary, 'error');
         if (this.seeAll) this.loadAlertAudit();
       };
-      e.onAuthLost = () => this.cloudLost(c.id, 'تم إيقاف حسابك أو حذفه من «' + c.name + '»');
+      e.onAuthLost = () => this.cloudLost(c.id, !e.blocked ? 'تم إيقاف حسابك أو حذفه من «' + c.name + '»' : this.isSystemOwner ? '' : 'صاحب النظام وقّف «' + c.name + '». بياناتها محفوظة وهترجع لما يشغّلها.');
     },
 
     /* فتح شركة: بياناتها من نسخة الجهاز فوراً، وبعدها من القاعدة. opts.keep = يفضل في نفس الشاشة */
@@ -85,7 +85,8 @@ window.DaftryParts.push(() => ({
         return;
       }
       DaftryCloud.hooks.signedOut = msg => this.cloudSignedOut(msg);
-      DaftryCloud.hooks.companies = () => this.refreshCompanies();
+      // اتضاف لشركة، أو شركته الموقوفة اشتغلت تاني وهو على شاشة «مفيش شركات»: تتفتح لوحدها
+      DaftryCloud.hooks.companies = async () => { if (await this.refreshCompanies() && !this.company && this.boot === 'none') this.openFirst(); };
       const c = this.companies.find(x => x.id === last);
       if (c && this.sessionOf(c.id)) this.selectCompany(c); else this.boot = 'loading';
       try {
@@ -109,6 +110,7 @@ window.DaftryParts.push(() => ({
       let list, me;
       try { me = await DaftryCloud.session(); if (!me) return false; list = await DaftryCloud.companies(); } catch (e) { return false; }
       const mine = list.filter(c => c.active && !c.blocked);
+      this.blockedCos = list.filter(c => c.active && c.blocked).map(c => c.name);
       mine.forEach(c => this.storageSet(SESSION_KEY + ':' + c.id, JSON.stringify({ user: { username: me.username, role: c.role, warehouse: c.role === 'worker' ? c.warehouse : '' }, token: 'firebase' })));
       this.companies.filter(c => c.mode === 'cloud' && !mine.some(x => x.id === c.id)).forEach(c => this.dropSession(c.id));
       this.companies = mine.map(c => ({ id: c.id, name: c.name, mode: 'cloud', color: c.color, role: c.role, archived: c.archived, mine: c.mine, createdAt: c.createdAt })).concat(this.localCompanies);

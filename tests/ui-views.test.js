@@ -123,6 +123,7 @@ await p.keyboard.press('Control+k');await W();await p.locator('.gsearch input').
 eq('palette searches both',(await TT(p.locator('.gs-item'))).some(t=>t.includes('زبون النور')),true);await p.keyboard.press('Escape');await W();
 await app(x=>x.openAct('sales'));await W();await V.act('زبون النور','تعديل');await W(600);
 eq('editing it moves to its company',await app(x=>[x.company.name,x.invModal.show,x.invForm.Party]),['النور',true,'زبون النور']);
+eq('no empty popups left on screen',await p.locator('.o-rowpop:visible, .o-tip:visible').count(),0);
 await app(x=>{x.invModal.show=false;});await W();
 
 // ---------- المراقب: يشوف من غير أوامر تعديل ----------

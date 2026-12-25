@@ -46,7 +46,7 @@
             <template x-if="!r.has"><p class="co-nofig" x-text="r.locked ? 'ادخل عليها باسم المستخدم وكلمة المرور بتوعها' : r.c.archived ? 'رجّعها من الأرشيف عشان تفتحها' : r.role === 'worker' ? 'دورك فيها موظف: افتحها وسجّل شغلك' : 'جاري تحميل الأرقام...'"></p></template>
             <footer x-show="!r.c.archived">
               <button type="button" class="o-btn" :class="r.cur ? '' : 'o-pri'" @click="r.cur ? openLauncher() : pickCo(r.c).then(ok => ok && openLauncher())" x-text="r.locked ? 'دخول' : 'افتح'"></button>
-              <label x-show="!r.cur"><input type="checkbox" :checked="r.on" @change="toggleCo(r.c)"> <span x-text="'اعرضها مع «' + company.name + '»'"></span></label>
+              <label x-show="!r.cur"><input type="checkbox" :checked="r.on" @change="toggleCo(r.c)"> <span x-text="'اعرضها مع «' + (company ? company.name : '') + '»'"></span></label>
             </footer>
           </article>
         </template>
@@ -59,7 +59,7 @@
   <template x-if="coTab === 'users'">
     <div class="o-list-wrap co-um">
       <table class="dtable o-list">
-        <thead><tr><th>المستخدم</th><template x-for="x in coCtxs('admin')" :key="x.company.id"><th><span class="co-tag"><i :style="'background:' + coColor(x.company)"></i><span x-text="x.company.name"></span></span></th></template></tr></thead>
+        <thead><tr><th>المستخدم</th><template x-for="c in coHeads" :key="c.id"><th><span class="co-tag"><i :style="c.bg"></i><span x-text="c.name"></span></span></th></template></tr></thead>
         <tbody>
           <template x-for="p in coPeople" :key="p.u">
             <tr class="r" tabindex="0" @click="openUsr(p.u)" @keydown.enter="openUsr(p.u)">

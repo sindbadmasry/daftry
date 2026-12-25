@@ -2,7 +2,7 @@ window.DaftryParts.push(() => ({
     /* ---------- أدوات ---------- */
     num(v) { const n = Number(v); return isNaN(n) ? 0 : n; },
     round(n) { return Math.round(this.num(n) * 100) / 100; },
-    fmt(v) { return this.num(v).toLocaleString('en-US', { maximumFractionDigits: 2 }); },
+    fmt(v) { return NUM_FMT.format(this.num(v)); },
     pad(n) { return String(n).padStart(2, '0'); },
     today() { const d = new Date(); return d.getFullYear() + '-' + this.pad(d.getMonth() + 1) + '-' + this.pad(d.getDate()); },
     thisMonth() { return this.today().slice(0, 7); },

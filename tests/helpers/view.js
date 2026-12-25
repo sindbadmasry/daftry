@@ -9,7 +9,7 @@ module.exports=p=>{
   count:()=>p.locator(all).count(),
   texts:()=>p.locator(all).allTextContents(),
   // أسماء الأوامر المتاحة للسجل
-  items:async text=>{if(!await rec(text).locator('[data-keb]').count())return [];await menu(text);const t=(await pop.allTextContents()).map(s=>s.trim());await p.keyboard.press('Escape');return t;},
+  items:async text=>{if(!await rec(text).locator('[data-keb]').count())return [];await menu(text);const t=(await pop.allTextContents()).map(s=>s.trim());await p.keyboard.press('Escape');await p.locator('.o-rowpop').waitFor({state:'hidden',timeout:2000}).catch(()=>{});return t;},
   // قايمة الأدوات (الترس) وأزرار الشاشة اللي فوق السجلات
   gear:async label=>{await p.locator('.o-gear > button').click();await p.locator('.o-gear .o-dd button:visible').filter({hasText:label}).first().click();},
   btn:label=>p.locator('.o-bar button:visible').filter({hasText:label}).first(),

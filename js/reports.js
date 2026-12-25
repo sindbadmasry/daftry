@@ -43,12 +43,13 @@ window.DaftryParts.push(() => ({
       const i = n <= 1 ? 0 : Math.round((fx - L) / ((W - L - R) / (n - 1)));
       this.hover[key] = Math.max(0, Math.min(n - 1, i));
     },
+    // كائن مش نص: النص بيمسح display: none بتاعة x-show والتلميح بيفضل ظاهر
     tipStyle(key, n) {
       const { W, L, R } = this.chartBox;
       const i = this.hover[key] || 0;
       const px = n <= 1 ? (L + (W - L - R) / 2) : L + i * (W - L - R) / (n - 1);
       const pct = Math.min(80, Math.max(15, px / W * 100));
-      return `left:${pct}%;transform:translateX(-50%)`;
+      return { left: pct + '%', transform: 'translateX(-50%)' };
     },
 
     /* ---------- التقارير ---------- */

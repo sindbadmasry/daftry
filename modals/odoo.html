@@ -1,10 +1,10 @@
 <!-- ===================== قايمة أوامر السجل ===================== -->
-<div x-show="rowPop.show" x-cloak class="o-dd rm-menu o-rowpop" :style="'left:' + rowPop.x + 'px;top:' + rowPop.y + 'px'" @click.outside="rowPop.show = false" role="menu">
+<div x-show="rowPop.show" x-cloak class="o-dd rm-menu o-rowpop" :style="{ left: rowPop.x + 'px', top: rowPop.y + 'px' }" @click.outside="rowPop.show = false" role="menu">
   <template x-for="it in rowPop.items" :key="it.l"><button type="button" role="menuitem" @click="rowPopRun(it)" :class="it.del ? 'del' : ''"><i :class="icCls(it.i)"></i><span x-text="it.l"></span></button></template>
 </div>
 
 <!-- ===================== قيمة العمود تحت المؤشر ===================== -->
-<div x-show="chartTip.show" x-cloak class="o-tip" :style="'left:' + chartTip.x + 'px;top:' + chartTip.y + 'px'" aria-hidden="true">
+<div x-show="chartTip.show" x-cloak class="o-tip" :style="{ left: chartTip.x + 'px', top: chartTip.y + 'px' }" aria-hidden="true">
   <p x-text="chartTip.t"></p>
   <template x-for="(r, i) in chartTip.rows" :key="i"><div><i :style="'background:' + (r.c || 'transparent')"></i><b x-text="r.v"></b><span x-text="r.l"></span></div></template>
 </div>

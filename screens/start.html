@@ -30,7 +30,7 @@
     </form>
 
     <div x-show="!company && boot === 'none'" class="space-y-3">
-      <p class="lg-hint">حسابك مش مضاف لأي شركة دلوقتي. اطلب من مدير الشركة يضيفك باسم المستخدم بتاعك.</p>
+      <p class="lg-hint" x-text="blockedCos.length ? 'صاحب النظام موقّف «' + blockedCos.join('» و«') + '» دلوقتي. البيانات محفوظة، وهتفتح لوحدها أول ما يشغّلها.' : 'حسابك مش مضاف لأي شركة دلوقتي. اطلب من مدير الشركة يضيفك باسم المستخدم بتاعك.'"></p>
       <button x-show="canAddCloud" @click="openWizard('cloud')" class="o-btn o-pri w-full">إنشاء شركة جديدة</button>
       <button @click="refreshCompanies().then(() => openFirst())" class="o-btn w-full"><i class="fa-solid fa-rotate"></i> تحديث</button>
       <button @click="logout()" class="o-btn w-full">خروج</button>
@@ -43,7 +43,7 @@
         <button type="button" @click="selectCompany(c)" class="lg-co"><span class="co-av" :style="'--cc:' + coColor(c)" x-text="coIni(c)"></span><b x-text="c.name"></b><i class="fa-solid fa-chevron-left"></i></button>
       </template>
     </div>
-    <div class="lg-foot" x-show="company || boot === 'pick' || boot === 'login'">
+    <div class="lg-foot" x-show="company ? cloudReady || isOffline : boot === 'pick' || (boot === 'login' && canAddCloud)">
       <button type="button" x-show="company && cloudReady" @click="company = null; retryBoot()">الدخول أونلاين</button>
       <button type="button" x-show="boot === 'pick' || (company && isOffline) || (boot === 'login' && canAddCloud)" @click="openWizard(boot === 'login' ? 'cloud' : 'offline')"><i class="fa-solid fa-plus"></i> شركة جديدة</button>
     </div>

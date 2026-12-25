@@ -116,10 +116,12 @@
       // كلمة المرور اتغيّرت من المدير = مستند الجلسة القديمة اتمسح
       doc('logins', u.uid).onSnapshot(x => { if (!x.exists && !x.metadata.fromCache) kicked(u.uid); }, () => {}),
       // اتضاف لشركة أو اتشال من شركة
-      doc('accounts', who.key).collection('companies').onSnapshot(() => { if (hooks.companies) { clearTimeout(hooks.t); hooks.t = setTimeout(() => hooks.companies(), 400); } }, () => {})
+      doc('accounts', who.key).collection('companies').onSnapshot(listChanged, () => {})
     ];
     return who;
   }
+  /* قايمة شركات الحساب محتاجة تتقري تاني (كذا تغيير ورا بعض = مرة واحدة) */
+  function listChanged() { if (hooks.companies) { clearTimeout(hooks.t); hooks.t = setTimeout(() => hooks.companies(), 400); } }
   function kicked(uid) {
     if (!who || who.uid !== uid) return;
     signOut();
@@ -233,6 +235,7 @@
     /** نسيان كل بيانات الشركة من الذاكرة (خروج أو تغيير حساب) */
     reset() {
       this.stop();
+      if (this.coOff) { try { this.coOff(); } catch (e) { /* */ } this.coOff = null; }
       this.buckets = {}; this.counter = -1; this.members = {}; this.me = null; this.blocked = false; this.co = {}; this.seq = 0; this.listenError = null;
     }
 
@@ -282,6 +285,8 @@
       this.unsubs.push(this.coRef.collection('members').onSnapshot(snap => {
         this.setMembers(snap);
         gotMembers();
+        // مستخدم اتضاف أو دوره اتغيّر من جهاز تاني: بيظهر عند باقي المديرين على طول
+        this.notify(snap.metadata.hasPendingWrites);
       }, e => { gotMembers(); this.listenError = e; this.denied(e); }));
       // إيقاف الحساب أو حذفه من الشركة دي: بيخرج منها هي بس
       this.unsubs.push(memRef.onSnapshot(x => {
@@ -294,7 +299,22 @@
           if (was !== this.me.role + this.me.warehouse && this.onChange) this.onChange();
         }
       }, e => this.denied(e)));
+      this.watchCo();
       return '';
+    }
+    /** الشركة نفسها: صاحب النظام وقّفها أو شغّلها، أو اسمها ولونها وأرشفتها اتغيّروا من جهاز تاني.
+        بيفضل شغال وهي موقوفة عشان ترجع لوحدها لما تتشغّل */
+    watchCo() {
+      if (this.coOff) return;
+      this.coOff = this.coRef.onSnapshot(x => {
+        if (!x.exists || x.metadata.hasPendingWrites) return;
+        const was = this.co || {}, now = x.data();
+        this.co = now;
+        if (!!now.blocked !== this.blocked) {
+          this.blocked = !!now.blocked;
+          if (this.blocked) { this.stop(); this.me = null; if (this.onAuthLost) this.onAuthLost(); } else listChanged();
+        } else if ((now.name || '') !== (was.name || '') || (Number(now.color) || 0) !== (Number(was.color) || 0) || !!now.archived !== !!was.archived) listChanged();
+      }, () => { this.coOff = null; });
     }
     /** السيرفر وقّف الاستماع برفض صلاحية: يا إما الجلسة اتلغت، أو العضوية في الشركة دي اتشالت، أو الشركة اتوقفت */
     async denied(e) {
@@ -523,7 +543,12 @@
       let why = '';
       if (!this.me) why = await this.start();
       if (!this.me) return this.lost(why);
-      if (USER_ACTIONS[action]) return this.userAction(action, data);
+      if (USER_ACTIONS[action]) {
+        const r = await this.userAction(action, data);
+        // زي باقي العمليات: لو الشاشة طالبة البيانات بعد الحفظ ترجع معاها (جدول المستخدمين والشركات)
+        if (r.success && body.withData) { const all = await this.handle({ action: 'getAllData' }); if (all.success) r.data = all; }
+        return r;
+      }
       await this.synced;
       if (body.fresh) await this.pull();
       if (this.listenError && this.counter < 0) return friendly(this.listenError);

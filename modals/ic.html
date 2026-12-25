@@ -170,7 +170,7 @@
   <div class="o-dlg" role="dialog" aria-label="نسخ بيانات بين الشركات">
     <header><h3>نسخ أصناف وأسعار بين الشركات</h3><button type="button" @click="coCopyW.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
     <div class="o-dlg-b">
-      <div><label class="lbl" for="cc-from">من شركة</label><select id="cc-from" x-model="coCopyW.from" @change="coCopyW.done = []" class="inp"><template x-for="x in coCtxs('admin')" :key="x.company.id"><option :value="x.company.id" x-text="x.company.name" :selected="coCopyW.from === x.company.id"></option></template></select></div>
+      <div><label class="lbl" for="cc-from">من شركة</label><select id="cc-from" x-model="coCopyW.from" @change="coCopyW.done = []" class="inp"><template x-for="c in coHeads" :key="c.id"><option :value="c.id" x-text="c.name" :selected="coCopyW.from === c.id"></option></template></select></div>
       <div class="cc-w">
         <span class="lbl">هتنسخ إيه</span>
         <label class="ic-ck"><input type="checkbox" x-model="coCopyW.what.materials"> الأصناف اللي مش موجودة هناك</label>
