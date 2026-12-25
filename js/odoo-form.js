@@ -134,13 +134,13 @@ window.DaftryParts.push(() => ({
       body = this.vwHBars(cut, V, ser, mark, fmt, unit, v);
     }
     const tbl = this.chartTable ? DO.table([this.vwGName(M, g0)].concat(ser.map(s => [s.l]), ser.length > 1 ? [['الإجمالي']] : []), bk.map(b => [b.l].concat(ser.map(s => fmt(V(b, s))), ser.length > 1 ? [fmt(b.v)] : [])), ['الإجمالي'].concat(ser.map(s => fmt(s.all ? total : s.v)), ser.length > 1 ? [fmt(total)] : [])) : '';
-    DO.chart = { marks, gs: C.gs };
+    DO.chart = { marks, gs: C.gs, stack: DO.stacked };
     return '<section class="o-graph viz">' + head + legend + body + (note ? '<p class="o-note">' + e(note) + '</p>' : '') + tbl + '</section>';
   },
   /* أعمدة أو خطوط على محور زمني (من الشمال لليمين زي باقي رسوم البرنامج) */
   vwColumns(bk, V, ser, mark, ct, v, unit) {
     const e = DO.esc, box = document.querySelector('.o-view'), W = Math.max(300, Math.min(1500, (box ? box.clientWidth : 900) - 34)), H = W < 520 ? 260 : 330, n = bk.length;
-    const stack = ct === 'bar' && ser.length > 1 && (v.st ? v.st === 'stack' : ser.length > 3);
+    const stack = DO.stacked = ct === 'bar' && ser.length > 1 && (v.st ? v.st === 'stack' : ser.length > 3);
     let hi = 0, lo = 0;
     bk.forEach(b => { if (stack) { let p = 0, q = 0; ser.forEach(s => { const z = V(b, s); if (z > 0) p += z; else q += z; }); hi = Math.max(hi, p); lo = Math.min(lo, q); } else ser.forEach(s => { const z = V(b, s); hi = Math.max(hi, z); lo = Math.min(lo, z); }); });
     if (hi === lo) hi = lo + 1;
@@ -183,7 +183,7 @@ window.DaftryParts.push(() => ({
   },
   /* أعمدة أفقية للأسماء (عميل، صنف، بند...): الاسم والقيمة مكتوبين جنب كل عمود */
   vwHBars(bk, V, ser, mark, fmt, unit, v) {
-    const e = DO.esc, many = ser.length > 1, stack = many && (v.st ? v.st === 'stack' : ser.length > 2);
+    const e = DO.esc, many = ser.length > 1, stack = DO.stacked = many && (v.st ? v.st === 'stack' : ser.length > 2);
     let hi = 0, lo = 0;
     bk.forEach(b => { if (stack) { let p = 0, q = 0; ser.forEach(s => { const z = V(b, s); if (z > 0) p += z; else q += z; }); hi = Math.max(hi, p); lo = Math.min(lo, q); } else ser.forEach(s => { const z = V(b, s); hi = Math.max(hi, z); lo = Math.min(lo, z); }); });
     const span = hi - lo || 1, pc = z => (z / span * 100).toFixed(2), bar = (from, z, c, neg) => '<i class="' + (neg ? 'neg' : '') + '" style="right:' + pc(from) + '%;width:' + pc(Math.abs(z)) + '%;background:' + c + '"></i>';

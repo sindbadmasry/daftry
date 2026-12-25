@@ -530,4 +530,6 @@
     acts: [{ id: 'edit', l: 'تعديل', i: 'fa-pen', q: 1, show: (r, c) => c.isAdmin, run: (r, x) => x.openIc(r) }, { id: 'del', l: 'حذف من الشركتين', i: 'fa-trash', del: 1, show: (r, c) => c.isAdmin, run: (r, x) => x.deleteIc(r) }],
     form: (r, c, x) => ({ icon: 'fa-building-circle-arrow-right', sub: r.ID, badge: [DR[r.Dir], IK[r.Kind]], jids: [r.Ref_ID], smart: [{ i: r.Kind === 'بضاعة' ? 'fa-file-invoice' : 'fa-money-bill', v: 'المستند', l: r.Kind === 'بضاعة' ? (r.Dir === 'صادر' ? 'فاتورة البيع' : 'فاتورة الشراء') : 'السند', run: () => x.pushRec(r.Kind === 'بضاعة' ? 'invoices' : 'payments', r.Ref_ID, c.company.id) }], a: [[r.Dir === 'صادر' ? 'إلى شركة' : 'من شركة', r.Peer_Name], ['القيمة', { h: '<b class="o-big">' + E(egp(c, r.Amount)) + '</b>' }], r.Notes ? ['ملاحظات', r.Notes] : 0], b: [['التاريخ', c.fmtDate(r.Date, true)], ['سجّله', r.User]], tabs: [r.Kind === 'بضاعة' ? { l: 'الأصناف', h: () => table(['الصنف', ['المبعوت'], ['المستلم'], ['القيمة']], items(r).map(i => [i.n, c.qtyT(i.q, i.u), c.qtyT(i.r, i.u), c.fmt(i.v)])) } : 0] })
   };
+  /* الموديلات اللي ليها قيد في دفتر اليومية */
+  ['inv', 'move', 'sort', 'pay', 'exp', 'ct', 'adv', 'pt', 'wo', 'cc', 'tax', 'chq', 'wtx', 'ptx', 'asset', 'ic'].forEach(k => { M[k].je = 1; });
 })();

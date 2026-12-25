@@ -42,14 +42,13 @@ window.DaftryParts.push(() => ({
     /* فتح شركة: بياناتها من نسخة الجهاز فوراً، وبعدها من القاعدة. opts.keep = يفضل في نفس الشاشة */
     selectCompany(c, opts) {
       opts = opts || {};
-      const tab = opts.keep ? this.currentTab : 'home';
       this.company = c; this.boot = '';
       this.storageSet(CURRENT_KEY, c.id);
       this.hookCloud(c);
       this.isLoggedIn = false; this.token = ''; this.user = { username: '', role: '' };
       this.data = EMPTY_DATA(); this.localPhotos = {}; this.offlineSnaps = []; this.backupReminder = ''; this.alertAudit = []; this.revAudit = [];
       try { this.gdrive = Object.assign({ email: '', folderId: '', last: '', token: '', exp: 0 }, JSON.parse(this.storageGet('daftry_gdrive:' + c.id) || '{}')); } catch (e) { this.gdrive = { email: '', folderId: '', last: '', token: '', exp: 0 }; }
-      this.currentTab = tab; this.openRow = ''; this.filter.wh = ''; this.stockWh = ''; this.stockCat = '';
+      this.openRow = ''; this.filter.wh = ''; this.stockWh = ''; this.stockCat = '';
       this.defaultWh = this.storageGet(this.ck('daftry_default_wh')) || '';
       this.revCardLoad();
       this.loadWorkCtx();
@@ -61,6 +60,7 @@ window.DaftryParts.push(() => ({
       const ready = this.coData(c.id);
       if (ready) this.applyData(ready, false);
       else { try { const cache = JSON.parse(this.storageGet(this.ck(CACHE_KEY)) || 'null'); if (cache && cache.user === s.user.username) this.applyData(cache.data, false); } catch (e) {} }
+      if (opts.keep && this.scr) this.navKeep(); else this.landing();
       return this.fetchData().then(() => {
         if (!this.company || this.company.id !== c.id || !this.isLoggedIn) return false;
         this.flushQueue(); this.afterLogin(!!opts.quiet); this.loadActiveData();
@@ -130,7 +130,7 @@ window.DaftryParts.push(() => ({
     },
     closeCompany() {
       this.company = null; this.isLoggedIn = false; this.token = ''; this.user = { username: '', role: '' }; this.data = EMPTY_DATA(); this.activeCos = [];
-      this.closeForms();
+      this.closeForms(); this.navReset();
     },
     /* خروج من تبويب تاني، أو كلمة المرور اتغيّرت من المدير */
     async cloudSignedOut(msg) {
@@ -199,7 +199,7 @@ window.DaftryParts.push(() => ({
     get openForms() {
       const app = Alpine.raw(this.rootApp());
       return Object.keys(app).filter(k => {
-        if (['toast', 'confirmBox', 'unlockW', 'wizard', 'coSwitch'].includes(k)) return false;
+        if (['toast', 'confirmBox', 'unlockW', 'wizard', 'coSwitch', 'chartTip', 'rowPop'].includes(k)) return false;
         const d = Object.getOwnPropertyDescriptor(app, k);
         return !!(d && d.value && typeof d.value === 'object' && d.value.show === true);
       });

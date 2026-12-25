@@ -154,7 +154,7 @@ window.DaftryParts.push(() => ({
       this.localCompanies.forEach(c => { const s = this.sessionOf(c.id); if (s && (s.user.username === me || (this.company && c.id === this.company.id))) this.dropSession(c.id); });
       this.closeForms();
       this.isLoggedIn = false; this.token = ''; this.user = { username: '', role: '' };
-      this.data = EMPTY_DATA(); this.activeCos = [];
+      this.data = EMPTY_DATA(); this.activeCos = []; this.navReset();
     },
     /* fresh: زرار التحديث — يقرأ من السيرفر مباشرة بدل نسخة الذاكرة */
     async fetchData(fresh) {

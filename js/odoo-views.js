@@ -51,14 +51,24 @@ DO.sum = (F, rows) => rows.reduce((s, x) => { const v = F.v(x.r, x.c); return s 
 
 window.DaftryParts.push(() => ({
   /* ---------- الحالة: المسار (breadcrumb)، والعرض المفتوح هو آخر عنصر ---------- */
-  nav: [], scr: 'home', vwQ: '', vwMenu: '', vwHtml: '', vwInfo: { n: 0, from: 0, to: 0, pages: 1, sel: 0, title: '' }, vwTickN: 0, chartTable: false,
+  nav: [], scr: 'home', vwQ: '', vwMenu: '', vwHtml: '', vwInfo: { n: 0, from: 0, to: 0, pages: 1, sel: 0, idx: -1, base: 0, stack: false }, vwTickN: 0, chartTable: false,
   rowPop: { show: false, x: 0, y: 0, up: false, items: [] },
 
   get vw() { return this.nav.length ? this.nav[this.nav.length - 1] : null; },
   get vwOn() { return this.scr === 'view' && !!this.vw && !this.launcher; },
   get vwA() { const v = this.vw; return v ? DO.actions[v.act] || null : null; },
   get vwM() { const a = this.vwA; return a ? DO.models[a.model] : null; },
+  get vwRec() { const v = this.vw; return !!(v && v.rec); },
+  get vwT() { const v = this.vw; return v ? v.type : ''; },
+  /* فلتر المخزن: على السجل نفسه (M.wh)، أو على الكميات زي شاشة الأصناف (M.whKey) */
+  get vwWhOn() { const M = this.vwM; return !!(M && (M.wh || M.whKey)) && this.warehouses.length > 1; },
+  get vwWh() { const M = this.vwM; return !M ? '' : M.whKey ? this[M.whKey] : M.wh ? this.filter.wh : ''; },
+  vwWhSet(id) { const M = this.vwM, on = String(this.vwWh) === String(id) ? '' : id; if (M.whKey) this[M.whKey] = on; else this.filter.wh = on; this.vw.page = 0; },
   vwTick() { this.vwTickN++; },
+  get vwTypes() { const A = this.vwA; return A ? this.vwTypesOf(A) : []; },
+  icCls(i) { return /^fa-(brands|regular)/.test(i || '') ? i : 'fa-solid ' + (i || ''); },
+  /* أول الصفحة: على الكمبيوتر العرض بيتحرك لوحده تحت شريط التحكم */
+  vwTop() { try { const b = document.querySelector('.o-vbox'); if (b) b.scrollTop = 0; window.scrollTo({ top: 0 }); } catch (e) { /* */ } },
 
   /* الشركات المعروضة من غير تتبع تفاعلي (للحساب السريع) */
   vwCos() {
@@ -76,7 +86,7 @@ window.DaftryParts.push(() => ({
     if (!types.includes(type)) type = types[0];
     const flt = {}; (A.def || []).forEach(k => { flt[k] = true; });
     const fav = this.favDefault(act);
-    return Object.assign({ act, type, rec: '', tab: 0, texts: [], fv: [], flt, grp: (A.grp || []).slice(), sort: null, page: 0, open: {}, sel: {}, ms: '', ct: '', pr: null, pc: null, pm: null, cal: '' }, fav || {}, o || {});
+    return Object.assign({ act, type, rec: '', tab: 0, texts: [], fv: [], cf: [], flt, grp: (A.grp || []).slice(), sort: null, page: 0, open: {}, sel: {}, ms: '', ct: '', pr: null, pc: null, pm: null, cal: '' }, fav || {}, o || {});
   },
   vwTypesOf(A) { const M = DO.models[A.model]; return (A.views || M.views || ['list']); },
   openAct(act, o) { if (!DO.actions[act]) return; this.nav = [this.vwEntry(act, o)]; this.vwShow(); },
@@ -87,7 +97,7 @@ window.DaftryParts.push(() => ({
     this.scr = 'view'; this.launcher = false; this.currentTab = A.tab || 'view'; this.curAppId = A.app;
     if (['parties', 'cash', 'exp'].includes(this.currentTab)) this.accTab = this.currentTab;
     this.sideOpen = false; this.newMenu = false; this.plusOpen = false; this.vwQ = ''; this.vwMenu = ''; this.navOpen = ''; this.rowPop.show = false; this.hover.vw = null;
-    try { window.scrollTo({ top: 0 }); } catch (e) { /* */ }
+    this.vwTop();
   },
   /* مسار الصفحة: كل شاشة، والسجل المفتوح منها */
   get vwCrumbs() {
@@ -107,7 +117,7 @@ window.DaftryParts.push(() => ({
     const r = M.rows(c).find(z => String(M.key(z)) === id);
     return r ? { c, r, co, k: key } : null;
   },
-  vwOpen(k) { const v = this.vw; if (!v) return; if (this.vwA.open) { const x = this.vwFind(v.act, k); if (x) return this.coRun(x, this.vwA.open); } v.rec = k; v.tab = 0; this.rowPop.show = false; this.vwMenu = ''; try { window.scrollTo({ top: 0 }); } catch (e) { /* */ } },
+  vwOpen(k) { const v = this.vw; if (!v) return; if (this.vwA.open) { const x = this.vwFind(v.act, k); if (x) return this.vwA.open(x.r, this, x.co); } v.rec = k; v.tab = 0; this.rowPop.show = false; this.vwMenu = ''; this.vwTop(); },
   vwClose() { const v = this.vw; if (v && v.rec) v.rec = ''; else if (this.nav.length > 1) { this.nav = this.nav.slice(0, -1); this.vwShow(); } },
   /* فتح سجل معين من أي مكان (البحث العام، أزرار ذكية...) */
   openRec(act, id, coId) { const co = coId || this.company.id; this.openAct(act, { rec: co + '|' + id }); },
@@ -131,8 +141,10 @@ window.DaftryParts.push(() => ({
     const base = rows.length, f = raw.filter;
     if (M.date && !A.noPeriod && v.type !== 'calendar' && !v.all && (f.from || f.to)) rows = rows.filter(x => { const d = raw.dateKey(M.date(x.r)); return !!d && (!f.from || d >= f.from) && (!f.to || d <= f.to); });
     if (M.wh && f.wh) rows = rows.filter(x => x.c === raw && [].concat(M.wh(x.r, x.c)).map(String).includes(String(f.wh)));
+    if (M.whKey && raw[M.whKey]) rows = rows.filter(x => x.c === raw);
     (M.filters || []).forEach(g => { const on = g.filter(z => v.flt[z.id]); if (on.length) rows = rows.filter(x => on.some(z => z.f(x.r, x.c))); });
     if (v.flt.__mine) rows = rows.filter(x => String(x.r.User || '') === String(x.c.user.username));
+    (v.cf || []).forEach(z => { const F = M.fields[z.f]; if (F) rows = rows.filter(x => this.cfTest(F, z, x)); });
     const by = {}; v.fv.forEach(z => { (by[z.f] = by[z.f] || []).push(String(z.v)); });
     Object.keys(by).forEach(g => { rows = rows.filter(x => DO.groupKeys(raw, M, g, x).some(b => by[g].includes(String(b.k)))); });
     const qs = v.texts.concat([raw.vwQ]).map(q => String(q || '').trim().toLowerCase()).filter(Boolean);
@@ -164,6 +176,7 @@ window.DaftryParts.push(() => ({
     if (!next.length) return;
     this.storageSet('daftry_cols:' + v.act, JSON.stringify(next)); this.vwTick();
   },
+  get vwColMenu() { void this.vwTickN; const v = this.vw; if (!v || this.vwMenu !== 'cols') return []; const on = this.vwColsOn(v), M = this.vwM; return this.vwAllCols(v).map(k => ({ k, l: M.fields[k].l, on: on.includes(k) })); },
   vwColReset() { this.storageRemove('daftry_cols:' + this.vw.act); this.vwTick(); },
 
   /* محتوى الخلية: h نص HTML، و t نص عادي (للتصدير والطباعة) */
@@ -197,7 +210,10 @@ window.DaftryParts.push(() => ({
   /* ---------- الرسم ---------- */
   vwRender() {
     // الحاجات اللي أي تغيير فيها يعيد الرسم
-    void this.data; void this.coTick; void this.activeCos.length; void this.vwTickN; void this.filter.from; void this.filter.to; void this.filter.wh; void this.vwQ; void this.deskW; void this.chartTable;
+    // اللي كان عليه المؤشر ومكان التمرير بالعرض بيرجعوا زي ما هم بعد الرسم
+    const box = document.querySelector('.o-view'), wrap = box && box.querySelector('.o-list-wrap, .o-kcols, .o-pivot-wrap'), left = wrap ? wrap.scrollLeft : 0, act = document.activeElement;
+    let at = ''; if (box && act && act !== box && box.contains(act)) { const k = act.closest('[data-k]'), a = ['data-chk', 'data-chkall', 'data-act', 'data-keb', 'data-sort', 'data-g', 'data-pv', 'data-bar'].find(z => act.hasAttribute(z)); at = (k ? '[data-k="' + CSS.escape(k.dataset.k) + '"]' : '') + (a ? (k && act !== k ? ' ' : '') + '[' + a + '="' + CSS.escape(act.getAttribute(a)) + '"]' : ''); }
+    void this.data; void this.coTick; void this.activeCos.length; void this.vwTickN; void this.filter.from; void this.filter.to; void this.filter.wh; void this.stockWh; void this.vwQ; void this.deskW; void this.chartTable;
     if (!this.isLoggedIn || !this.company || !this.vwOn) return;
     void JSON.stringify(this.nav);
     const v = Alpine.raw(this.rawApp().nav[this.nav.length - 1]), A = DO.actions[v.act];
@@ -215,8 +231,13 @@ window.DaftryParts.push(() => ({
     if (!v.rec && A.kpis && v.type !== 'calendar') html = this.vwKpis(A) + html;
     const n = D.rows.length, pages = Math.max(1, Math.ceil(n / DO.PAGE));
     let idx = -1; if (v.rec) idx = D.rows.findIndex(x => x.k === v.rec);
-    this.vwInfo = { n, pages, from: n ? v.page * DO.PAGE + 1 : 0, to: Math.min(n, (v.page + 1) * DO.PAGE), sel: Object.keys(v.sel).filter(k => v.sel[k]).length, idx, base: D.base };
+    this.vwInfo = { n, pages, from: n ? v.page * DO.PAGE + 1 : 0, to: Math.min(n, (v.page + 1) * DO.PAGE), sel: Object.keys(v.sel).filter(k => v.sel[k]).length, idx, base: D.base, stack: !!(DO.chart && DO.chart.stack) };
     this.vwHtml = html;
+    if (left || at) this.$nextTick(() => {
+      const w = left && document.querySelector('.o-view .o-list-wrap, .o-view .o-kcols, .o-view .o-pivot-wrap'), f = at && document.querySelector('.o-view ' + at);
+      if (w) w.scrollLeft = left;
+      if (f && document.activeElement === document.body) f.focus({ preventScroll: true });
+    });
   },
   vwKpis(A) {
     const list = (A.kpis(this) || []).filter(Boolean); if (!list.length) return '';
@@ -360,6 +381,28 @@ window.DaftryParts.push(() => ({
   vwPivotCol(g) { const v = this.vw, C = this.vwPivotCfg(Alpine.raw(v), DO.last); v.pc = C.cols[0] === g ? [] : [g]; if (C.rows.includes(g) && C.rows.length > 1) v.pr = C.rows.filter(x => x !== g); },
   vwPivotMs(m) { const v = this.vw, C = this.vwPivotCfg(Alpine.raw(v), DO.last), on = C.ms.includes(m), next = on ? C.ms.filter(x => x !== m) : C.ms.concat([m]); if (next.length) v.pm = next; },
 
+  /* كل المستويات مفتوحة أو مقفولة */
+  vwPivotOpen() {
+    const v = this.vw, D = DO.last, C = this.vwPivotCfg(Alpine.raw(v), D), o = {};
+    if (!Object.keys(v.open).some(k => k[0] === 'p' && k !== 'p-' && v.open[k])) { const walk = (l, p) => l.forEach(n => { if (n.sub) { o['p' + p + '/' + n.k] = true; walk(n.sub, p + '/' + n.k); } }); walk(DO.tree(this.rawApp(), D.M, D.rows, C.rows, 0) || [], ''); }
+    v.open = o;
+  },
+  /* شريط أدوات الرسم والجدول المحوري */
+  get vwTools() {
+    void this.vwTickN; void this.coTick; void this.activeCos.length;
+    const v = this.vw; if (!v || v.rec || !['graph', 'pivot'].includes(v.type) || !this.vwOn) return null;
+    const D = { A: this.vwA, M: this.vwM, cos: this.vwCos(), multi: this.multiCo };
+    const o = { graph: v.type === 'graph', ms: this.vwMeasures(D.M, D.cos).concat(['__n']).map(k => ({ k, l: this.vwMName(D.M, k) })), gs: this.vwGroupables(D).map(g => ({ g, l: this.vwGName(D.M, g) })) };
+    if (!o.graph) { const C = this.vwPivotCfg(v, D); return Object.assign(o, { on: C.ms, rows: C.rows, cols: C.cols }); }
+    const C = this.vwGraphCfg(v, D);
+    return Object.assign(o, { on: C.ms, g: C.gs, ct: C.ct, time: C.time, st: v.st || (this.vwInfo.stack ? 'stack' : 'group') });
+  },
+  vwGraphBy(i, g) {
+    const v = this.vw, gs = (this.vwTools.g || []).slice(0, 2);
+    if (!i) { gs[0] = g; if (gs[1] === g) gs.length = 1; } else if (!g) gs.length = 1; else if (g !== gs[0]) gs[1] = g;
+    v.grp = gs;
+  },
+
   /* ---------- التقويم (الأسبوع بيبدأ السبت) ---------- */
   vwCalMonth(v) { return v.cal || this.today().slice(0, 7); },
   vwCalMove(n) { const v = this.vw; if (!n) { v.cal = ''; return; } const [y, m] = this.vwCalMonth(v).split('-').map(Number), d = new Date(y, m - 1 + n, 1); v.cal = d.getFullYear() + '-' + this.pad(d.getMonth() + 1); },
@@ -412,14 +455,14 @@ window.DaftryParts.push(() => ({
     this.rowPop = { show: true, k: X.k, x: Math.max(8, Math.min(r.left, window.innerWidth - 232)), y: up ? r.top - h : Math.min(r.bottom + 2, Math.max(8, window.innerHeight - h)), items };
   },
   rowPopRun(it) { this.rowPop.show = false; it.run(); },
-  vwPage(d) { const v = this.vw; if (v.rec) { const i = this.vwInfo.idx + d, L = DO.last.rows; if (L.length) { const x = L[(i + L.length) % L.length]; v.rec = x.k; v.tab = 0; } return; } v.page = (v.page + d + this.vwInfo.pages) % this.vwInfo.pages; try { window.scrollTo({ top: 0 }); } catch (e) { /* */ } },
-  vwType(t) { const v = this.vw; v.type = t; v.rec = ''; v.page = 0; this.vwMenu = ''; this.rowPop.show = false; if (!this.vwCtxOnly) DO.mem[v.act] = Object.assign({}, DO.mem[v.act], { type: t }); },
+  vwPage(d) { const v = this.vw; if (v.rec) { const i = this.vwInfo.idx + d, L = DO.last.rows; if (L.length) { const x = L[(i + L.length) % L.length]; v.rec = x.k; v.tab = 0; } return; } v.page = (v.page + d + this.vwInfo.pages) % this.vwInfo.pages; this.vwTop(); },
+  vwType(t) { const v = this.vw; v.type = t; v.rec = ''; v.page = 0; this.vwMenu = ''; this.rowPop.show = false; DO.mem[v.act] = Object.assign({}, DO.mem[v.act], { type: t }); },
 
   /* ---------- جديد وقايمة الأدوات ---------- */
   get vwCanNew() { const A = this.vwA; return !!A && !!A.create && !(this.vw && this.vw.rec) && this.canWrite && (!A.canNew || A.canNew(this)); },
-  get vwNewItems() { const A = this.vwA; return A && Array.isArray(A.create) ? A.create.filter(i => !i.show || i.show(this)) : []; },
-  vwNew(ev) { const A = this.vwA; if (!A || !A.create) return; if (Array.isArray(A.create)) { const l = this.vwNewItems; if (l.length === 1) return l[0].run(this); if (ev && ev.stopPropagation) ev.stopPropagation(); this.vwMenu = this.vwMenu === 'new' ? '' : 'new'; return; } A.create(this, this.vw); },
-  get vwBtns() { const A = this.vwA; return A && !this.vw.rec ? (A.btns || []).filter(b => !b.show || b.show(this)) : []; },
+  get vwNewItems() { const A = this.vwA; return A && Array.isArray(A.create) ? A.create.filter(i => !i.show || i.show(this)).map(i => ({ l: i.l, i: i.i, run: () => i.run(this) })) : []; },
+  vwNew(ev) { const A = this.vwA; if (!A || !A.create) return; if (Array.isArray(A.create)) { const l = this.vwNewItems; if (l.length === 1) return l[0].run(); if (ev && ev.stopPropagation) ev.stopPropagation(); this.vwMenu = this.vwMenu === 'new' ? '' : 'new'; return; } A.create(this, this.vw); },
+  get vwBtns() { const A = this.vwA; return A && !this.vw.rec ? (A.btns || []).filter(b => !b.show || b.show(this)).map(b => ({ l: b.l, i: b.i, go: () => b.run(this) })) : []; },
   get vwGear() {
     const A = this.vwA, v = this.vw; if (!A || !v) return [];
     if (v.rec) { const x = DO.last && this.vwFind(v.act, v.rec); return x ? this.vwActsOf(x).map(a => ({ l: a.l, i: a.i, del: a.del, run: () => this.vwAct(x, a.id) })) : []; }
@@ -433,6 +476,7 @@ window.DaftryParts.push(() => ({
     if (M.del && this.isAdmin) out.push({ l: 'حذف المحدد', i: 'fa-trash', del: true, run: () => this.vwBulkDel() });
     return out;
   },
+  vwSelAll() { const s = {}; DO.last.rows.forEach(x => { s[x.k] = true; }); this.vw.sel = s; },
   vwSelRows() { const v = this.vw; return DO.last.rows.filter(x => v.sel[x.k]); },
   async vwBulkDel() {
     const M = this.vwM, all = this.vwSelRows(), mine = all.filter(x => x.co === this.company.id && (!M.canDel || M.canDel(x.r, x.c)));
@@ -514,16 +558,17 @@ window.DaftryParts.push(() => ({
     const v = this.vw, M = this.vwM, A = this.vwA; if (!v || !M) return [];
     const out = [], up = o => { Object.assign(v, o); v.page = 0; };
     if (this.vwHasPeriod && (this.filter.from || this.filter.to)) out.push({ i: 'fa-calendar', l: this.periodText, x: () => this.setPeriod('all') });
-    if (M.wh && this.filter.wh) out.push({ i: 'fa-warehouse', l: this.whName(this.filter.wh), x: () => { this.filter.wh = ''; } });
+    if (this.vwWh) out.push({ i: 'fa-warehouse', l: this.whName(this.vwWh), x: () => { this.vwWhSet(this.vwWh); } });
     (M.filters || []).forEach(g => { const on = g.filter(z => v.flt[z.id]); if (on.length) out.push({ i: 'fa-filter', l: on.map(z => z.l).join(' أو '), x: () => { const f = Object.assign({}, v.flt); on.forEach(z => { delete f[z.id]; }); up({ flt: f }); } }); });
     if (v.flt.__mine) out.push({ i: 'fa-user', l: 'اللي سجلته أنا', x: () => { const f = Object.assign({}, v.flt); delete f.__mine; up({ flt: f }); } });
     const by = {}; v.fv.forEach(z => { (by[z.f] = by[z.f] || []).push(z); });
     Object.keys(by).forEach(f => out.push({ i: 'fa-filter', l: this.vwGName(M, f).replace(/ \(.*\)$/, '') + ': ' + by[f].map(z => z.l || z.v).join(' أو '), x: () => up({ fv: v.fv.filter(z => z.f !== f) }) }));
+    (v.cf || []).forEach((z, i) => { const F = M.fields[z.f]; if (F) out.push({ i: 'fa-filter', l: F.l + ' ' + (this.cfOpsOf(F).find(o => o[0] === z.op) || ['', ''])[1] + (['set', 'empty'].includes(z.op) ? '' : ' ' + (this.cfKind(F) === 'd' ? this.fmtDate(z.v) : z.v)), x: () => up({ cf: v.cf.filter((q, j) => j !== i) }) }); });
     v.texts.forEach(q => out.push({ i: 'fa-magnifying-glass', l: q, x: () => up({ texts: v.texts.filter(z => z !== q) }) }));
     if (v.grp.length && v.type !== 'calendar' && !v.rec) out.push({ i: 'fa-layer-group', g: true, l: v.grp.map(g => this.vwGName(M, g)).join(' › '), x: () => up({ grp: [] }) });
     return out;
   },
-  vwClearAll() { const v = this.vw; Object.assign(v, { texts: [], fv: [], flt: {}, grp: [], page: 0 }); this.vwQ = ''; this.filter.wh = ''; this.setPeriod('all'); this.vwMenu = ''; },
+  vwClearAll() { const v = this.vw; Object.assign(v, { texts: [], fv: [], cf: [], flt: {}, grp: [], page: 0 }); this.vwQ = ''; this.filter.wh = ''; this.stockWh = ''; this.setPeriod('all'); this.vwMenu = ''; },
   vwFlt(id) { const v = this.vw, f = Object.assign({}, v.flt); if (f[id]) delete f[id]; else f[id] = true; v.flt = f; v.page = 0; },
   vwGrp(g) { const v = this.vw; v.grp = v.grp.includes(g) ? v.grp.filter(x => x !== g) : v.grp.concat([g]).slice(0, 3); v.page = 0; v.open = {}; },
   get vwFilterGroups() { const M = this.vwM; if (!M) return []; const cos = this.vwCos(); return (M.filters || []).map(g => g.filter(z => !z.show || cos.some(c => z.show(c)))).filter(g => g.length); },
@@ -538,13 +583,39 @@ window.DaftryParts.push(() => ({
   },
   vwGOpen: '',
 
+  /* ---------- فلتر مخصص على أي حقل (الكميات بالطن زي ما هي معروضة) ---------- */
+  cf: { f: '', op: '', v: '' },
+  cfKind(F) { return ['money', 'num', 'qty', 'pct', 'price'].includes(F.t) ? 'n' : ['date', 'datetime'].includes(F.t) ? 'd' : 't'; },
+  cfOpsOf(F) { return { n: [['>=', 'من'], ['<=', 'لحد'], ['=', 'يساوي']], d: [['>=', 'من يوم'], ['<=', 'لحد يوم'], ['=', 'يوم']], t: [['has', 'فيه'], ['not', 'مش فيه'], ['=', 'يساوي'], ['set', 'متسجل'], ['empty', 'فاضي']] }[this.cfKind(F)]; },
+  get cfFields() { const v = this.vw; if (!v || this.vwMenu !== 'search') return []; const M = this.vwM; return this.vwAllCols(v).map(k => ({ k, l: M.fields[k].l })); },
+  get cfOps() { const M = this.vwM, F = M && M.fields[this.cf.f]; return F ? this.cfOpsOf(F) : []; },
+  get cfType() { const M = this.vwM, F = M && M.fields[this.cf.f]; return F ? { n: 'number', d: 'date', t: 'text' }[this.cfKind(F)] : 'text'; },
+  cfField() { this.cf.op = (this.cfOps[0] || [''])[0]; this.cf.v = ''; },
+  cfAdd() {
+    const v = this.vw, c = this.cf; if (!v || !this.vwM.fields[c.f]) return;
+    if (!['set', 'empty'].includes(c.op) && String(c.v).trim() === '') return this.notify('اكتب القيمة', 'error');
+    v.cf = (v.cf || []).concat([{ f: c.f, op: c.op, v: String(c.v).trim() }]); v.page = 0;
+    this.cf = { f: '', op: '', v: '' }; this.vwGOpen = '';
+  },
+  cfTest(F, z, x) {
+    const k = this.cfKind(F);
+    if (k === 'n') {
+      let a = F.v(x.r, x.c); if (a && typeof a === 'object') a = F.t === 'qty' ? this.numT(a.v, a.u) : this.kgU(a.u) ? this.num(a.v) * 1000 : a.v;
+      a = Number(a) || 0; const b = Number(z.v) || 0;
+      return z.op === '>=' ? a >= b - 1e-9 : z.op === '<=' ? a <= b + 1e-9 : Math.abs(a - b) < 0.005;
+    }
+    if (k === 'd') { const a = this.dateKey(F.v(x.r, x.c)); return !!a && (z.op === '>=' ? a >= z.v : z.op === '<=' ? a <= z.v : a === z.v); }
+    const a = String(this.vwText(F, x) || '').trim().toLowerCase(), b = String(z.v).toLowerCase();
+    return z.op === 'has' ? a.includes(b) : z.op === 'not' ? !a.includes(b) : z.op === '=' ? a === b : z.op === 'set' ? !!a : !a;
+  },
+
   /* ---------- المفضلة: بحث محفوظ لكل شاشة ---------- */
   favForm: { name: '', def: false },
   favs(act) { void this.vwTickN; try { return JSON.parse(this.storageGet('daftry_fav:' + act) || '[]'); } catch (e) { return []; } },
   favDefault(act) { const f = this.favs(act).find(x => x.def); return f ? JSON.parse(JSON.stringify(f.s)) : null; },
   favSave() {
     const v = this.vw, n = this.favForm.name.trim(); if (!n) return this.notify('اكتب اسم للبحث', 'error');
-    const s = JSON.parse(JSON.stringify({ type: v.type, texts: v.texts, fv: v.fv, flt: v.flt, grp: v.grp, sort: v.sort, ms: v.ms, ct: v.ct, pr: v.pr, pc: v.pc, pm: v.pm }));
+    const s = JSON.parse(JSON.stringify({ type: v.type, texts: v.texts, fv: v.fv, cf: v.cf, flt: v.flt, grp: v.grp, sort: v.sort, ms: v.ms, ct: v.ct, pr: v.pr, pc: v.pc, pm: v.pm }));
     const l = this.favs(v.act).filter(x => x.n !== n).map(x => this.favForm.def ? Object.assign(x, { def: false }) : x).concat([{ n, def: this.favForm.def, s }]);
     this.storageSet('daftry_fav:' + v.act, JSON.stringify(l)); this.favForm = { name: '', def: false }; this.vwTick(); this.notify('اتحفظ في المفضلة');
   },

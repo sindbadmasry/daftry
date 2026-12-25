@@ -146,16 +146,5 @@ window.DaftryParts.push(() => ({
       out.forEach((r, i) => { r.head = !i || out[i - 1].g !== r.g; });
       return out;
     },
-    gPick(r) { this.gOpen = false; this.gMobile = false; this.gq = ''; r.go(); },
-    go(id) {
-      if (id === 'settings') this.refreshUsage();
-      if (this.invModal) this.invModal.show = false;
-      if (this.moveModal) this.moveModal.show = false;
-      this.currentTab = id;
-      if (ACC_TABS.includes(id)) this.accTab = id;
-      this.sideOpen = false;
-      this.newMenu = false;
-      this.plusOpen = false;
-      try { window.scrollTo({ top: 0 }); } catch (e) { /* */ }
-    }
+    gPick(r) { this.gOpen = false; this.gMobile = false; this.gq = ''; r.go(); }
 }));

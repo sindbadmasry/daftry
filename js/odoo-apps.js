@@ -193,7 +193,7 @@ window.DaftryParts.push(() => ({
     if (!(this.curApp.go === id || DO.menuLeaves(this.curApp.menus).some(m => m.go === id))) this.curAppId = (DO.apps.find(a => a.go === id) || DO.apps[0]).id;
     if (['parties', 'cash', 'exp'].includes(id)) this.accTab = id;
     this.sideOpen = false; this.newMenu = false; this.plusOpen = false; this.navOpen = ''; this.vwMenu = ''; this.rowPop.show = false;
-    try { window.scrollTo({ top: 0 }); } catch (e) { /* */ }
+    this.vwTop();
   },
   /* أول شاشة بعد الدخول: شاشة التطبيقات، أو التطبيق اللي المستخدم اختاره */
   get homeAction() { return this.storageGet('daftry_home_action') || 'apps'; },
@@ -241,7 +241,7 @@ window.DaftryParts.push(() => ({
   shortcuts: [['Ctrl + K', 'بحث سريع وأوامر'], ['Alt + H', 'شاشة التطبيقات'], ['Alt + N', 'سجل جديد في الشاشة المفتوحة'], ['Alt + Q', 'خانة البحث والفلاتر'], ['Alt + → / ←', 'السجل اللي قبله / اللي بعده'], ['Alt + 1…5', 'تغيير شكل العرض (قايمة، كروت، رسم…)'], ['Alt + C', 'تبديل الشركة'], ['Esc', 'قفل الشاشة المفتوحة أو الرجوع']],
   onKey(ev) {
     if (!this.inApp) return;
-    const k = ev.key, c = ev.code, busy = this.openForms.length || this.queueModal || this.confirmBox.show || this.capReport || this.distReport || this.partnersReport || this.periodView;
+    const k = ev.key, c = ev.code, busy = !!(this.openForms.length || this.queueModal || this.confirmBox.show || this.capReport || this.distReport || this.partnersReport || this.periodView);
     if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && c === 'KeyK') { ev.preventDefault(); if (this.gOpen) this.gOpen = false; else if (!busy) this.openPal(); return; }
     if (k === 'Escape') {
       if (this.gOpen) { this.gOpen = false; return; }
@@ -263,39 +263,55 @@ window.DaftryParts.push(() => ({
   },
 
   /* ---------- زرار الرجوع (الموبايل والمتصفح) ----------
-     كل شاشة بتتفتح بتتسجل، والرجوع بيقفل النافذة المفتوحة الأول وبعدين يرجّع الشاشة اللي قبلها */
-  hist: { on: false, mute: false, list: [], i: -1 },
-  histSnap() { return JSON.stringify({ scr: this.scr, tab: this.currentTab, app: this.curAppId, launcher: this.launcher, nav: this.nav.map(n => Object.assign({}, n, { open: {}, sel: {} })) }); },
+     كل شاشة بتتفتح بتتسجل. الرجوع بيقفل النافذة المفتوحة الأول، وبعدها يرجّع الشاشة اللي قبلها، وفي الآخر شاشة التطبيقات */
   histKey() { return this.scr + '|' + this.launcher + '|' + this.nav.map(n => n.act + ':' + n.rec).join('>'); },
+  histSnap() { return JSON.stringify({ scr: this.scr, tab: this.currentTab, app: this.curAppId, launcher: this.launcher, nav: this.nav.map(n => Object.assign({}, n, { open: {}, sel: {} })) }); },
   histInit() {
-    if (this.hist.on || !window.history || !history.pushState) return;
-    this.hist.on = true;
-    try { history.replaceState({ d: 0 }, ''); } catch (e) { this.hist.on = false; return; }
+    if (HIST.on || !window.history || !history.pushState) return;
+    try { history.replaceState({ d: 0 }, ''); } catch (e) { return; }
+    HIST.on = true;
     window.addEventListener('popstate', ev => this.histBack(ev));
   },
+  /* بيتنادى مع كل تغيير في الشاشة المفتوحة */
   histPush() {
-    const h = this.hist; if (!h.on || !this.inApp) return;
-    const key = this.histKey(), top = h.list[h.i];
+    const h = HIST, key = this.histKey(), snap = this.histSnap();
+    if (!h.on || !this.inApp) return;
     if (h.mute) { h.mute = false; return; }
-    if (top && top.key === key) { top.snap = this.histSnap(); return; }
-    h.list = h.list.slice(0, h.i + 1).concat([{ key, snap: this.histSnap() }]).slice(-60); h.i = h.list.length - 1;
-    try { history.pushState({ d: h.i + 1 }, ''); } catch (e) { /* */ }
+    const top = h.list[h.i];
+    if (top && top.key === key) { top.snap = snap; return; }
+    h.list = h.list.slice(0, h.i + 1); h.list.push({ key, snap }); h.i = h.list.length - 1;
+    try { history.pushState({ d: h.off + h.i + 1 }, ''); } catch (e) { /* */ }
+  },
+  get overlayOn() { return !!(this.gOpen || this.plusOpen || this.navOpen || this.sideOpen || this.vwMenu || this.rowPop.show || this.queueModal || this.confirmBox.show || this.openForms.length || this.capReport || this.distReport || this.partnersReport || this.periodView); },
+  /* يقفل اللي مفتوح فوق الشاشة: القوايم الأول، وبعدها النوافذ */
+  closeOverlay() {
+    if (this.confirmBox.show) return this.cancelConfirm();
+    if (this.gOpen || this.navOpen || this.sideOpen || this.vwMenu || this.rowPop.show || this.plusOpen) { this.gOpen = false; this.navOpen = ''; this.sideOpen = false; this.vwMenu = ''; this.rowPop.show = false; this.plusOpen = false; return; }
+    this.capReport = false; this.distReport = false; this.partnersReport = false; this.periodView = null; this.closeForms();
   },
   histBack(ev) {
-    const h = this.hist, d = ev.state && typeof ev.state.d === 'number' ? ev.state.d : 0, back = d <= h.i;
+    const h = HIST, d = ev.state && typeof ev.state.d === 'number' ? ev.state.d : 0, i = d - 1 - h.off, back = i < h.i;
     if (!this.inApp) return;
-    const open = this.gOpen || this.plusOpen || this.navOpen || this.sideOpen || this.vwMenu || this.rowPop.show || this.queueModal || this.openForms.length || this.capReport || this.distReport || this.partnersReport || this.periodView;
-    if (back && (open || this.confirmBox.show)) {
-      if (this.confirmBox.show) this.cancelConfirm();
-      else if (this.gOpen || this.navOpen || this.sideOpen || this.vwMenu || this.rowPop.show || this.plusOpen) { this.gOpen = false; this.navOpen = ''; this.sideOpen = false; this.vwMenu = ''; this.rowPop.show = false; this.plusOpen = false; }
-      else { this.capReport = false; this.distReport = false; this.partnersReport = false; this.periodView = null; this.closeForms(); }
-      try { history.pushState({ d: h.i + 1 }, ''); } catch (e) { /* */ }
+    if (back && this.overlayOn) { this.closeOverlay(); try { history.pushState({ d: h.off + h.i + 1 }, ''); } catch (e) { /* */ } return; }
+    const to = h.list[i];
+    if (!to) {
+      // قبل أول شاشة: شاشة التطبيقات، ولو هي المفتوحة يبقى خروج من البرنامج
+      if (this.launcher || i >= 0) return i < 0 ? history.back() : undefined;
+      h.off = d; h.list = []; h.i = -1; this.openLauncher();
       return;
     }
-    const to = h.list[d - 1];
-    if (!to) return;
-    h.i = d - 1; h.mute = to.key !== this.histKey();
+    h.i = i; h.mute = to.key !== this.histKey();
     const s = JSON.parse(to.snap);
     this.nav = s.nav; this.scr = s.scr; this.currentTab = s.tab; this.curAppId = s.app; this.launcher = s.launcher;
-  }
+  },
+  /* بعد التنقل بين الشركات: نفس الشاشة، لكن السجل المفتوح من شركة مش معروضة بيتقفل */
+  navKeep() {
+    const on = [this.company.id].concat(this.activeCos);
+    this.nav = this.nav.map(n => n.rec && !on.includes(n.rec.slice(0, n.rec.indexOf('|'))) ? Object.assign({}, n, { rec: '', page: 0, sel: {} }) : Object.assign({}, n, { sel: {} }));
+    if (this.scr === 'view' && this.vwA) { const A = this.vwA, app = DO.apps.find(a => a.id === A.app), M = DO.models[A.model]; if ((M.show && !M.show(this)) || (app && app.show && !app.show(this))) return this.go('home'); }
+    if (this.scr === 'reports' && !this.seeAll) this.go('home');
+  },
+  navReset() { this.nav = []; this.scr = ''; this.launcher = false; this.currentTab = 'home'; this.curAppId = 'board'; this.navOpen = ''; this.sideOpen = false; this.gOpen = false; this.vwMenu = ''; HIST.off += HIST.i + 1; HIST.list = []; HIST.i = -1; }
 }));
+/* الشاشات اللي اتفتحت: برة الكائن التفاعلي عشان ما يعيدش الرسم. off = عدد الخطوات القديمة في تاريخ المتصفح */
+const HIST = { on: false, mute: false, list: [], i: -1, off: 0 };
