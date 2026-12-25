@@ -7,7 +7,7 @@
       <p x-text="company ? 'شركة على هذا الجهاز' : boot === 'login' ? 'دخول بحساب واحد لكل شركاتك' : boot === 'pick' ? 'اختار الشركة' : boot === 'none' ? 'أهلاً ' + (DaftryCloud.who ? DaftryCloud.who.username : '') : 'نظام إدارة شركات الخردة'"></p>
     </div>
 
-    <div x-show="updateInfo" class="lg-note"><span x-text="'تحديث جديد متاح: ' + (updateInfo ? updateInfo.version : '')"></span><button @click="openUpdate()" class="mini bg-white" x-text="isNative ? 'تنزيل' : 'تحديث الآن'"></button></div>
+    <div x-show="updateInfo" class="lg-note"><span x-text="'تحديث جديد متاح: ' + (updateInfo ? updateInfo.version : '')"></span><button @click="openUpdate()" class="o-btn o-sml" x-text="isNative ? 'تنزيل' : 'تحديث الآن'"></button></div>
 
     <p x-show="!company && boot === 'loading'" class="lg-wait"><i class="fa-solid fa-spinner fa-spin"></i> جاري الاتصال...</p>
 
@@ -69,93 +69,91 @@
 </div>
 
 <!-- ===================== شركة جديدة ===================== -->
-<div x-show="wizard.show" x-cloak class="fixed inset-0 z-[2600] bg-black/60 flex items-end sm:items-center justify-center sm:p-4">
-  <div class="bg-white w-full max-w-lg rounded-t-lg sm:rounded-lg p-6 max-h-[94vh] overflow-y-auto custom-scrollbar space-y-3">
-    <div class="flex justify-between items-center">
-      <h3 class="font-black text-xl" x-text="companies.length ? 'شركة جديدة' : wizard.mode === 'cloud' && sysMain ? 'حساب وشركة جديدة' : 'إنشاء أول شركة'"></h3>
-      <button @click="wizard.show = false" class="text-slate-400 text-xl" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
-    </div>
-    <p class="text-[12px] text-slate-500" x-text="wizard.mode === 'offline' ? 'كل البيانات بتتحفظ على الجهاز ده وبتشتغل من غير إنترنت، ومعاها نسخة احتياطية يومية تلقائية.' : 'بياناتك محفوظة أونلاين ومحدش غير اللي تضيفهم بيشوفها، وبتظهر على كل أجهزتك لحظياً. بعد الإنشاء أضف الموظفين من «المستخدمين».'"></p>
+<div x-show="wizard.show" x-cloak class="o-dlg-bg o-up" x-effect="dlgFx($el, wizard.show)">
+  <form class="o-dlg" role="dialog" aria-modal="true" aria-label="شركة جديدة" @submit.prevent="wizard.mode === 'offline' ? createOffline() : createCloud()">
+    <header><h3 x-text="companies.length ? 'شركة جديدة' : wizard.mode === 'cloud' && sysMain ? 'حساب وشركة جديدة' : 'إنشاء أول شركة'"></h3><button type="button" data-x @click="wizard.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <p class="o-hint" x-text="wizard.mode === 'offline' ? 'كل البيانات بتتحفظ على الجهاز ده وبتشتغل من غير إنترنت، ومعاها نسخة احتياطية يومية لوحدها.' : 'بياناتك محفوظة أونلاين ومحدش غير اللي تضيفهم بيشوفها، وبتظهر على كل أجهزتك. بعد الإنشاء ضيف الموظفين من «المستخدمين».'"></p>
 
-    <div x-show="wizard.mode === 'cloud' && !cloudReady" class="p-3 bg-slate-50 rounded border space-y-2">
-      <p class="text-[12px] font-bold">أول مرة: الصق firebaseConfig من Firebase Console ← Project settings ← Your apps (Web)</p>
-      <textarea x-model="wizard.cfg" rows="5" dir="ltr" class="inp text-[10px] font-mono" placeholder="const firebaseConfig = { apiKey: ..., projectId: ... }"></textarea>
-    </div>
+      <div x-show="wizard.mode === 'cloud' && !cloudReady" class="o-fl wide"><label class="lbl" for="wz-cfg">إعدادات Firebase</label>
+        <textarea id="wz-cfg" x-model="wizard.cfg" rows="5" dir="ltr" class="inp o-code" placeholder="const firebaseConfig = { apiKey: ..., projectId: ... }"></textarea>
+        <small class="o-hint">أول مرة بس: انسخ firebaseConfig من Firebase Console ← Project settings ← Your apps (Web)</small></div>
 
-    <div><label class="lbl">اسم الشركة</label><input type="text" x-model="wizard.name" class="inp"></div>
-    <div>
-      <span class="lbl">لون الشركة</span>
-      <div class="co-colors">
-        <template x-for="(h, i) in CO_COLORS" :key="h"><button type="button" @click="wizard.color = i" :class="wizard.color === i ? 'on' : ''" :style="'background:' + h" :aria-label="'لون ' + (i + 1)"></button></template>
+      <div class="o-g">
+        <div class="o-fl"><label class="lbl" for="wz-name">اسم الشركة</label><input id="wz-name" type="text" x-model="wizard.name" class="inp"></div>
+        <div class="o-fl"><span class="lbl">لون الشركة</span><div class="co-colors"><template x-for="(h, i) in CO_COLORS" :key="h"><button type="button" @click="wizard.color = i" :class="wizard.color === i ? 'on' : ''" :style="'background:' + h" :aria-label="'لون ' + (i + 1)" :aria-pressed="wizard.color === i"></button></template></div></div>
       </div>
-    </div>
 
-    <template x-if="!wizard.own">
-      <div class="space-y-3">
-        <div><label class="lbl" x-text="wizard.mode === 'cloud' ? 'اسم المستخدم (هتدخل بيه)' : 'اسم مستخدم المدير'"></label><input type="text" x-model="wizard.adminUser" class="inp" dir="ltr" autocomplete="username"></div>
-        <div class="grid grid-cols-2 gap-2">
-          <div><label class="lbl" x-text="wizard.mode === 'cloud' ? 'كلمة المرور (6+)' : 'كلمة المرور'"></label><input type="password" x-model="wizard.pass" class="inp"></div>
-          <div><label class="lbl">تأكيد كلمة المرور</label><input type="password" x-model="wizard.pass2" class="inp"></div>
+      <template x-if="!wizard.own">
+        <div class="o-g">
+          <h4 class="o-sep" x-text="wizard.mode === 'cloud' ? 'حسابك' : 'حساب المدير'"></h4>
+          <div class="o-fl"><label class="lbl" for="wz-user">اسم المستخدم</label><div><input id="wz-user" type="text" x-model="wizard.adminUser" class="inp" dir="ltr" autocapitalize="none" autocomplete="username"><small class="o-hint" x-show="wizard.mode === 'cloud'">هتدخل بيه كل مرة</small></div></div>
+          <div class="o-fl"><label class="lbl" for="wz-p1">كلمة المرور</label><input id="wz-p1" type="password" x-model="wizard.pass" class="inp" autocomplete="new-password" :placeholder="wizard.mode === 'cloud' ? '6 حروف أو أرقام على الأقل' : ''"></div>
+          <div class="o-fl"><label class="lbl" for="wz-p2">تأكيد كلمة المرور</label><input id="wz-p2" type="password" x-model="wizard.pass2" class="inp" autocomplete="new-password"></div>
+          <div class="o-fl" x-show="wizard.mode === 'cloud'"><label class="lbl" for="wz-mail">البريد الإلكتروني</label><div><input id="wz-mail" type="email" x-model="wizard.mail" class="inp" dir="ltr" autocomplete="email" placeholder="name@gmail.com"><small class="o-hint">لو نسيت كلمة المرور هنبعتلك رسالة عليه. مش إجباري، بس من غيره مش هتقدر ترجّعها بنفسك.</small></div></div>
         </div>
-        <div x-show="wizard.mode === 'cloud'"><label class="lbl">البريد الإلكتروني</label><input type="email" x-model="wizard.mail" class="inp" dir="ltr" autocomplete="email" placeholder="name@gmail.com"><p class="lg-hint">لو نسيت كلمة المرور هنبعتلك رسالة عليه. مش إجباري، بس من غيره مش هتقدر ترجّعها بنفسك.</p></div>
-      </div>
-    </template>
-    <p x-show="wizard.own" class="lg-hint"><i class="fa-solid fa-user-check"></i> <span x-text="'هتبقى مديرها بنفس حسابك «' + user.username + '»، من غير كلمة مرور جديدة.'"></span></p>
+      </template>
+      <p x-show="wizard.own" class="o-al v"><i class="fa-solid fa-user-check"></i><span x-text="'هتبقى مديرها بنفس حسابك «' + user.username + '»، من غير كلمة مرور جديدة.'"></span></p>
 
-    <template x-if="wizard.own && wizard.from">
-      <div class="p-3 bg-slate-50 rounded border space-y-2">
-        <p class="text-[12px] font-bold" x-text="'انسخ من «' + (company ? company.name : '') + '» (من غير أرصدة ولا حركات)'"></p>
-        <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="wizard.copy.materials" class="w-4 h-4"> <span x-text="'الأصناف وأسعارها (' + materials.length + ')'"></span></label>
-        <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="wizard.copy.parties" class="w-4 h-4"> <span x-text="'أسماء العملاء والموردين (' + (data.Parties || []).length + ')'"></span></label>
-        <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="wizard.copy.settings" class="w-4 h-4"> إعدادات الضرايب والعربيات والميزانية</label>
-      </div>
-    </template>
-    <template x-if="fbWhy && wizard.mode === 'cloud'"><div class="fb-need">
-      <b x-text="fbHelp.t"></b>
-      <p x-text="fbHelp.s"></p>
-      <div class="flex flex-wrap gap-2">
-        <button type="button" x-show="fbWhy === 'rules'" @click="copyRules()" class="o-btn"><i class="fa-regular fa-copy"></i> نسخ القواعد</button>
-        <a :href="fbHelp.url" target="_blank" rel="noopener" class="o-btn"><i class="fa-solid fa-arrow-up-right-from-square"></i> <span x-text="fbHelp.b"></span></a>
-      </div>
-    </div></template>
-    <button @click="wizard.mode === 'offline' ? createOffline() : createCloud()" class="o-btn o-pri w-full lg-go">إنشاء الشركة</button>
-  </div>
+      <template x-if="wizard.own && wizard.from">
+        <div>
+          <h4 class="o-sep" x-text="'انسخ من «' + (company ? company.name : '') + '»'"></h4>
+          <label class="o-ck"><input type="checkbox" x-model="wizard.copy.materials"> <span x-text="'الأصناف وأسعارها (' + materials.length + ')'"></span></label>
+          <label class="o-ck"><input type="checkbox" x-model="wizard.copy.parties"> <span x-text="'أسماء العملاء والموردين (' + (data.Parties || []).length + ')'"></span></label>
+          <label class="o-ck"><input type="checkbox" x-model="wizard.copy.settings"> <span>إعدادات الضرايب والعربيات والميزانية</span></label>
+          <small class="o-hint">من غير أرصدة ولا حركات</small>
+        </div>
+      </template>
+      <template x-if="fbWhy && wizard.mode === 'cloud'"><div class="fb-need">
+        <b x-text="fbHelp.t"></b>
+        <p x-text="fbHelp.s"></p>
+        <div class="o-acts">
+          <button type="button" x-show="fbWhy === 'rules'" @click="copyRules()" class="o-btn"><i class="fa-regular fa-copy"></i> نسخ القواعد</button>
+          <a :href="fbHelp.url" target="_blank" rel="noopener" class="o-btn"><i class="fa-solid fa-arrow-up-right-from-square"></i> <span x-text="fbHelp.b"></span></a>
+        </div>
+      </div></template>
+    </div>
+    <footer><button type="submit" class="o-btn o-pri lg-go">إنشاء الشركة</button><button type="button" @click="wizard.show = false" class="o-btn">إلغاء</button></footer>
+  </form>
 </div>
 
 <!-- ===================== نسيت كلمة المرور ===================== -->
-<div x-show="fgW.show" x-cloak class="o-dlg-bg" style="z-index:2650" @click.self="fgW.show = false" @keydown.escape.window="fgW.show = false">
-  <form class="o-dlg" role="dialog" aria-label="نسيت كلمة المرور" @submit.prevent="sendForgot()">
-    <header><h3>نسيت كلمة المرور؟</h3><button type="button" class="o-ico" @click="fgW.show = false" title="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+<div x-show="fgW.show" x-cloak class="o-dlg-bg o-up" x-effect="dlgFx($el, fgW.show)" @click.self="fgW.show = false">
+  <form class="o-dlg o-dlg-s" role="dialog" aria-modal="true" aria-label="نسيت كلمة المرور" @submit.prevent="sendForgot()">
+    <header><h3>نسيت كلمة المرور؟</h3><button type="button" data-x class="o-ico" @click="fgW.show = false" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
     <div class="o-dlg-b">
-      <template x-if="!fgW.sent"><div class="space-y-3">
-        <div><label class="lbl">بريد الاستعادة</label><input type="email" x-model="fgW.mail" class="inp" dir="ltr" autocomplete="email" placeholder="name@gmail.com"></div>
-        <button type="submit" class="o-btn o-pri w-full" :disabled="fgW.busy">ابعتلي رسالة</button>
-      </div></template>
-      <template x-if="fgW.sent"><div class="space-y-3">
+      <template x-if="!fgW.sent"><div class="o-fl wide"><label class="lbl" for="fg-m">بريد الاستعادة</label><input id="fg-m" type="email" x-model="fgW.mail" class="inp" dir="ltr" autocomplete="email" placeholder="name@gmail.com"><small class="o-hint">هنبعتلك رسالة فيها رابط تكتب منه كلمة مرور جديدة.</small></div></template>
+      <template x-if="fgW.sent"><div class="o-prose">
         <p>لو <b dir="ltr" x-text="fgW.mail"></b> متسجل عندنا، هتوصلك رسالة. بص كمان في <b>Spam</b>.</p>
         <p>1. افتح الرابط اللي في الرسالة واكتب كلمة مرور جديدة.<br>2. ارجع هنا وادخل بـ<b>البريد</b> وكلمة المرور الجديدة.</p>
-        <button type="button" class="o-btn o-pri w-full" @click="fgW.show = false">تمام</button>
       </div></template>
       <div class="fg-alt">
         <b>مش مسجّل بريد؟</b>
         <p>لو إنت شغال في شركة، مديرها بيدّيك كلمة مرور جديدة من تطبيق «المستخدمين».</p>
         <p x-show="support">لو إنت صاحب الشركة:</p>
-        <button type="button" x-show="support" class="o-btn w-full" @click="askSupport('نسيت كلمة المرور بتاعتي على دفتري. اسم المستخدم: ' + (loginForm.username || '') + '، اسم الشركة: ')"><i class="fa-brands fa-whatsapp"></i> كلّم الدعم على واتساب</button>
+        <button type="button" x-show="support" class="o-btn o-wa" @click="askSupport('نسيت كلمة المرور بتاعتي على دفتري. اسم المستخدم: ' + (loginForm.username || '') + '، اسم الشركة: ')"><i class="fa-brands fa-whatsapp"></i> كلّم الدعم على واتساب</button>
         <p x-show="!support">لو إنت صاحب الشركة، كلّم صاحب النظام.</p>
       </div>
     </div>
+    <footer>
+      <button type="submit" x-show="!fgW.sent" class="o-btn o-pri" :disabled="fgW.busy">ابعتلي رسالة</button>
+      <button type="button" x-show="fgW.sent" class="o-btn o-pri" @click="fgW.show = false">تمام</button>
+      <button type="button" x-show="!fgW.sent" class="o-btn" @click="fgW.show = false">إلغاء</button>
+    </footer>
   </form>
 </div>
 
 <!-- ===================== صاحب النظام: كلمة مرور جديدة لعميل ===================== -->
-<div x-show="rstW.show" x-cloak class="o-dlg-bg" @keydown.escape.window="rstW.show = false">
-  <form class="o-dlg" role="dialog" aria-label="كلمة مرور جديدة" @submit.prevent="rstW.done || saveRst()">
-    <header><h3>كلمة مرور جديدة</h3><button type="button" class="o-ico" @click="rstW.show = false" title="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+<div x-show="rstW.show" x-cloak class="o-dlg-bg" x-effect="dlgFx($el, rstW.show)">
+  <form class="o-dlg o-dlg-s" role="dialog" aria-modal="true" aria-label="كلمة مرور جديدة" @submit.prevent="rstW.done || saveRst()">
+    <header><h3>كلمة مرور جديدة</h3><button type="button" data-x class="o-ico" @click="rstW.show = false" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
     <div class="o-dlg-b">
-      <div><label class="lbl">اسم المستخدم</label><input type="text" x-model="rstW.name" :disabled="rstW.done" class="inp" dir="ltr"></div>
-      <div><label class="lbl">كلمة المرور الجديدة</label><input type="text" x-model="rstW.pass" :disabled="rstW.done" class="inp" dir="ltr"></div>
-      <p class="o-note" x-show="!rstW.done">اتأكد إن اللي بيطلب هو صاحب الحساب فعلاً. الكلمة القديمة بتقف، والأجهزة المفتوحة بيها بتخرج.</p>
-      <p class="o-note" x-show="rstW.done">اتغيّرت. ابعتها لصاحبها، ويغيّرها بعد ما يدخل.</p>
+      <div class="o-g">
+        <div class="o-fl"><label class="lbl" for="rs-n">اسم المستخدم</label><input id="rs-n" type="text" x-model="rstW.name" :disabled="rstW.done" class="inp" dir="ltr"></div>
+        <div class="o-fl"><label class="lbl" for="rs-p">كلمة المرور الجديدة</label><input id="rs-p" type="text" x-model="rstW.pass" :disabled="rstW.done" class="inp" dir="ltr"></div>
+      </div>
+      <p class="o-al a" x-show="!rstW.done"><i class="fa-solid fa-triangle-exclamation"></i><span>اتأكد إن اللي بيطلب هو صاحب الحساب فعلاً. الكلمة القديمة بتقف، والأجهزة المفتوحة بيها بتخرج.</span></p>
+      <p class="o-al g" x-show="rstW.done"><i class="fa-solid fa-circle-check"></i><span>اتغيّرت. ابعتها لصاحبها، ويغيّرها بعد ما يدخل.</span></p>
     </div>
     <footer>
       <button type="submit" x-show="!rstW.done" class="o-btn o-pri" :disabled="rstW.busy">غيّر كلمة المرور</button>
@@ -166,13 +164,16 @@
 </div>
 
 <!-- ===================== شركة على الجهاز بكلمة مرور تانية ===================== -->
-<div x-show="unlockW.show" x-cloak class="fixed inset-0 z-[2650] bg-black/60 flex items-center justify-center p-4">
-  <form @submit.prevent="unlockNow()" class="bg-white w-full max-w-sm rounded-lg p-6 space-y-3">
-    <h3 class="font-black text-xl" x-text="'الدخول على ' + ((coById(unlockW.id) || {}).name || '')"></h3>
-    <p class="lg-hint">الشركة دي ليها مستخدمين لوحدها على الجهاز.</p>
-    <div><label class="lbl">اسم المستخدم</label><input type="text" x-model="unlockW.username" class="inp"></div>
-    <div><label class="lbl">كلمة المرور</label><input type="password" x-model="unlockW.password" class="inp"></div>
-    <div class="flex gap-2"><button type="submit" class="o-btn o-pri flex-1">فتح</button><button type="button" @click="unlockW.show = false" class="o-btn flex-1">إلغاء</button></div>
+<div x-show="unlockW.show" x-cloak class="o-dlg-bg o-up" x-effect="dlgFx($el, unlockW.show)">
+  <form class="o-dlg o-dlg-s" role="dialog" aria-modal="true" aria-label="الدخول على شركة" @submit.prevent="unlockNow()">
+    <header><h3 x-text="'الدخول على ' + ((coById(unlockW.id) || {}).name || '')"></h3><button type="button" data-x class="o-ico" @click="unlockW.show = false" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <p class="o-hint">الشركة دي ليها مستخدمين لوحدها على الجهاز.</p>
+      <div class="o-g">
+        <div class="o-fl"><label class="lbl" for="ul-u">اسم المستخدم</label><input id="ul-u" type="text" x-model="unlockW.username" class="inp" autocapitalize="none" autocomplete="username"></div>
+        <div class="o-fl"><label class="lbl" for="ul-p">كلمة المرور</label><input id="ul-p" type="password" x-model="unlockW.password" class="inp" autocomplete="current-password"></div>
+      </div>
+    </div>
+    <footer><button type="submit" class="o-btn o-pri">فتح</button><button type="button" @click="unlockW.show = false" class="o-btn">إلغاء</button></footer>
   </form>
 </div>
-

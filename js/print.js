@@ -268,29 +268,25 @@ window.DaftryParts.push(() => ({
         <tr><th colspan="5">الإجمالي</th><th>${this.fmt(this.payroll.rows.reduce((s, r) => s + this.num(r.amount), 0))}</th><th></th></tr></table>`;
       this.printHtml('كشف رواتب', body);
     },
-    periodCards(s) {
-      const c = (t, v, cls = '') => `<div class="p-3 bg-slate-50 rounded-xl"><p class="text-[10px] text-slate-400">${this.escape(t)}</p><p class="font-black ${cls}">${v}</p></div>`;
-      const cats = Object.entries((s.expenses && s.expenses.byCategory) || {}).map(([k, v]) => this.escape(k) + ': ' + this.fmt(v)).join('<br>') || '—';
-      return [
-        c('المبيعات', (s.sales.count || 0) + ' عملية / ' + this.fmt(s.sales.total) + ' ج', 'text-blue-700'),
-        c('المشتريات', (s.purchases.count || 0) + ' عملية / ' + this.fmt(s.purchases.total) + ' ج', 'text-emerald-700'),
-        c('مجمل ربح المبيعات', this.fmt(s.sales.profit) + ' ج'),
-        c('الرواتب والأجور', this.fmt(s.salaries && s.salaries.cost) + ' ج'),
-        c('المصروفات', this.fmt(s.expenses && s.expenses.total) + ' ج<br><span class="text-[10px] font-bold text-slate-500">' + cats + '</span>', 'text-rose-700'),
-        c('الهالك', this.fmt(s.waste && s.waste.value) + ' ج'),
-        c('سندات القبض / الصرف', this.fmt(s.payments && s.payments.receipts) + ' / ' + this.fmt(s.payments && s.payments.payments)),
-        ...(s.sorting && (s.sorting.extracts || s.sorting.settlements) ? [c('الاستخلاص والتصفية', (s.sorting.extracts || 0) + ' استخلاص / ' + (s.sorting.settlements || 0) + ' تصفية<br><span class="text-[10px] font-bold text-slate-500">قيمة المستخلص ' + this.fmt(s.sorting.extractValue || 0) + ' — اتصفى ' + this.fmt(s.sorting.settledQty || 0) + '</span>', s.sorting.gain >= 0 ? 'text-teal-700' : 'text-rose-700')] : []),
-        ...(s.sorting && s.sorting.count ? [c('الفرز', s.sorting.count + ' عملية / ' + this.qtyT(s.sorting.inputQty, 'كجم') + ' خام<br><span class="text-[10px] font-bold text-slate-500">التكلفة ' + this.fmt(s.sorting.inputCost) + ' — الناتج ' + this.fmt(s.sorting.outputValue) + ' — هالك ' + this.qtyT(s.sorting.wasteQty, 'كجم') + '</span>', s.sorting.gain >= 0 ? 'text-teal-700' : 'text-rose-700')] : []),
-        ...(s.balances && s.balances.partners && Object.keys(s.balances.partners).length ? [c('أرصدة الشركاء والقروض', Object.entries(s.balances.partners).map(([k, v]) => this.escape(k) + ': ' + this.escape(this.partnerText(v))).join('<br>'))] : []),
-        ...(s.assets && (s.assets.depreciation || s.assets.disposalGain) ? [c('إهلاك الأصول / بيعها', this.fmt(s.assets.depreciation) + ' / ' + this.fmt(s.assets.disposalGain))] : []),
-        ...(s.adjustments ? [c('فروق جرد الخزن / الشطب', this.fmt(s.adjustments.cash) + ' / ' + this.fmt(s.adjustments.writeOffs))] : []),
-        c('صافي الربح', this.fmt(s.netProfit) + ' ج', s.netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700')
-      ].join('');
+    /* بنود ملخص الفترة المقفلة: [البند، القيمة، التفاصيل، اللون] — للشاشة والطباعة */
+    periodRows(s) {
+      const f = v => this.fmt(v), R = [], add = (l, v, d, c) => R.push({ l, v, d: d || '', c: c || '' }), g = v => (this.num(v) < 0 ? 'neg' : ''), E = s.expenses || {}, P = s.sorting || {};
+      add('المبيعات', f(s.sales.total), (s.sales.count || 0) + ' عملية');
+      add('المشتريات', f(s.purchases.total), (s.purchases.count || 0) + ' عملية');
+      add('مجمل ربح المبيعات', f(s.sales.profit), '', g(s.sales.profit));
+      add('المصروفات', f(E.total), Object.entries(E.byCategory || {}).map(([k, v]) => k + ' ' + f(v)).join(' · '));
+      add('الرواتب والأجور', f(s.salaries && s.salaries.cost));
+      add('الهالك', f(s.waste && s.waste.value));
+      if (P.extracts || P.settlements) add('الاستخلاص والتصفية', f(P.gain), (P.extracts || 0) + ' استخلاص بقيمة ' + f(P.extractValue || 0) + ' · ' + (P.settlements || 0) + ' تصفية لـ ' + f(P.settledQty || 0), g(P.gain));
+      if (P.count) add('الفرز', f(P.gain), P.count + ' عملية · ' + this.qtyT(P.inputQty, 'كجم') + ' خام · التكلفة ' + f(P.inputCost) + ' · الناتج ' + f(P.outputValue) + ' · هالك ' + this.qtyT(P.wasteQty, 'كجم'), g(P.gain));
+      if (s.partners && s.partners.goodsValue) add('ربح بضاعة الشركاء', f(s.partners.goodsValue - s.partners.goodsCost));
+      if (s.assets && (s.assets.depreciation || s.assets.disposalGain)) { add('إهلاك الأصول', f(s.assets.depreciation)); add('مكسب/خسارة بيع أصول', f(s.assets.disposalGain), '', g(s.assets.disposalGain)); }
+      if (s.adjustments) { add('فروق جرد الخزن', f(s.adjustments.cash), '', g(s.adjustments.cash)); add('الشطب والخصومات', f(s.adjustments.writeOffs), '', g(s.adjustments.writeOffs)); }
+      return R;
     },
-    periodMaterialTable(s) {
-      const uOf = k => (this.materials.find(m => String(m.Name).trim() === String(k).trim()) || {}).Unit || '';
-      const rows = Object.entries(s.byMaterial || {}).map(([k, r]) => `<tr class="border-t"><td class="p-2">${this.escape(k)}</td><td class="p-2 text-center">${this.escape(this.qtyT(r.buyQty, uOf(k)))}</td><td class="p-2 text-center">${this.escape(this.qtyT(r.sellQty, uOf(k)))}</td><td class="p-2 text-center">${this.escape(this.qtyT(r.wasteQty, uOf(k)))}</td><td class="p-2 text-center">${this.fmt(r.buyValue)}</td><td class="p-2 text-center">${this.fmt(r.sellValue)}</td></tr>`).join('');
-      return `<thead class="bg-slate-50 text-slate-500"><tr><th class="p-2 text-right">الصنف</th><th class="p-2">مشتريات</th><th class="p-2">مبيعات</th><th class="p-2">هالك</th><th class="p-2">قيمة الشراء</th><th class="p-2">قيمة البيع</th></tr></thead><tbody>${rows}</tbody>`;
+    periodMats(s) {
+      const uOf = k => (this.materials.find(m => String(m.Name).trim() === String(k).trim()) || {}).Unit || '', q = (v, k) => this.qtyT(v, uOf(k));
+      return Object.entries(s.byMaterial || {}).map(([k, r]) => [k, q(r.buyQty, k), q(r.sellQty, k), q(r.wasteQty, k), this.fmt(r.buyValue), this.fmt(r.sellValue)]);
     },
     printPeriod(p) {
       const body = `${this.printHeader()}<h3>ملخص فترة مقفلة حتى ${this.escape(this.fmtDate(p.Cutoff))}</h3>

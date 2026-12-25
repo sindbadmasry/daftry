@@ -246,12 +246,12 @@ window.DaftryParts.push(() => ({
     get support() { return (this.sysMain && this.sysMain.support) || ''; },
     askSupport(text) { this.waOpen(this.support, text); },
     /* بريد الاستعادة بتاع الحساب اللي داخل */
-    async loadMail() { this.mailW = { cur: null, mail: '', pass: '', busy: false }; this.mailW.cur = await DaftryCloud.myMail().catch(() => ''); },
+    async loadMail() { this.mailW = { show: this.mailW.show, cur: null, mail: '', pass: '', busy: false }; this.mailW.cur = await DaftryCloud.myMail().catch(() => ''); },
     async saveMail() {
       const w = this.mailW; if (w.busy) return;
       if (!w.mail.trim() || !w.pass) return this.notify('اكتب البريد وكلمة المرور الحالية', 'error');
       w.busy = true;
-      try { await DaftryCloud.setMail(w.mail, w.pass); this.mailW = { cur: w.mail.trim().toLowerCase(), mail: '', pass: '', busy: false }; this.notify('اتسجّل بريد الاستعادة'); }
+      try { await DaftryCloud.setMail(w.mail, w.pass); this.mailW = { show: false, cur: w.mail.trim().toLowerCase(), mail: '', pass: '', busy: false }; this.notify('اتسجّل بريد الاستعادة'); }
       catch (e) { w.busy = false; this.notify(e.message || 'تعذر الحفظ', 'error'); }
     },
 

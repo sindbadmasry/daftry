@@ -1,9 +1,9 @@
 window.DaftryParts.push(() => ({
     async changePassword() {
-      const f = Object.assign({}, this.pwForm);
+      const f = { oldPassword: this.pwForm.oldPassword, newPassword: this.pwForm.newPassword };
       if (!f.oldPassword || !f.newPassword) return this.notify('أدخل كلمتي المرور', 'error');
       if (!(await this.run('changePassword', f, 'تم تغيير كلمة المرور'))) return;
-      this.pwForm = { oldPassword: '', newPassword: '' };
+      this.pwForm = { show: false, oldPassword: '', newPassword: '' };
       if (!this.isOffline) return;
       // نفس المستخدم في شركات تانية على الجهاز بنفس الكلمة القديمة: تتغيّر هناك كمان
       let n = 0;

@@ -98,7 +98,7 @@ window.DaftryParts.push(() => ({
     this.closeForms();
     this.scr = 'view'; this.launcher = false; this.currentTab = A.tab || 'view'; this.curAppId = A.app;
     if (['parties', 'cash', 'exp'].includes(this.currentTab)) this.accTab = this.currentTab;
-    this.sideOpen = false; this.newMenu = false; this.plusOpen = false; this.vwQ = ''; this.vwMenu = ''; this.navOpen = ''; this.rowPop.show = false; this.hover.vw = null;
+    this.sideOpen = false; this.newMenu = false; this.plusOpen = false; this.vwQ = ''; this.vwMenu = ''; this.navOpen = ''; this.rowPop.show = false;
     this.vwTop();
   },
   /* مسار الصفحة: كل شاشة، والسجل المفتوح منها */

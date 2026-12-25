@@ -227,6 +227,30 @@ window.DaftryParts.push(() => ({
   },
   get ledAccName() { return this.led.acc ? this.ledAccInfo(this.led.acc).name : ''; },
   ledOpenRef(ref) { if (ref && ['inv', 'pay', 'exp', 'adv', 'ct', 'pt', 'ptx', 'move', 'ex', 'sort'].includes(ref.type) && this.isAdmin) { this.led.show = false; this.openEdit(ref); } },
+  get ledPeriod() { const { from, to, tab, acc } = this.led, end = to || this.today(); return !acc && (tab === 'bs' || tab === 'rc') ? 'في ' + end : (from ? 'من ' + from : 'من البداية') + ' إلى ' + end; },
+  /* التبويب المفتوح كجدول واحد (k: h عنوان مجموعة، s جمع، t إجمالي) ← للطباعة و PDF و Excel */
+  get ledSheet() {
+    const R = [], add = (k, ...c) => R.push({ k, c }), t = this.led.tab, out = (title, head) => ({ title, head, rows: R });
+    if (this.led.acc) { this.ledAccRows.forEach(r => add('', r.day === '2000-01-01' ? 'افتتاحي' : r.day, r.desc, r.dr || '', r.cr || '', this.ledSide(r.bal))); return out('دفتر أستاذ: ' + this.ledAccName, ['التاريخ', 'البيان', 'مدين', 'دائن', 'الرصيد']); }
+    if (t === 'pl') {
+      const P = this.ledPL; add('h', 'الإيرادات', P.revT); P.rev.forEach(r => add('', r.name, r.v)); add('h', 'التكاليف والمصروفات', -P.expT); P.exp.forEach(r => add('', r.name, -r.v));
+      add('s', 'مجمل الربح (المبيعات − تكلفتها)', P.gross); add('t', P.net >= 0 ? 'صافي الربح' : 'صافي الخسارة', Math.abs(P.net)); return out('قائمة الدخل', ['البيان', 'المبلغ']);
+    }
+    if (t === 'cf') {
+      const F = this.ledCF; add('h', 'النقدية أول الفترة', F.open); F.groups.forEach(g => { add('h', 'صافي ' + g.name, g.total); g.rows.forEach(r => add('', r[0], r[1])); });
+      add('s', 'صافي التغير في النقدية', F.net); add('t', 'النقدية آخر الفترة (كل الخزن)', F.close); return out('قائمة التدفقات النقدية', ['البيان', 'المبلغ']);
+    }
+    if (t === 'bs') {
+      const B = this.ledBS, part = (h, l, n, v) => { add('h', h, ''); l.forEach(x => add('', x[0], x[1])); add('s', n, v); };
+      part('الأصول (اللي عندنا)', B.assets, 'إجمالي الأصول', B.A); part('الخصوم (اللي علينا)', B.liab, 'إجمالي الخصوم', B.L); part('حقوق الملكية', B.equity, 'إجمالي حقوق الملكية', B.E);
+      add('t', 'الخصوم + حقوق الملكية', this.round(B.L + B.E)); return out('الميزانية (المركز المالي)', ['البيان', 'المبلغ']);
+    }
+    if (t === 'rc') { (this.ledRecon || []).forEach(r => add('', r.name, r.book, r.app, r.ok ? '✓' : r.diff)); return out('مطابقة الأرصدة', ['الحساب', 'في الميزان', 'في البرنامج', 'الفرق']); }
+    this.ledGroups.forEach(g => { add('h', g.name, g.dr, g.cr, this.ledSide(g.bal)); g.rows.forEach(r => add('', r.name, r.dr, r.cr, this.ledSide(r.bal))); });
+    add('t', 'الإجمالي', this.ledTB.dr, this.ledTB.cr, this.ledSide(this.ledTB.bal)); return out('ميزان المراجعة', ['الحساب', 'مدين', 'دائن', 'الرصيد']);
+  },
+  printLed() { const S = this.ledSheet, v = c => typeof c === 'number' ? this.fmt(c) : c; this.printHtml(S.title, this.docHtml({ title: S.title, info: [['الفترة', this.ledPeriod]], tables: [{ head: S.head, rows: S.rows.map(r => ({ k: r.k, c: r.c.map(v) })) }] })); },
+  exportLed() { const S = this.ledSheet; return this.exportExcel('ledger', [{ name: S.title, head: S.head, rows: S.rows.map(r => r.c.map((c, i) => typeof c === 'number' ? this.xn(c) : !i && !r.k && !this.led.acc ? '   ' + c : c)) }], S.title + ' — ' + this.ledPeriod); },
 
   /* ---------- قائمة الدخل (حركة الفترة) ---------- */
   get ledPL() {

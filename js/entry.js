@@ -304,11 +304,8 @@ window.DaftryParts.push(() => ({
       s += '<br>بتاريخ ' + b(this.dayLabel(f.Date)) + ' (' + e(this.relDay(f.Date)) + ')';
       return s;
     },
-    get invMoreSummary() {
-      const f = this.invForm, p = [];
-      if (f.Driver) p.push(f.Driver); if (f.Truck_No) p.push(f.Truck_No);
-      if (f.Photos.length + f.newPhotos.length) p.push((f.Photos.length + f.newPhotos.length) + ' صورة');
-      if (f.Notes) p.push('ملاحظة');
-      return p.length ? p.join(' · ') : 'اختياري';
-    }
+    /* التبويبات: الأصناف / النقل والعربية / صور وملاحظات — والمكتوب جواها بيبان على اسم التبويب */
+    get invTab() { return this.invForm.tab || 'l'; },
+    get invTrNote() { const f = this.invForm, a = this.trAmount(f.T, this.invQty); return a > 0 ? this.fmt(a) + ' ج' : this.vehicleName(f.Vehicle_ID) || f.Truck_No || f.Driver || ''; },
+    get invExtraNote() { const f = this.invForm, n = f.Photos.length + f.newPhotos.length; return [n ? n + (n === 1 ? ' صورة' : ' صور') : '', f.Notes ? 'ملاحظة' : ''].filter(Boolean).join(' · '); }
 }));

@@ -1,63 +1,11 @@
 window.DaftryParts.push(() => ({
     /* ---------- الرسوم البيانية (SVG) ---------- */
-    chartBox: { W: 640, H: 240, L: 58, R: 86, T: 14, B: 30 },
-    lineChart(key, ds) {
-      const { W, H, L, R, T, B } = this.chartBox;
-      const n = ds.labels.length;
-      if (!n) return '<p class="text-center text-slate-400 text-xs font-bold py-10">لا توجد بيانات في هذه الفترة</p>';
-      const all = ds.series.flatMap(s => s.values);
-      let max = Math.max(0, ...all), min = Math.min(0, ...all);
-      if (max === min) max = min + 1;
-      const step = niceStep((max - min) / 4);
-      max = Math.ceil(max / step) * step; min = Math.floor(min / step) * step;
-      const x = i => L + (n === 1 ? (W - L - R) / 2 : i * (W - L - R) / (n - 1));
-      const y = v => T + (max - v) * (H - T - B) / (max - min);
-      const e = v => this.escape(v);
-      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${e(ds.series.map(s => s.name).join(' و '))}" style="font-family:Cairo,sans-serif;display:block">`;
-      for (let v = min; v <= max + step / 2; v += step) {
-        svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>`;
-        svg += `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--axis)">${e(this.fmt(v))}</text>`;
-      }
-      [...new Set([0, Math.floor((n - 1) / 2), n - 1])].forEach(i => { svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--axis)">${e(ds.labels[i])}</text>`; });
-      const ends = [];
-      ds.series.forEach(s => {
-        const pts = s.values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-        svg += n > 1 ? `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : `<circle cx="${x(0)}" cy="${y(s.values[0])}" r="4" fill="${s.color}"/>`;
-        ends.push({ y: y(s.values[n - 1]), name: s.name, color: s.color });
-      });
-      ends.sort((a, b) => a.y - b.y);
-      for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
-      ends.forEach(d => { svg += `<circle cx="${x(n - 1) + 8}" cy="${d.y - 4}" r="3" fill="${d.color}"/><text x="${x(n - 1) + 14}" y="${d.y}" font-size="11" font-weight="700" fill="var(--ink)">${e(d.name)}</text>`; });
-      const h = this.hover[key];
-      if (h !== null && h !== undefined && h < n) {
-        svg += `<line x1="${x(h)}" x2="${x(h)}" y1="${T}" y2="${H - B}" stroke="var(--axis)" stroke-width="1" stroke-dasharray="3 3"/>`;
-        ds.series.forEach(s => { svg += `<circle cx="${x(h)}" cy="${y(s.values[h])}" r="5" fill="${s.color}" stroke="#fff" stroke-width="2"/>`; });
-      }
-      return svg + '</svg>';
-    },
-    chartMove(ev, key, n) {
-      if (!n) return;
-      const { W, L, R } = this.chartBox;
-      const rect = ev.currentTarget.getBoundingClientRect();
-      const fx = (ev.clientX - rect.left) / rect.width * W;
-      const i = n <= 1 ? 0 : Math.round((fx - L) / ((W - L - R) / (n - 1)));
-      this.hover[key] = Math.max(0, Math.min(n - 1, i));
-    },
-    // كائن مش نص: النص بيمسح display: none بتاعة x-show والتلميح بيفضل ظاهر
-    tipStyle(key, n) {
-      const { W, L, R } = this.chartBox;
-      const i = this.hover[key] || 0;
-      const px = n <= 1 ? (L + (W - L - R) / 2) : L + i * (W - L - R) / (n - 1);
-      const pct = Math.min(80, Math.max(15, px / W * 100));
-      return { left: pct + '%', transform: 'translateX(-50%)' };
-    },
-
     /* ---------- التقارير ---------- */
     get dailySeries() {
       const inv = this.invoices.filter(i => this.inRange(i.Date) && this.inWh(this.txWh(i)));
       const keys = inv.map(i => this.dateKey(i.Date)).filter(Boolean).sort();
       const from = this.filter.from || keys[0], to = this.filter.to || keys[keys.length - 1];
-      const empty = { labels: [], monthly: false, series: [{ name: 'المبيعات', color: 'var(--s1)', values: [] }, { name: 'المشتريات', color: 'var(--s2)', values: [] }] };
+      const empty = { labels: [], monthly: false, series: [{ name: 'المبيعات', values: [] }, { name: 'المشتريات', values: [] }] };
       if (!from || !to || from > to) return empty;
       const d0 = new Date(from + 'T12:00:00'), d1 = new Date(to + 'T12:00:00');
       const monthly = (d1 - d0) / 864e5 > 62;
@@ -71,7 +19,7 @@ window.DaftryParts.push(() => ({
       }
       const sales = labels.map(() => 0), buys = labels.map(() => 0);
       inv.forEach(i => { const k = monthly ? this.dateKey(i.Date).slice(0, 7) : this.dateKey(i.Date); const j = idx[k]; if (j === undefined) return; if (i.Type === 'بيع') sales[j] += i.Total; else buys[j] += i.Total; });
-      return { labels, monthly, series: [{ name: 'المبيعات', color: 'var(--s1)', values: sales.map(v => this.round(v)) }, { name: 'المشتريات', color: 'var(--s2)', values: buys.map(v => this.round(v)) }] };
+      return { labels, monthly, series: [{ name: 'المبيعات', values: sales.map(v => this.round(v)) }, { name: 'المشتريات', values: buys.map(v => this.round(v)) }] };
     },
     get profitByMaterial() {
       const map = {};
@@ -123,6 +71,10 @@ window.DaftryParts.push(() => ({
       const res = await this.callApi('getAudit', { limit: 500 });
       this.loading = false;
       if (res && res.success) this.auditW.rows = res.rows; else this.notify(res && res.error || 'تعذر تحميل السجل', 'error');
+    },
+    exportAudit() {
+      const f = this.auditW.filter, rows = this.auditW.rows.filter(r => !f || r.Action === f).map(r => [this.fmtDate(r.Date, true), r.User, r.Action, SHEET_AR[r.Sheet] || r.Sheet, this.auditLines(r).join(' / ')]);
+      return rows.length ? this.exportExcel('audit', [{ name: 'سجل التعديلات', head: ['التاريخ', 'المستخدم', 'العملية', 'السجل', 'التفاصيل'], rows }], 'سجل التعديلات والحذف') : this.notify('لا توجد سجلات للتصدير', 'error');
     },
     auditLines(r) {
       const parse = v => { try { return v ? JSON.parse(v) : null; } catch (e) { return null; } };

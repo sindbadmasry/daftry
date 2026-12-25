@@ -112,11 +112,11 @@ function daftryApp() {
     expFilter: { cat: '' }, workerSearch: '', showInactive: false,
 
     invModal: { show: false }, invForm: { Source: '', lines: [], Photos: [], newPhotos: [], T: { on: false, Mode: 'fixed', Rate: '', Amount: '', Party: '', Pay: 'now', In_Cost: false, Source: '' } }, lineKey: 0,
-    priceBoard: { show: false, rows: [], scalePacks: true }, priceHist: { show: false, id: '' },
+    priceBoard: { show: false, q: '', rows: [], scalePacks: true }, priceHist: { show: false, id: '' },
     attW: { show: false, day: '', rows: [] }, auditW: { show: false, rows: [], filter: '' },
     userModal: { show: false }, queueModal: false, queue: [], failedQueue: [], online: true, flushing: false,
-    hover: { daily: null, price: null }, showDailyTable: false,
-    companies: [], company: null, boot: 'loading', activeCos: [], coTick: 0, sysMain: null, blockedCos: [], fbWhy: '', fgW: { show: false, mail: '', sent: false, busy: false }, mailW: { cur: null, mail: '', pass: '', busy: false }, unlockW: { show: false, id: '', username: '', password: '' }, isNative: false, updateInfo: null,
+    showDailyTable: false,
+    companies: [], company: null, boot: 'loading', activeCos: [], coTick: 0, sysMain: null, blockedCos: [], fbWhy: '', fgW: { show: false, mail: '', sent: false, busy: false }, mailW: { show: false, cur: null, mail: '', pass: '', busy: false }, unlockW: { show: false, id: '', username: '', password: '' }, isNative: false, updateInfo: null,
     wizard: { show: false, mode: '', name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '', color: 0, own: false, from: '', copy: { materials: true, parties: false, settings: true } },
     pdfW: { show: false, url: '', name: '', title: '', file: null, canShare: false },
     pickW: { show: false, q: '', rows: [] },
@@ -145,7 +145,7 @@ function daftryApp() {
     restoreW: { show: false, backup: null, counts: [], error: '', code: '', input: '' },
     backupDirName: '', lastBackup: '',
     userForm: { username: '', password: '', role: 'worker', warehouse: '', active: true },
-    pwForm: { oldPassword: '', newPassword: '' },
+    pwForm: { show: false, oldPassword: '', newPassword: '' },
 
     /* ---------- التهيئة ---------- */
     init() {

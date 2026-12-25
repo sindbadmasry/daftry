@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/odoo.css">
+<link rel="stylesheet" href="css/odoo-forms.css">
 <script src="config.js"></script>
 <script src="engine.js"></script>
 <script src="vendor/firebase/firebase-app-compat.js"></script>
@@ -114,33 +115,13 @@
   </aside>
 
   <div class="app-main" :class="vwOn && deskW ? 'fit' : ''">
+    <!-- تنبيهات فوق الشاشة -->
     <div class="alerts">
-      <div x-show="updateInfo" x-cloak class="alert alert-info">
-        <span><i class="fa-solid fa-circle-arrow-up ml-1"></i><span x-text="'تحديث جديد للتطبيق متاح: ' + (updateInfo ? updateInfo.version : '')"></span></span>
-        <button @click="openUpdate()" class="mini bg-white" x-text="isNative ? 'تنزيل التحديث' : 'تحديث الآن'"></button>
-      </div>
-      <div x-show="usageWarn" x-cloak class="alert alert-err">
-        <span><i class="fa-solid fa-gauge-high ml-1"></i><span x-text="usageWarn"></span></span>
-        <button @click="go('settings')" class="mini bg-white whitespace-nowrap">التفاصيل</button>
-      </div>
-      <div x-show="readMode.on" x-cloak class="alert rd-banner">
-        <span><i class="fa-solid fa-book-open-reader ml-1"></i>وضع القراءة: نسخة <b x-text="readMode.at ? fmtDate(readMode.at, true) : readMode.name"></b> — للفرجة بس</span>
-        <span class="flex gap-2">
-          <button @click="showReadReport()" class="mini bg-white">تقرير الفرق</button>
-          <button @click="endRead()" class="mini bg-slate-800 text-white">إنهاء القراءة</button>
-        </span>
-      </div>
-      <div x-show="isAdmin && backupReminder && !readMode.on && (launcher || scr !== 'view')" x-cloak class="alert alert-warn">
-        <span><i class="fa-solid fa-shield-halved ml-1"></i><span x-text="backupReminder"></span></span>
-        <button @click="reminderAction()" class="mini bg-white whitespace-nowrap" x-text="driveReady && !gdrive.email ? 'ربط Drive' : 'نسخة الآن'"></button>
-      </div>
-      <div x-show="!isOffline && (!online || queue.length || failedQueue.length)" x-cloak class="alert" :class="failedQueue.length ? 'alert-err' : 'alert-warn'">
-        <span><i class="fa-solid ml-1" :class="online ? 'fa-cloud-arrow-up' : 'fa-wifi'"></i><span x-text="queueBannerText"></span></span>
-        <span class="flex gap-2">
-          <button x-show="online && queue.length" @click="flushQueue()" class="mini bg-white">إرسال الآن</button>
-          <button x-show="queue.length || failedQueue.length" @click="queueModal = true" class="mini bg-white">عرض</button>
-        </span>
-      </div>
+      <div x-show="updateInfo" x-cloak class="alert v"><i class="fa-solid fa-circle-arrow-up"></i><span x-text="'فيه تحديث جديد للتطبيق: ' + (updateInfo ? updateInfo.version : '')"></span><button type="button" @click="openUpdate()" class="o-lnk" x-text="isNative ? 'تنزيل التحديث' : 'حدّث دلوقتي'"></button></div>
+      <div x-show="usageWarn" x-cloak class="alert r"><i class="fa-solid fa-gauge-high"></i><span x-text="usageWarn"></span><button type="button" @click="go('settings')" class="o-lnk">التفاصيل</button></div>
+      <div x-show="readMode.on" x-cloak class="alert b rd-banner"><i class="fa-solid fa-book-open-reader"></i><span>وضع القراءة: نسخة <b x-text="readMode.at ? fmtDate(readMode.at, true) : readMode.name"></b> — للفرجة بس</span><button type="button" @click="showReadReport()" class="o-lnk">تقرير الفرق</button><button type="button" @click="endRead()" class="o-lnk">إنهاء القراءة</button></div>
+      <div x-show="isAdmin && backupReminder && !readMode.on && (launcher || scr !== 'view')" x-cloak class="alert a"><i class="fa-solid fa-shield-halved"></i><span x-text="backupReminder"></span><button type="button" @click="reminderAction()" class="o-lnk" x-text="driveReady && !gdrive.email ? 'ربط Drive' : 'نسخة الآن'"></button></div>
+      <div x-show="!isOffline && (!online || queue.length || failedQueue.length)" x-cloak class="alert" :class="failedQueue.length ? 'r' : 'a'"><i class="fa-solid" :class="online ? 'fa-cloud-arrow-up' : 'fa-wifi'"></i><span x-text="queueBannerText"></span><button type="button" x-show="online && queue.length" @click="flushQueue()" class="o-lnk">ابعت دلوقتي</button><button type="button" x-show="queue.length || failedQueue.length" @click="queueModal = true" class="o-lnk">اعرض</button></div>
     </div>
 
     <div data-include="screens/launcher.html"></div>
@@ -155,7 +136,7 @@
     <div data-include="screens/view.html"></div>
 
     <main class="content" x-show="!launcher && scr !== 'view'">
-      <template x-if="scr === 'home'"><div><div data-include="screens/review.html"></div><div data-include="screens/home.html"></div></div></template>
+      <template x-if="scr === 'home'"><div><div class="own-scr hm"><div data-include="screens/review.html"></div><div data-include="screens/home.html"></div></div></div></template>
       <template x-if="scr === 'cash'"><div><div data-include="screens/cash.html"></div></div></template>
       <template x-if="scr === 'reports'"><div><div data-include="screens/reports.html"></div></div></template>
       <template x-if="scr === 'settings'"><div><div data-include="screens/settings.html"></div></div></template>
@@ -239,6 +220,7 @@
 <script src="js/ui.js"></script>
 <script src="js/odoo-views.js"></script>
 <script src="js/odoo-form.js"></script>
+<script src="js/screens.js"></script>
 <script src="js/odoo-models.js"></script>
 <script src="js/odoo-apps.js"></script>
 <script src="js/companies-ui.js"></script>

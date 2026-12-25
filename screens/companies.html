@@ -76,7 +76,7 @@
   <!-- صاحب النظام -->
   <template x-if="coTab === 'system'">
     <div class="sys">
-      <p class="grp-warn" x-show="mailW.cur === ''"><i class="fa-solid fa-triangle-exclamation"></i> سجّل بريد الاستعادة بتاعك من <button type="button" class="o-link" @click="go('settings'); stOpen = 'mail'; loadMail()">الإعدادات</button>. لو نسيت كلمة مرورك محدش غيرك يقدر يرجّعها.</p>
+      <p class="grp-warn" x-show="mailW.cur === ''"><i class="fa-solid fa-triangle-exclamation"></i> <button type="button" class="o-lnk" @click="openMail()">سجّل بريد الاستعادة</button> بتاعك. لو نسيت كلمة مرورك محدش غيرك يقدر يرجّعها.</p>
       <div class="o-kpis">
         <template x-for="k in sysKpis" :key="k.f"><button type="button" class="o-kpi" :aria-pressed="sysF === k.f" :class="sysF === k.f ? 'on' : ''" @click="sysF = k.f"><b x-text="k.n"></b><small x-text="k.t"></small></button></template>
         <div class="o-kpi"><b x-text="sysUse.w.toLocaleString('en-US') + ' (' + sysUse.p + '%)'"></b><small>كتابة النهارده من 20,000 (كل العملاء)</small></div>

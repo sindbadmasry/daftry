@@ -206,6 +206,8 @@ window.DaftryParts.push(() => ({
   openPrefs() { this.navOpen = ''; this.prefW = { show: true, home: this.homeAction }; },
   savePrefs() { this.storageSet('daftry_home_action', this.prefW.home); this.prefW.show = false; this.notify('اتحفظت تفضيلاتك على الجهاز ده'); },
   get inApp() { return this.isLoggedIn && !!this.company; },
+  /* اسم الشاشة اللي تحت الصفحة المفتوحة: أول خطوة في المسار */
+  get backTitle() { if (this.launcher) return 'التطبيقات'; const c = this.scr === 'view' ? this.vwCrumbs : []; return c.length ? c[c.length - 1].l : this.pageTitle || this.curApp.name; },
   get docTitle() {
     if (!this.inApp) return 'دفتري';
     const c = this.vwCrumbs, t = this.launcher ? 'التطبيقات' : this.scr === 'view' && c.length ? c[c.length - 1].l : this.pageTitle;
@@ -240,13 +242,30 @@ window.DaftryParts.push(() => ({
 
   /* ---------- اختصارات لوحة المفاتيح ---------- */
   shortcuts: [['Ctrl + K', 'بحث سريع وأوامر'], ['Alt + H', 'شاشة التطبيقات'], ['Alt + N', 'سجل جديد في الشاشة المفتوحة'], ['Alt + Q', 'خانة البحث والفلاتر'], ['Alt + → / ←', 'السجل اللي قبله / اللي بعده'], ['Alt + 1…5', 'تغيير شكل العرض (قايمة، كروت، رسم…)'], ['Alt + C', 'تبديل الشركة'], ['Esc', 'قفل الشاشة المفتوحة أو الرجوع']],
+  /* نافذة اتفتحت: المؤشر في أول خانة (كمبيوتر). ولما تتقفل يرجع مكانه */
+  dlgFx(el, on) {
+    if (!!on === !!el._on) return;
+    el._on = !!on;
+    if (on) { el._back = document.activeElement; Alpine.nextTick(() => { if (!el._on || window.innerWidth < 1024 || el.contains(document.activeElement)) return; const f = [...el.querySelectorAll('.o-dlg-b input:not([type=checkbox]):not([type=file]):not([type=date]):not([readonly]), .o-dlg-b select')].find(e => e.getClientRects().length && !e.disabled); if (f) f.focus({ preventScroll: true }); }); }
+    else { const b = el._back; el._back = null; if (window.innerWidth >= 1024 && b && b.isConnected && b !== document.body && (document.activeElement === document.body || el.contains(document.activeElement))) b.focus({ preventScroll: true }); }
+  },
+  /* Esc بيقفل آخر نافذة أو صفحة مفتوحة: زرار القفل بتاعها عليه data-x (شاشات الإدخال الطويلة من غيره عشان المكتوب ما يضيعش) */
+  escTop() {
+    const z = e => +getComputedStyle(e).zIndex || 0, on = [...document.querySelectorAll('.o-dlg-bg, .o-page')].filter(e => e.getClientRects().length);
+    if (!on.length) return false;
+    const x = on.reduce((a, b) => z(b) >= z(a) ? b : a).querySelector('[data-x]');
+    if (x) x.click();
+    return true;
+  },
   onKey(ev) {
-    if (!this.inApp) return;
+    if (!this.inApp) { if (ev.key === 'Escape') this.escTop(); return; }
     const k = ev.key, c = ev.code, busy = !!(this.openForms.length || this.queueModal || this.confirmBox.show || this.capReport || this.distReport || this.partnersReport || this.periodView);
     if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && c === 'KeyK') { ev.preventDefault(); if (this.gOpen) this.gOpen = false; else if (!busy) this.openPal(); return; }
     if (k === 'Escape') {
+      if (this.confirmBox.show) { this.cancelConfirm(); return; }
       if (this.gOpen) { this.gOpen = false; return; }
       if (this.rowPop.show || this.vwMenu || this.navOpen || this.sideOpen) { this.rowPop.show = false; this.vwMenu = ''; this.navOpen = ''; this.sideOpen = false; return; }
+      if (this.escTop()) return;
       if (this.launcher && this.scr && !busy) { if (this.apQ) this.apQ = ''; else this.launcher = false; return; }
       if (!busy && !this.plusOpen && this.vwOn && (this.vw.rec || this.nav.length > 1) && !/^(INPUT|SELECT|TEXTAREA)$/.test((ev.target || {}).tagName || '')) this.vwClose();
       return;
@@ -285,7 +304,7 @@ window.DaftryParts.push(() => ({
     h.list = h.list.slice(0, h.i + 1); h.list.push({ key, snap }); h.i = h.list.length - 1;
     try { history.pushState({ d: h.off + h.i + 1 }, ''); } catch (e) { /* */ }
   },
-  get overlayOn() { return !!(this.gOpen || this.plusOpen || this.navOpen || this.sideOpen || this.vwMenu || this.rowPop.show || this.queueModal || this.confirmBox.show || this.openForms.length || this.capReport || this.distReport || this.partnersReport || this.periodView); },
+  get overlayOn() { return !!(this.gOpen || this.plusOpen || this.navOpen || this.sideOpen || this.vwMenu || this.rowPop.show || this.queueModal || this.confirmBox.show || this.openForms.length || this.capReport || this.distReport || this.partnersReport || this.periodView || this.permEd); },
   /* يقفل اللي مفتوح فوق الشاشة: القوايم الأول، وبعدها النوافذ */
   closeOverlay() {
     if (this.confirmBox.show) return this.cancelConfirm();

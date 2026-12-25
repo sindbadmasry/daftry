@@ -141,7 +141,7 @@ window.DaftryParts.push(() => ({
   },
   /* أعمدة أو خطوط على محور زمني (من الشمال لليمين زي باقي رسوم البرنامج) */
   vwColumns(bk, V, ser, mark, ct, v, unit) {
-    const e = DO.esc, box = document.querySelector('.o-view'), W = v.w || Math.max(300, Math.min(1500, (box ? box.clientWidth : 900) - 34)), H = W < 520 ? 260 : 330, n = bk.length;
+    const e = DO.esc, box = document.querySelector('.o-view'), W = v.w || Math.max(300, Math.min(1500, (box ? box.clientWidth : 900) - 34)), H = v.h || (W < 520 ? 260 : 330), n = bk.length;
     const stack = DO.stacked = ct === 'bar' && ser.length > 1 && (v.st ? v.st === 'stack' : ser.length > 3);
     let hi = 0, lo = 0;
     bk.forEach(b => { if (stack) { let p = 0, q = 0; ser.forEach(s => { const z = V(b, s); if (z > 0) p += z; else q += z; }); hi = Math.max(hi, p); lo = Math.min(lo, q); } else ser.forEach(s => { const z = V(b, s); hi = Math.max(hi, z); lo = Math.min(lo, z); }); });
@@ -180,7 +180,7 @@ window.DaftryParts.push(() => ({
       });
       if (ends) { tail.sort((a, b) => a.y - b.y); for (let i = 1; i < tail.length; i++) if (tail[i].y - tail[i - 1].y < 15) tail[i].y = tail[i - 1].y + 15; tail.forEach(t => { s += '<text x="' + (cx(last) + 12) + '" y="' + (t.y + 4) + '" text-anchor="start" direction="ltr" class="dl">' + e(t.l) + '</text>'; }); }
     }
-    bk.forEach((b, i) => { const m = mark(b); s += '<rect class="hit" x="' + (L + sw * i) + '" y="' + T + '" width="' + sw + '" height="' + (H - T - B) + '" data-bar="' + m + '" tabindex="0" role="button" aria-label="' + e(b.l + ': ' + this.fmt(b.v) + unit) + '"/>'; });
+    bk.forEach((b, i) => { const m = mark(b); s += '<rect class="hit" x="' + (L + sw * i) + '" y="' + T + '" width="' + sw + '" height="' + (H - T - B) + '" data-bar="' + m + '" tabindex="0" role="button" aria-label="' + e(b.a || b.l + ': ' + this.fmt(b.v) + unit) + '"/>'; });
     return '<div class="o-plot">' + s + '</svg></div>';
   },
   /* أعمدة أفقية للأسماء (عميل، صنف، بند...): الاسم والقيمة مكتوبين جنب كل عمود */
@@ -208,7 +208,7 @@ window.DaftryParts.push(() => ({
   },
   vwBarClick(i) { const m = DO.chart && DO.chart.marks[i]; this.chartTip.show = false; if (m && !m.rest) this.vwDrill([m.g], [m.k], DO.last, { l: m.l }); },
   vwHover(ev) {
-    const el = ev.target && ev.target.closest ? ev.target.closest('[data-bar]') : null, m = el && DO.chart ? DO.chart.marks[+el.dataset.bar] : null;
+    const el = ev.target && ev.target.closest ? ev.target.closest('[data-bar]') : null, at = el && el.closest('[data-ch]'), ch = at ? DO.charts[at.dataset.ch] : DO.chart, m = el && ch ? ch.marks[+el.dataset.bar] : null;
     if (!m) { if (this.chartTip.show) this.chartTip.show = false; return; }
     let x = ev.clientX, y = ev.clientY;
     if (x === undefined || ev.type === 'focusin') { const b = el.getBoundingClientRect(); x = b.left + b.width / 2; y = b.top + 24; }
