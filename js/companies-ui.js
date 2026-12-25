@@ -6,7 +6,8 @@ window.DaftryParts.push(() => ({
   usrW: { show: false, edit: false, self: false, username: '', password: '', rows: [], busy: false },
   coDelW: { show: false, id: '', name: '', typed: '', cloud: false, busy: false },
   coCopyW: { show: false, from: '', to: {}, what: { materials: true, prices: true, parties: false, settings: false }, busy: false, done: [] },
-  sysCos: null,
+  sysCos: null, sysQ: '', sysF: '', sysPhone: '', sysBusy: false,
+  rstW: { show: false, name: '', pass: '', done: false, busy: false },
 
   /* اسم الشركة من قايمة الشركات = شغّلها لوحدها (زي Odoo)، والمربع اللي جنبها = اعرضها مع الباقي */
   async pickCo(c) {
@@ -288,10 +289,40 @@ window.DaftryParts.push(() => ({
 
   /* ---------- صاحب النظام: كل الشركات على المشروع ---------- */
   async loadSys() {
-    this.coTab = 'system';
-    try { this.sysCos = await DaftryCloud.allCompanies(); this.sysMain = await DaftryCloud.main(); }
+    this.coTab = 'system'; this.sysBusy = true; this.loadMail();
+    try { this.sysCos = await DaftryCloud.allCompanies(); this.sysMain = await DaftryCloud.main(); this.sysPhone = this.support; }
     catch (e) { this.sysCos = this.sysCos || []; this.notify('تعذر تحميل الشركات: ' + (e.message || e), 'error'); }
+    this.sysBusy = false;
   },
+  openOwner() { this.go('companies'); return this.loadSys(); },
+  sysState(c) { return c.blocked ? 'off' : c.archived ? 'arc' : 'on'; },
+  sysOld(c) { return !c.last || Date.now() - new Date(c.last).getTime() > 30 * 864e5; },
+  get sysRows() {
+    const q = this.sysQ.trim().toLowerCase(), f = this.sysF;
+    return (this.sysCos || []).filter(c => (!f || (f === 'idle' ? !c.blocked && this.sysOld(c) : this.sysState(c) === f)) && (!q || (c.name + ' ' + c.createdBy).toLowerCase().includes(q)))
+      .sort((a, b) => String(b.last || b.createdAt).localeCompare(String(a.last || a.createdAt)));
+  },
+  get sysKpis() {
+    const l = this.sysCos || [], n = f => l.filter(f).length;
+    return [{ f: '', t: 'كل الشركات', n: l.length }, { f: 'on', t: 'شغالة', n: n(c => this.sysState(c) === 'on') }, { f: 'off', t: 'موقوفة', n: n(c => c.blocked) }, { f: 'idle', t: 'من غير حفظ من 30 يوم', n: n(c => !c.blocked && this.sysOld(c)) }];
+  },
+  get sysUse() { const w = (this.sysCos || []).reduce((s, c) => s + c.writes, 0); return { w, p: Math.round(w / 200) }; },
+  async sysSupport() {
+    try { await DaftryCloud.setSupport(this.sysPhone); this.sysMain = await DaftryCloud.main(); this.notify(this.support ? 'رقم الدعم بيظهر للعملاء دلوقتي' : 'اتشال رقم الدعم'); }
+    catch (e) { this.notify(e.message || 'تعذر الحفظ', 'error'); }
+  },
+  openRst(name) {
+    const abc = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint32Array(8));
+    this.rstW = { show: true, name: name || '', pass: [...r].map(n => abc[n % abc.length]).join(''), done: false, busy: false };
+  },
+  async saveRst() {
+    const w = this.rstW; if (w.busy) return;
+    w.busy = true;
+    try { w.name = await DaftryCloud.ownerReset(w.name, w.pass); w.done = true; }
+    catch (e) { this.notify(e.message || 'تعذر الحفظ', 'error'); }
+    finally { w.busy = false; }
+  },
+  get rstText() { return 'بيانات الدخول على دفتري:\nاسم المستخدم: ' + this.rstW.name + '\nكلمة المرور الجديدة: ' + this.rstW.pass + '\n' + location.origin + location.pathname; },
   async sysSignup(open) {
     try { await DaftryCloud.setSignup(open); this.sysMain = await DaftryCloud.main(); this.coTick++; this.notify(open ? 'أي حد معاه الرابط يقدر يعمل شركته' : 'الشركات الجديدة بيعملها صاحب النظام بس'); }
     catch (e) { this.notify(e.message || 'تعذر الحفظ', 'error'); }

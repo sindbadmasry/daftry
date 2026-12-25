@@ -4,14 +4,14 @@
     <div class="o-cp-1">
       <button type="button" x-show="coTab === 'list' && canAddCompany" @click="newCompany()" class="o-btn o-pri">شركة جديدة</button>
       <button type="button" x-show="coTab === 'users'" @click="openUsr('')" class="o-btn o-pri">مستخدم جديد</button>
-      <nav class="o-bc" aria-label="المسار"><span class="last"><b x-text="coTab === 'users' ? 'المستخدمين والشركات' : coTab === 'system' ? 'كل شركات النظام' : 'الشركات'"></b></span></nav>
+      <nav class="o-bc" aria-label="المسار"><span class="last"><b x-text="coTab === 'users' ? 'المستخدمين والشركات' : coTab === 'system' ? 'لوحة المالك' : 'الشركات'"></b></span></nav>
       <i x-show="coLoading" class="fa-solid fa-spinner fa-spin o-muted" title="جاري تحميل الأرقام"></i>
     </div>
     <div class="o-cp-3">
       <div class="o-sw co-tabs" role="tablist">
         <button type="button" role="tab" @click="coTab = 'list'" :class="coTab === 'list' ? 'on' : ''"><i class="fa-solid fa-building"></i> <span>الشركات</span></button>
         <button type="button" role="tab" x-show="isAdmin" @click="coTab = 'users'" :class="coTab === 'users' ? 'on' : ''"><i class="fa-solid fa-users-gear"></i> <span>المستخدمين</span></button>
-        <button type="button" role="tab" x-show="isSystemOwner" @click="loadSys()" :class="coTab === 'system' ? 'on' : ''"><i class="fa-solid fa-crown"></i> <span>صاحب النظام</span></button>
+        <button type="button" role="tab" x-show="isSystemOwner" @click="loadSys()" :class="coTab === 'system' ? 'on' : ''"><i class="fa-solid fa-crown"></i> <span>لوحة المالك</span></button>
       </div>
     </div>
   </div>
@@ -75,25 +75,38 @@
 
   <!-- صاحب النظام -->
   <template x-if="coTab === 'system'">
-    <div>
+    <div class="sys">
+      <p class="grp-warn" x-show="mailW.cur === ''"><i class="fa-solid fa-triangle-exclamation"></i> سجّل بريد الاستعادة بتاعك من <button type="button" class="o-link" @click="go('settings'); stOpen = 'mail'; loadMail()">الإعدادات</button>. لو نسيت كلمة مرورك محدش غيرك يقدر يرجّعها.</p>
+      <div class="o-kpis">
+        <template x-for="k in sysKpis" :key="k.f"><button type="button" class="o-kpi" :aria-pressed="sysF === k.f" :class="sysF === k.f ? 'on' : ''" @click="sysF = k.f"><b x-text="k.n"></b><small x-text="k.t"></small></button></template>
+        <div class="o-kpi"><b x-text="sysUse.w.toLocaleString('en-US') + ' (' + sysUse.p + '%)'"></b><small>كتابة النهارده من 20,000 (كل العملاء)</small></div>
+      </div>
+      <div class="sys-q"><input type="search" x-model="sysQ" class="inp" placeholder="ابحث باسم الشركة أو صاحبها" aria-label="بحث في الشركات"><button type="button" class="o-btn" @click="loadSys()" title="تحديث"><i class="fa-solid fa-rotate" :class="sysBusy ? 'fa-spin' : ''"></i></button><button type="button" class="o-btn" @click="openRst('')"><i class="fa-solid fa-key"></i> كلمة مرور لمستخدم</button></div>
+      <div class="sys-l">
+        <template x-for="c in sysRows" :key="c.id">
+          <article class="sys-c">
+            <span class="co-av" :style="'--cc:' + coColor(c)" x-text="coIni(c)"></span>
+            <div class="sys-n"><b x-text="c.name"></b><small x-text="'صاحبها: ' + c.createdBy + ' · من ' + fmtDate(c.createdAt)"></small><small x-text="(c.last ? 'آخر حفظ ' + fmtDate(c.last) : 'لسه مفيش حفظ') + ' · ' + c.ops + ' عملية النهارده'"></small></div>
+            <span class="o-badge" :class="c.blocked ? 'ob-r' : c.archived ? '' : 'ob-g'" x-text="c.blocked ? 'موقوفة' : c.archived ? 'في الأرشيف' : 'شغالة'"></span>
+            <div class="sys-b">
+              <button type="button" class="o-btn" :class="c.blocked ? 'o-pri' : ''" @click="sysBlock(c)"><i class="fa-solid" :class="c.blocked ? 'fa-play' : 'fa-pause'"></i> <span x-text="c.blocked ? 'تشغيل' : 'إيقاف'"></span></button>
+              <button type="button" class="o-btn" x-show="!DaftryCloud.who || c.createdBy !== DaftryCloud.who.key" @click="openRst(c.createdBy)"><i class="fa-solid fa-key"></i> كلمة المرور</button>
+            </div>
+          </article>
+        </template>
+        <p class="o-note" x-show="sysCos && !sysRows.length">مفيش شركات بالبحث ده.</p>
+      </div>
       <div class="co-sys">
         <b>مين يقدر يعمل شركة جديدة؟</b>
         <label><input type="radio" name="sgn" :checked="!sysMain || sysMain.signup !== 'open'" @change="sysSignup(false)"> أنا بس</label>
         <label><input type="radio" name="sgn" :checked="sysMain && sysMain.signup === 'open'" @change="sysSignup(true)"> أي حد معاه الرابط يعمل حساب وشركة</label>
       </div>
-      <div class="o-list-wrap"><table class="dtable o-list">
-        <thead><tr><th>الشركة</th><th>أنشأها</th><th>التاريخ</th><th>الحالة</th><th></th></tr></thead>
-        <tbody>
-          <template x-for="c in sysCos || []" :key="c.id">
-            <tr>
-              <td class="o-b"><span class="co-tag"><i :style="'background:' + coColor(c)"></i><span x-text="c.name"></span></span></td><td x-text="c.createdBy"></td><td x-text="fmtDate(c.createdAt)"></td>
-              <td><span class="o-badge" :class="c.blocked ? 'ob-r' : c.archived ? '' : 'ob-g'" x-text="c.blocked ? 'موقوفة' : c.archived ? 'في الأرشيف' : 'شغالة'"></span></td>
-              <td class="co-act"><button type="button" class="o-btn" @click="sysBlock(c)" x-text="c.blocked ? 'تشغيل' : 'إيقاف'"></button></td>
-            </tr>
-          </template>
-        </tbody>
-      </table></div>
-      <p class="o-note">الإيقاف بيمنع كل مستخدمي الشركة من الدخول وبياناتها بتفضل محفوظة. الحذف النهائي من كارت الشركة نفسها (لو إنت مديرها).</p>
+      <div class="co-sys">
+        <b>واتساب الدعم</b>
+        <input type="tel" x-model="sysPhone" class="inp sys-ph" dir="ltr" placeholder="01xxxxxxxxx" aria-label="رقم واتساب الدعم"><button type="button" class="o-btn" @click="sysSupport()">حفظ</button>
+        <small>بيظهر لأي حد نسي كلمة المرور أو شركته موقوفة.</small>
+      </div>
+      <p class="o-note">الإيقاف بيمنع كل مستخدمي الشركة من الدخول، وبياناتها بتفضل محفوظة. إنت بتشوف أسماء الشركات ونشاطها بس، مش دفاترها.</p>
     </div>
   </template>
 </section>

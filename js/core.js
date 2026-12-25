@@ -116,7 +116,7 @@ function daftryApp() {
     attW: { show: false, day: '', rows: [] }, auditW: { show: false, rows: [], filter: '' },
     userModal: { show: false }, queueModal: false, queue: [], failedQueue: [], online: true, flushing: false,
     hover: { daily: null, price: null }, showDailyTable: false,
-    companies: [], company: null, boot: 'loading', activeCos: [], coTick: 0, sysMain: null, blockedCos: [], fbWhy: '', unlockW: { show: false, id: '', username: '', password: '' }, isNative: false, updateInfo: null,
+    companies: [], company: null, boot: 'loading', activeCos: [], coTick: 0, sysMain: null, blockedCos: [], fbWhy: '', fgW: { show: false, mail: '', sent: false, busy: false }, mailW: { cur: null, mail: '', pass: '', busy: false }, unlockW: { show: false, id: '', username: '', password: '' }, isNative: false, updateInfo: null,
     wizard: { show: false, mode: '', name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '', color: 0, own: false, from: '', copy: { materials: true, parties: false, settings: true } },
     pdfW: { show: false, url: '', name: '', title: '', file: null, canShare: false },
     pickW: { show: false, q: '', rows: [] },

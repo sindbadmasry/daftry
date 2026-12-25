@@ -37,6 +37,9 @@ service cloud.firestore {
       return isOwner() || (exists(accPath(key)) && get(accPath(key)).data.self != true && admin(get(accPath(key)).data.home));
     }
 
+    // جلسة «استعادة كلمة المرور»: حساب دخول بالبريد الحقيقي مربوط بالحساب ده
+    function recovers(key) { return signedIn() && get(accPath(key)).data.get('rec', '') == request.auth.uid; }
+
     match /config/main {
       allow get: if true;
       // أول شركة على المشروع: اللي ينشئها هو صاحب النظام
@@ -60,6 +63,8 @@ service cloud.firestore {
       // بيانات الشركة: كل الجداول + store/_meta (عداد يزيد 1 مع كل حفظ)
       match /store/{doc} {
         allow read: if member(cid);
+        // صاحب النظام: ميعاد آخر حفظ وعدد العمليات بس (لوحة المالك) ، مش الدفاتر
+        allow get: if doc == '_meta' && isOwner();
         allow create: if writer(cid) || (setup(cid) && doc == '_meta');
         allow update: if writer(cid) && (doc != '_meta' || request.resource.data.counter == resource.data.counter + 1);
         allow delete: if writer(cid) && (doc != '_meta' || (admin(cid) && !existsAfter(coPath(cid))));
@@ -83,18 +88,23 @@ service cloud.firestore {
       allow get: if true;
       // بيتعمل مع الحساب نفسه في نفس الدفعة (وقواعد الحساب هي اللي بتسمح أو ترفض)
       allow create: if signedIn() && !exists(accPath(key)) && existsAfter(accPath(key));
-      allow update: if signedIn() && manages(key);
+      allow update: if signedIn() && (recovers(key) || manages(key));
       allow delete: if false;
     }
 
     match /accounts/{key} {
-      allow get: if hasLogin() && (myKey() == key || isOwner() || admin(resource.data.home));
+      allow get: if signedIn() && (resource.data.get('rec', '') == request.auth.uid
+        || (hasLogin() && (myKey() == key || isOwner() || admin(resource.data.home))));
       allow create: if signedIn() && (
           // حساب جديد بيعمل شركته الأولى
           (request.resource.data.self == true && request.resource.data.uid == request.auth.uid && setup(request.resource.data.home))
           // مدير بيضيف موظف
           || (request.resource.data.self == false && admin(request.resource.data.home)));
-      allow update: if hasLogin() && request.resource.data.username == resource.data.username && (
+      allow update: if signedIn() && resource.data.get('rec', '') == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid'])
+        // صاحب الحساب بيسجّل بريد الاستعادة بتاعه
+        || hasLogin() && myKey() == key && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rec', 'mail'])
+        || hasLogin() && request.resource.data.username == resource.data.username && (
           isOwner()
           || (resource.data.self != true && request.resource.data.self != true && admin(resource.data.home)
               && (request.resource.data.home == resource.data.home || admin(request.resource.data.home)))
@@ -107,6 +117,14 @@ service cloud.firestore {
         allow create, update: if admin(cid) || (setup(cid) && key == myKeyAfter());
         allow delete: if admin(cid) || (hasLogin() && myKey() == key);
       }
+    }
+
+    // بريد الاستعادة ← الحساب بتاعه
+    match /recover/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && getAfter(accPath(request.resource.data.key)).data.rec == uid;
+      allow update: if false;
+      allow delete: if signedIn() && getAfter(accPath(resource.data.key)).data.rec != uid;
     }
 
     // accounts/{key}.uid هو المرجع: مستند الدخول لازم يطابقه، والقديم بيتمسح لما كلمة المرور تتغيّر

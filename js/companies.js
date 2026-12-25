@@ -139,6 +139,7 @@ window.DaftryParts.push(() => ({
       const list = this.openCompanies.filter(c => c.mode === 'cloud'), c = list.find(x => x.id === this.storageGet(CURRENT_KEY)) || list[0];
       if (c) { this.selectCompany(c); return true; }
       this.company = null; this.isLoggedIn = false; this.boot = 'none';
+      this.loadSupport();
       return false;
     },
     clearCloud() {
@@ -231,11 +232,34 @@ window.DaftryParts.push(() => ({
       });
     },
 
+    /* ---------- نسيت كلمة المرور ---------- */
+    openForgot() { const u = this.loginForm.username.trim(); this.fgW = { show: true, mail: u.includes('@') ? u : '', sent: false, busy: false }; this.loadSupport(); },
+    /* رقم الدعم ممكن يكون اتغيّر بعد ما الشاشة اتفتحت */
+    loadSupport() { if (this.cloudReady) DaftryCloud.main().then(m => { this.sysMain = m; }, () => {}); },
+    async sendForgot() {
+      const w = this.fgW; if (w.busy) return;
+      w.busy = true;
+      try { await DaftryCloud.forgot(w.mail); w.sent = true; this.loginForm.username = w.mail.trim(); this.loginForm.password = ''; }
+      catch (e) { this.notify(e.code === 'auth/too-many-requests' ? 'محاولات كثيرة. انتظر قليلاً ثم حاول مرة أخرى' : e.code === 'auth/network-request-failed' ? 'لا يوجد اتصال بالإنترنت' : e.message || 'تعذر الإرسال', 'error'); }
+      finally { w.busy = false; }
+    },
+    get support() { return (this.sysMain && this.sysMain.support) || ''; },
+    askSupport(text) { this.waOpen(this.support, text); },
+    /* بريد الاستعادة بتاع الحساب اللي داخل */
+    async loadMail() { this.mailW = { cur: null, mail: '', pass: '', busy: false }; this.mailW.cur = await DaftryCloud.myMail().catch(() => ''); },
+    async saveMail() {
+      const w = this.mailW; if (w.busy) return;
+      if (!w.mail.trim() || !w.pass) return this.notify('اكتب البريد وكلمة المرور الحالية', 'error');
+      w.busy = true;
+      try { await DaftryCloud.setMail(w.mail, w.pass); this.mailW = { cur: w.mail.trim().toLowerCase(), mail: '', pass: '', busy: false }; this.notify('اتسجّل بريد الاستعادة'); }
+      catch (e) { w.busy = false; this.notify(e.message || 'تعذر الحفظ', 'error'); }
+    },
+
     /* ---------- إنشاء شركة ---------- */
     openWizard(mode) {
       const own = this.isLoggedIn && !!this.company && this.company.mode === (mode === 'cloud' ? 'cloud' : 'offline');
       const color = [...CO_COLORS.keys()].find(i => !this.companies.some(c => (Number(c.color) || 0) === i));
-      this.wizard = { show: true, mode, name: '', adminUser: mode === 'cloud' ? '' : 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '', color: this.companies.length ? color || 0 : 0, own, from: own && this.isAdmin ? this.company.id : '', copy: { materials: own && this.isAdmin, parties: false, settings: own && this.isAdmin } };
+      this.wizard = { show: true, mode, name: '', adminUser: mode === 'cloud' ? '' : 'admin', mail: '', pass: '', pass2: '', status: '', ok: false, cfg: '', color: this.companies.length ? color || 0 : 0, own, from: own && this.isAdmin ? this.company.id : '', copy: { materials: own && this.isAdmin, parties: false, settings: own && this.isAdmin } };
     },
     /* مين يقدر يضيف شركة على السيرفر: صاحب النظام، أو أي حد لو التسجيل مفتوح */
     get canAddCloud() { const m = this.sysMain; void this.coTick; return this.cloudReady && (!m || m.signup === 'open' || !!(DaftryCloud.who && DaftryCloud.who.key === m.owner)); },
@@ -259,13 +283,14 @@ window.DaftryParts.push(() => ({
         if (!w.adminUser.trim()) return this.notify('اكتب اسم المستخدم اللي هتدخل بيه', 'error');
         if (w.pass.length < 6) return this.notify('كلمة المرور 6 أحرف على الأقل', 'error');
         if (w.pass !== w.pass2) return this.notify('كلمتا المرور غير متطابقتين', 'error');
+        if (w.mail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(w.mail.trim())) return this.notify('البريد الإلكتروني مش مكتوب صح', 'error');
       }
       if (navigator.onLine === false) return this.notify('إنشاء الشركة يحتاج إنترنت', 'error');
       const master = this.masterData(w);
       this.fbWhy = '';
       this.loading = true; this.loadingText = 'جاري إنشاء الشركة...';
       let r;
-      try { r = await DaftryCloud.createCompany(w.name, w.adminUser, w.pass, { color: w.color }); }
+      try { r = await DaftryCloud.createCompany(w.name, w.adminUser, w.pass, { color: w.color, mail: mine ? '' : w.mail }); }
       catch (e) {
         this.loading = false; this.loadingText = '';
         const code = e && e.code;

@@ -35,9 +35,10 @@
 
     <!-- الدخول: حساب الأونلاين (كل الشركات)، أو مستخدم الشركة اللي على الجهاز -->
     <form x-show="company || boot === 'login'" @submit.prevent="login()" class="space-y-3">
-      <div><label class="lbl">اسم المستخدم</label><input type="text" x-model="loginForm.username" placeholder="اسم المستخدم" autocomplete="username" class="inp"></div>
+      <div><label class="lbl">اسم المستخدم</label><input type="text" x-model="loginForm.username" placeholder="اسم المستخدم" autocapitalize="none" autocomplete="username" class="inp"></div>
       <div><label class="lbl">كلمة المرور</label><input type="password" x-model="loginForm.password" placeholder="كلمة المرور" autocomplete="current-password" class="inp"></div>
       <button type="submit" class="o-btn o-pri w-full lg-go">دخول</button>
+      <button type="button" x-show="!company || isCloud" @click="openForgot()" class="lg-fg">نسيت كلمة المرور؟</button>
     </form>
     <!-- عميل جديد: بيعمل حسابه وشركته بنفسه -->
     <div x-show="!company && boot === 'login' && canAddCloud" class="lg-new space-y-2">
@@ -47,6 +48,7 @@
 
     <div x-show="!company && boot === 'none'" class="space-y-3">
       <p class="lg-hint" x-text="blockedCos.length ? 'صاحب النظام موقّف «' + blockedCos.join('» و«') + '» دلوقتي. البيانات محفوظة، وهتفتح لوحدها أول ما يشغّلها.' : 'حسابك مش مضاف لأي شركة دلوقتي. اطلب من مدير الشركة يضيفك باسم المستخدم بتاعك.'"></p>
+      <button x-show="blockedCos.length && support" @click="askSupport('شركتي «' + blockedCos.join('» و«') + '» موقوفة على دفتري.')" class="o-btn w-full"><i class="fa-brands fa-whatsapp"></i> كلّم الدعم</button>
       <button x-show="canAddCloud" @click="openWizard('cloud')" class="o-btn o-pri w-full">إنشاء شركة جديدة</button>
       <button @click="refreshCompanies().then(() => openFirst())" class="o-btn w-full"><i class="fa-solid fa-rotate"></i> تحديث</button>
       <button @click="logout()" class="o-btn w-full">خروج</button>
@@ -95,6 +97,7 @@
           <div><label class="lbl" x-text="wizard.mode === 'cloud' ? 'كلمة المرور (6+)' : 'كلمة المرور'"></label><input type="password" x-model="wizard.pass" class="inp"></div>
           <div><label class="lbl">تأكيد كلمة المرور</label><input type="password" x-model="wizard.pass2" class="inp"></div>
         </div>
+        <div x-show="wizard.mode === 'cloud'"><label class="lbl">البريد الإلكتروني</label><input type="email" x-model="wizard.mail" class="inp" dir="ltr" autocomplete="email" placeholder="name@gmail.com"><p class="lg-hint">لو نسيت كلمة المرور هنبعتلك رسالة عليه. مش إجباري، بس من غيره مش هتقدر ترجّعها بنفسك.</p></div>
       </div>
     </template>
     <p x-show="wizard.own" class="lg-hint"><i class="fa-solid fa-user-check"></i> <span x-text="'هتبقى مديرها بنفس حسابك «' + user.username + '»، من غير كلمة مرور جديدة.'"></span></p>
@@ -117,6 +120,49 @@
     </div></template>
     <button @click="wizard.mode === 'offline' ? createOffline() : createCloud()" class="o-btn o-pri w-full lg-go">إنشاء الشركة</button>
   </div>
+</div>
+
+<!-- ===================== نسيت كلمة المرور ===================== -->
+<div x-show="fgW.show" x-cloak class="o-dlg-bg" style="z-index:2650" @click.self="fgW.show = false" @keydown.escape.window="fgW.show = false">
+  <form class="o-dlg" role="dialog" aria-label="نسيت كلمة المرور" @submit.prevent="sendForgot()">
+    <header><h3>نسيت كلمة المرور؟</h3><button type="button" class="o-ico" @click="fgW.show = false" title="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <template x-if="!fgW.sent"><div class="space-y-3">
+        <div><label class="lbl">بريد الاستعادة</label><input type="email" x-model="fgW.mail" class="inp" dir="ltr" autocomplete="email" placeholder="name@gmail.com"></div>
+        <button type="submit" class="o-btn o-pri w-full" :disabled="fgW.busy">ابعتلي رسالة</button>
+      </div></template>
+      <template x-if="fgW.sent"><div class="space-y-3">
+        <p>لو <b dir="ltr" x-text="fgW.mail"></b> متسجل عندنا، هتوصلك رسالة. بص كمان في <b>Spam</b>.</p>
+        <p>1. افتح الرابط اللي في الرسالة واكتب كلمة مرور جديدة.<br>2. ارجع هنا وادخل بـ<b>البريد</b> وكلمة المرور الجديدة.</p>
+        <button type="button" class="o-btn o-pri w-full" @click="fgW.show = false">تمام</button>
+      </div></template>
+      <div class="fg-alt">
+        <b>مش مسجّل بريد؟</b>
+        <p>لو إنت شغال في شركة، مديرها بيدّيك كلمة مرور جديدة من تطبيق «المستخدمين».</p>
+        <p x-show="support">لو إنت صاحب الشركة:</p>
+        <button type="button" x-show="support" class="o-btn w-full" @click="askSupport('نسيت كلمة المرور بتاعتي على دفتري. اسم المستخدم: ' + (loginForm.username || '') + '، اسم الشركة: ')"><i class="fa-brands fa-whatsapp"></i> كلّم الدعم على واتساب</button>
+        <p x-show="!support">لو إنت صاحب الشركة، كلّم صاحب النظام.</p>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- ===================== صاحب النظام: كلمة مرور جديدة لعميل ===================== -->
+<div x-show="rstW.show" x-cloak class="o-dlg-bg" @keydown.escape.window="rstW.show = false">
+  <form class="o-dlg" role="dialog" aria-label="كلمة مرور جديدة" @submit.prevent="rstW.done || saveRst()">
+    <header><h3>كلمة مرور جديدة</h3><button type="button" class="o-ico" @click="rstW.show = false" title="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <div><label class="lbl">اسم المستخدم</label><input type="text" x-model="rstW.name" :disabled="rstW.done" class="inp" dir="ltr"></div>
+      <div><label class="lbl">كلمة المرور الجديدة</label><input type="text" x-model="rstW.pass" :disabled="rstW.done" class="inp" dir="ltr"></div>
+      <p class="o-note" x-show="!rstW.done">اتأكد إن اللي بيطلب هو صاحب الحساب فعلاً. الكلمة القديمة بتقف، والأجهزة المفتوحة بيها بتخرج.</p>
+      <p class="o-note" x-show="rstW.done">اتغيّرت. ابعتها لصاحبها، ويغيّرها بعد ما يدخل.</p>
+    </div>
+    <footer>
+      <button type="submit" x-show="!rstW.done" class="o-btn o-pri" :disabled="rstW.busy">غيّر كلمة المرور</button>
+      <button type="button" x-show="rstW.done" class="o-btn o-pri" @click="copyText(rstText, 'اتنسخت بيانات الدخول')"><i class="fa-regular fa-copy"></i> نسخ</button>
+      <button type="button" class="o-btn" @click="rstW.show = false" x-text="rstW.done ? 'تمام' : 'إلغاء'"></button>
+    </footer>
+  </form>
 </div>
 
 <!-- ===================== شركة على الجهاز بكلمة مرور تانية ===================== -->

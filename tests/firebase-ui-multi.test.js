@@ -64,9 +64,9 @@ eq('shows up on the other admin device by itself',await wait(()=>C.app(x=>x.coPe
 await C.app(x=>{x.ask=async()=>true;return x.logout();});
 eq('opens its only company',[await login(C,'sami','sami12'),await C.app(x=>[x.company.name,x.companies.length,x.user.role])],[true,['النور',1,'worker']]);
 eq('owner tab hidden from others',await B.app(x=>{x.go('companies');return x.isSystemOwner;}),false);
-await A.app(x=>x.go('companies'));await A.locator('.co-tabs button:has-text("صاحب النظام")').click();
-const row=A.locator('.co-scr tbody tr').filter({hasText:'النور'});await row.waitFor();
-eq('every company of the project',(await A.locator('.co-scr tbody tr .co-tag').allInnerTexts()).map(s=>s.trim()).sort(),['السلام','النور']);
+await A.app(x=>x.go('companies'));await A.locator('.co-tabs button:has-text("لوحة المالك")').click();
+const row=A.locator('.sys-c').filter({hasText:'النور'});await row.waitFor();
+eq('every company of the project',(await A.locator('.sys-n b').allInnerTexts()).map(s=>s.trim()).sort(),['السلام','النور']);
 await row.locator('button:has-text("إيقاف")').click();await yes(A);
 eq('blocked for its users',[await wait(async()=>(await T(row)).includes('موقوفة')),await wait(()=>B.app(x=>x.companies.length===1&&x.company.name==='السلام'&&!x.multiCo))],[true,true]);
 eq('worker is told why',[await wait(async()=>(await T(C.locator('.lg-hint:visible'))).startsWith('صاحب النظام موقّف «النور» دلوقتي.')),await C.app(x=>/^صاحب النظام وقّف «النور»/.test(x.toast.message)),await A.app(x=>x.toast.message)],[true,true,'اتوقفت «النور»']);

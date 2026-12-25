@@ -142,7 +142,13 @@
     const wrong = { success: false, error: 'اسم المستخدم أو كلمة المرور غير صحيحة' };
     try {
       if (badName(username)) return wrong;
-      const n = await doc('names', keyOfUser(username)).get();
+      let n = await doc('names', keyOfUser(username)).get();
+      // دخل ببريد الاستعادة بعد ما غيّر كلمة المرور من الرسالة: نفس الكلمة بتبقى كلمة مرور حسابه
+      if (!n.exists && isMail(username)) {
+        const back = await recoverWith(username, password);
+        if (!back) return wrong;
+        username = back; n = await doc('names', keyOfUser(username)).get();
+      }
       if (!n.exists) return wrong;
       const auth = app().auth();
       await authReady;
@@ -162,6 +168,8 @@
     return s.exists ? s.data() : null;
   }
   const isOwner = m => !!(m && who && m.owner === who.key);
+  /** رقم واتساب الدعم اللي بيظهر للعملاء (نسيت كلمة المرور، شركة موقوفة) */
+  async function setSupport(phone) { await doc('config', 'main').update({ support: clean(phone).slice(0, 30) }); }
   async function setSignup(open) { await doc('config', 'main').update({ signup: open ? 'open' : 'owner' }); }
 
   /** شركات الحساب اللي داخل: الاسم واللون والدور في كل شركة */
@@ -183,7 +191,12 @@
   /** كل شركات المشروع (لصاحب النظام بس) */
   async function allCompanies() {
     const s = await DB().collection('companies').get();
-    return s.docs.map(x => Object.assign({ id: x.id }, x.data())).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+    const day = quotaDay();
+    const list = await Promise.all(s.docs.map(async x => {
+      const m = await x.ref.collection('store').doc('_meta').get().then(d => d.exists ? d.data() : {}, () => ({})), today = m.day === day;
+      return Object.assign({ id: x.id }, x.data(), { last: m.at || '', ops: today ? Number(m.ops) || 0 : 0, writes: today ? Number(m.w) || 0 : 0 });
+    }));
+    return list.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   }
   const newEmail = () => 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) + EMAIL_DOMAIN;
   const clean = v => String(v === undefined || v === null ? '' : v).trim();
@@ -197,6 +210,88 @@
     if (code === 'auth/weak-password') return { success: false, error: 'كلمة المرور ضعيفة (6 أحرف على الأقل)' };
     if (code === 'auth/operation-not-allowed' || code === 'auth/configuration-not-found') return { success: false, error: 'فعّل تسجيل الدخول بالبريد وكلمة المرور (Email/Password) من Firebase Console ← Authentication' };
     return { success: false, error: String((e && e.message) || e) };
+  }
+
+  /* ---------- استعادة كلمة المرور بالبريد ----------
+     البريد الحقيقي ليه حساب دخول لوحده (rec) بكلمة مرور عشوائية محدش عارفها. رسالة Firebase بتغيّرها، وبيها بس
+     الحساب بياخد كلمة المرور الجديدة، وبعدها ترجع عشوائية. البريد مابيظهرش في names اللي أي حد يقدر يقراها. */
+  const isMail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean(v));
+  const randomPass = () => L.uuid() + L.uuid();
+  async function second(fn) {
+    const sec = firebase.initializeApp(app().options, 'sec-' + Date.now() + Math.random().toString(36).slice(2)), a = sec.auth(), cfg = config();
+    try {
+      if (cfg && cfg.emulator) {
+        const [h, p] = cfg.emulator.firestore.split(':');
+        a.useEmulator(cfg.emulator.auth, { disableWarnings: true }); sec.firestore().useEmulator(h, Number(p));
+      }
+      await a.setPersistence(firebase.auth.Auth.Persistence.NONE);
+      return await fn(a, sec.firestore());
+    } finally { sec.delete().catch(() => {}); }
+  }
+  /** حساب بريد الاستعادة، وبعده save(uid) بتربطه. لو الربط فشل بيتمسح */
+  async function withRecovery(mail, save) {
+    mail = clean(mail).toLowerCase();
+    if (!isMail(mail)) throw new Error('البريد الإلكتروني مش مكتوب صح');
+    return second(async a => {
+      let c;
+      try { c = await a.createUserWithEmailAndPassword(mail, randomPass()); }
+      catch (e) {
+        if (e.code === 'auth/email-already-in-use') throw new Error('البريد ده متسجل لحساب تاني، اكتب بريد غيره');
+        if (e.code === 'auth/invalid-email') throw new Error('البريد الإلكتروني مش مكتوب صح');
+        throw e;
+      }
+      try { return await save(c.user.uid, mail); } catch (e) { await c.user.delete().catch(() => {}); throw e; }
+    });
+  }
+  async function myMail() { const me = await session(), a = me && await account(me.key); return a && a.mail || ''; }
+  async function setMail(mail, password) {
+    const me = await session(); if (!me) throw new Error('سجّل الدخول الأول');
+    const u = app().auth().currentUser;
+    try { await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, String(password || ''))); }
+    catch (e) { if (AUTH_ERRORS[e.code]) throw new Error('كلمة المرور الحالية غير صحيحة'); throw e; }
+    const acc = await account(me.key);
+    await withRecovery(mail, async (uid, m) => {
+      const b = DB().batch();
+      b.update(doc('accounts', me.key), { rec: uid, mail: m });
+      b.set(doc('recover', uid), { key: me.key, username: me.username });
+      if (acc && acc.rec) b.delete(doc('recover', acc.rec));
+      await b.commit();
+    });
+  }
+  /** رسالة تغيير كلمة المرور. مابتقولش البريد متسجل ولا لأ */
+  async function forgot(mail) {
+    mail = clean(mail).toLowerCase();
+    if (!isMail(mail)) throw new Error('البريد الإلكتروني مش مكتوب صح');
+    const a = app().auth(); a.languageCode = 'ar';
+    try {
+      await a.sendPasswordResetEmail(mail, { url: location.origin + location.pathname })
+        .catch(e => { if (/continue-uri/.test(e.code || '')) return a.sendPasswordResetEmail(mail); throw e; });
+    } catch (e) { if (e.code !== 'auth/user-not-found') throw e; }
+  }
+  /** يرجّع اسم المستخدم بعد ما كلمة المرور اتغيّرت، أو '' */
+  async function recoverWith(mail, password) {
+    return second(async (a, db) => {
+      let c;
+      try { c = await a.signInWithEmailAndPassword(clean(mail).toLowerCase(), password); }
+      catch (e) { if (AUTH_ERRORS[e.code]) return ''; throw e; }
+      const r = await db.collection('recover').doc(c.user.uid).get();
+      if (!r.exists) return '';
+      const { key, username } = r.data(), acc = (await db.collection('accounts').doc(key).get()).data();
+      await resetPassword(key, acc, password, null, db);
+      await c.user.updatePassword(randomPass()).catch(() => {});
+      return username;
+    });
+  }
+  /** صاحب النظام بيدّي كلمة مرور جديدة لأي حساب */
+  async function ownerReset(username, password) {
+    const key = keyOfUser(username), me = await session();
+    if (badName(key)) throw new Error('اكتب اسم المستخدم');
+    if (String(password || '').length < 6) throw new Error('كلمة المرور قصيرة (6 أحرف على الأقل)');
+    if (me && key === me.key) throw new Error('لتغيير كلمة مرورك استخدم «تغيير كلمة المرور» في الإعدادات');
+    const acc = await account(key);
+    if (!acc) throw new Error('مفيش حساب بالاسم ده');
+    await resetPassword(key, acc, String(password));
+    return acc.username;
   }
 
   /** حساب دخول جديد بدون تغيير جلسة المستخدم الحالي (تطبيق Firebase ثانوي مؤقت) */
@@ -704,8 +799,8 @@
     catch (e) { if (e && e.code === 'permission-denied') return null; throw e; }
   }
   /** كلمة مرور جديدة = حساب دخول جديد لنفس الاسم؛ الجلسات القديمة بتقف فوراً */
-  async function resetPassword(key, acc, password, more) {
-    const login = await createLogin(password), b = DB().batch();
+  async function resetPassword(key, acc, password, more, db) {
+    const login = await createLogin(password), b = (db || DB()).batch(), doc = (c, id) => (db || DB()).collection(c).doc(id);
     b.update(doc('accounts', key), { uid: login.uid });
     b.set(doc('names', key), { email: login.email });
     b.set(doc('logins', login.uid), { username: acc.username, key, at: new Date().toISOString() });
@@ -734,10 +829,16 @@
       const key = keyOfUser(username);
       if (m && m.signup !== 'open') { const x = new Error('النظام شغال بالفعل (' + (m.name || '') + ')، والشركات الجديدة بيعملها صاحب النظام'); x.code = 'signup-closed'; throw x; }
       if ((await doc('names', key).get()).exists) { const x = new Error('اسم المستخدم «' + username + '» محجوز، اختار اسم تاني'); x.code = 'name-taken'; throw x; }
+      if (clean(more.mail)) {
+        // حساب البريد الأول، وبعده الباقي في نفس الدفعة
+        const mail = more.mail; delete more.mail;
+        return withRecovery(mail, (uid, m2) => createCompany(name, username, password, Object.assign({}, more, { rec: uid, recMail: m2 })));
+      }
       const email = newEmail();
       cred = await app().auth().createUserWithEmailAndPassword(email, password);
       me = { uid: cred.user.uid, key, username };
-      b.set(doc('accounts', key), { username, uid: me.uid, home: cid, self: true, createdAt: now });
+      b.set(doc('accounts', key), Object.assign({ username, uid: me.uid, home: cid, self: true, createdAt: now }, more.rec ? { rec: more.rec, mail: more.recMail } : {}));
+      if (more.rec) b.set(doc('recover', more.rec), { key, username });
       b.set(doc('names', key), { email });
       b.set(doc('logins', me.uid), { username, key, at: now });
     } else {
@@ -811,7 +912,7 @@
   };
 
   window.DaftryCloud = {
-    config, builtIn, autoConfig, engine, session, signIn, signOut, main, setSignup, companies, allCompanies,
+    config, builtIn, autoConfig, engine, session, signIn, signOut, main, setSignup, setSupport, myMail, setMail, forgot, ownerReset, companies, allCompanies,
     createCompany, updateCompany, deleteCompany, leaveCompany, hooks,
     get who() { return who; },
     get projectId() { const c = config(); return c ? c.projectId : ''; },

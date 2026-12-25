@@ -76,6 +76,13 @@
         <input type="password" x-model="pwForm.newPassword" placeholder="كلمة المرور الجديدة" class="inp text-sm">
         <button @click="changePassword()" class="w-full py-3 bg-slate-800 text-white rounded-2xl font-black text-sm">تغيير</button>
         </div>
+        <button x-show="isCloud" @click="stOpen = stOpen === 'mail' ? '' : 'mail'; if (stOpen === 'mail') loadMail()" class="st-row"><i class="ic fa-solid fa-envelope"></i><span class="t"><b>بريد استعادة كلمة المرور</b><small>لو نسيت كلمة المرور ترجّعها بنفسك</small></span><i class="fa-solid fa-chevron-down chev" :class="stOpen === 'mail' ? 'open' : ''"></i></button>
+        <div x-show="isCloud && stOpen === 'mail'" class="st-fold">
+        <p class="text-sm" x-show="mailW.cur">المسجّل دلوقتي: <b dir="ltr" x-text="mailW.cur"></b></p>
+        <input type="email" x-model="mailW.mail" dir="ltr" placeholder="name@gmail.com" aria-label="البريد الإلكتروني" class="inp text-sm">
+        <input type="password" x-model="mailW.pass" placeholder="كلمة المرور الحالية" class="inp text-sm">
+        <button @click="saveMail()" :disabled="mailW.busy" class="w-full py-3 bg-slate-800 text-white rounded-2xl font-black text-sm" x-text="mailW.cur ? 'تغيير البريد' : 'تسجيل البريد'"></button>
+        </div>
       </div>
 
       <template x-if="isAdmin"><p class="st-gh">الضرايب</p></template>
