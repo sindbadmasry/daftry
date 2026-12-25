@@ -7,7 +7,7 @@
  * الخدمات الخارجية (التخزين، التشفير، الملفات) يوفرها المحرك عبر الكائن HOST.
  */
 
-const SCHEMA_VERSION = '15';
+const SCHEMA_VERSION = '16';
 
 const SHEETS = {
   Warehouses:    ['ID', 'Name', 'Location', 'Cashbox_ID', 'Notes', 'Created_At'],
@@ -25,7 +25,11 @@ const SHEETS = {
   Workers:       ['ID', 'Name', 'Job', 'Warehouse_ID', 'Phone', 'Pay_Type', 'Rate', 'Active', 'Opening_Balance', 'Notes', 'Created_At'],
   WorkerTx:      ['ID', 'Date', 'Worker_ID', 'Type', 'Period', 'Days', 'Gross', 'Amount', 'Cashbox_ID', 'Advance_Holder', 'Warehouse_ID', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   Attendance:    ['ID', 'Date', 'Worker_ID', 'Status', 'User'],
-  Parties:       ['ID', 'Name', 'Phone', 'Kind', 'Notes', 'Created_At', 'Opening_Balance', 'Credit_Limit', 'Tax_No'],
+  // Company_ID: الطرف ده شركة تانية من شركات المجموعة (حساب جاري بين الشركات)
+  Parties:       ['ID', 'Name', 'Phone', 'Kind', 'Notes', 'Created_At', 'Opening_Balance', 'Credit_Limit', 'Tax_No', 'Company_ID'],
+  // تحويلات بين الشركات: كل تحويل له سطر بنفس الـ ID في الشركتين (صادر عند اللي بعت / وارد عند اللي استلم)
+  // Ref_ID = الفاتورة (بضاعة) أو السند (فلوس) اللي اتسجل في الشركة دي
+  InterCompany:  ['ID', 'Date', 'Dir', 'Kind', 'Peer_ID', 'Peer_Name', 'Ref_ID', 'Amount', 'Items', 'Notes', 'User', 'Edited_By', 'Edited_At'],
   // شيكات: وارد من عميل / صادر لمورد — معلق ← اتصرف (دخل/خرج من الخزنة) أو مرتجع (رجع على الطرف)
   // العربيات (اختياري من الإعدادات): Owner = شركة / خارجي ، Owner_Party = الناقل صاحب العربية الخارجية
   Vehicles:      ['ID', 'Name', 'Plate', 'Owner', 'Owner_Party', 'Driver', 'Active', 'Notes', 'Created_At'],
@@ -58,7 +62,7 @@ const SHEETS = {
 };
 
 /** الجداول التي تحتوي عمليات بتاريخ (تُمسح عند إقفال الفترة) */
-const PERIOD_SHEETS = ['Transactions', 'StockMoves', 'Payments', 'Expenses', 'Advances', 'CashTransfers', 'WorkerTx', 'Attendance', 'Sorts', 'PartnerTx', 'PartyTransfers', 'Extracts', 'Settlements', 'CashCounts', 'WriteOffs', 'AssetTx'];
+const PERIOD_SHEETS = ['Transactions', 'InterCompany', 'StockMoves', 'Payments', 'Expenses', 'Advances', 'CashTransfers', 'WorkerTx', 'Attendance', 'Sorts', 'PartnerTx', 'PartyTransfers', 'Extracts', 'Settlements', 'CashCounts', 'WriteOffs', 'AssetTx'];
 const DATE_COLS = ['Date', 'Created_At', 'Edited_At', 'Closed_At', 'Cutoff', 'Period_From', 'Period_To'];
 const READ_ACTIONS = ['ping', 'login', 'getAllData', 'exportAll', 'requestCode', 'getAudit'];
 const TOKEN_DAYS = 30;
@@ -138,10 +142,10 @@ function runAction_(action, data, user) {
     saveCashbox:        admin(() => saveCashbox_(data)),
     deleteCashbox:      admin(() => deleteCashbox_(data, user)),
     // فواتير البيع والشراء
-    saveInvoice:        addOrAdminEdit(() => withCost_(data.ID ? invoiceMats_(data.ID) : [], (Array.isArray(data.lines) ? data.lines : []).map(l => l && l.Material_ID), data.Date, !!data.ID, () => saveInvoice_(data, user))),
-    saveTransaction:    addOrAdminEdit(() => saveInvoice_(singleLine_(data), user)),
-    deleteInvoice:      admin(() => withCost_(invoiceMats_(data.id), [], null, true, () => deleteInvoice_(data.id, user))),
-    deleteTransaction:  admin(() => deleteInvoice_(data.id, user)),
+    saveInvoice:        addOrAdminEdit(() => icGuard_(data.ID) || withCost_(data.ID ? invoiceMats_(data.ID) : [], (Array.isArray(data.lines) ? data.lines : []).map(l => l && l.Material_ID), data.Date, !!data.ID, () => saveInvoice_(data, user))),
+    saveTransaction:    addOrAdminEdit(() => icGuard_(data.ID) || saveInvoice_(singleLine_(data), user)),
+    deleteInvoice:      admin(() => icGuard_(data.id) || withCost_(invoiceMats_(data.id), [], null, true, () => deleteInvoice_(data.id, user))),
+    deleteTransaction:  admin(() => icGuard_(data.id) || deleteInvoice_(data.id, user)),
     uploadPhoto:        () => uploadPhoto_(data, user),
     // نقل / هالك / جرد
     saveStockMove:      addOrAdminEdit(() => { if (data.Type === 'جرد' || data.Type === 'إضافة') requireAdmin_(user); return withCost_(data.ID ? rowMats_('StockMoves', data.ID) : [], [data.Material_ID], data.Date, !!data.ID, () => saveStockMove_(data, user)); }),
@@ -160,8 +164,13 @@ function runAction_(action, data, user) {
     deletePartnerTx:    admin(() => withCost_(rowMats_('PartnerTx', data.id), [], null, true, () => deletePartnerTx_(data.id, user))),
     distributeProfit:   admin(() => distributeProfit_(data, user)),
     // النقدية
-    savePayment:        addOrAdminEdit(() => savePayment_(data, user)),
-    deletePayment:      admin(() => deleteById_('Payments', data.id, user)),
+    savePayment:        addOrAdminEdit(() => icGuard_(data.ID) || savePayment_(data, user)),
+    deletePayment:      admin(() => icGuard_(data.id) || deleteById_('Payments', data.id, user)),
+    // بين الشركات
+    saveInterCompany:   admin(() => saveInterCompany_(data, user)),
+    deleteInterCompany: admin(() => deleteInterCompany_(data, user)),
+    linkCompanyParty:   admin(() => linkCompanyParty_(data)),
+    importMaster:       admin(() => importMaster_(data, user)),
     saveCashCount:      admin(() => saveCashCount_(data, user)),
     deleteCashCount:    admin(() => deleteById_('CashCounts', data.id, user)),
     saveWriteOff:       admin(() => saveWriteOff_(data, user)),
@@ -194,7 +203,11 @@ function runAction_(action, data, user) {
     saveAttendance:     () => saveAttendance_(data, user),
     // العملاء والموردين
     saveParty:          () => saveParty_(data, user),
-    deleteParty:        admin(() => deleteById_('Parties', data.id, user)),
+    deleteParty:        admin(() => {
+      const p = findById_('Parties', data.id), peer = p && clean_(p.Company_ID);
+      if (peer && readSheet_('InterCompany').some(r => String(r.Peer_ID) === peer)) throw new Error('ده حساب شركة شقيقة عليه تحويلات بين الشركات، مينفعش يتحذف');
+      return deleteById_('Parties', data.id, user);
+    }),
     // الشيكات
     saveCheque:         addOrAdminEdit(() => saveCheque_(data, user)),
     setChequeStatus:    admin(() => setChequeStatus_(data, user)),
@@ -273,6 +286,8 @@ function approvalAmount_(action, data) {
 }
 function needsApproval_(action, data, user) {
   if (clean_(settingValue_('Approval_On')) !== 'نعم' || !ownerUser_() || isOwner_(user)) return false;
+  // التحويل بين شركتين لازم يتنفذ في الاتنين مع بعض، فمينفعش يستنى موافقة في واحدة منهم
+  if (['saveInterCompany', 'deleteInterCompany'].indexOf(action) >= 0) throw new Error('الموافقات شغالة في الشركة دي — التحويل بين الشركات يعمله صاحب الشركة بنفسه');
   if (FREE_ACTIONS.indexOf(action) >= 0 || READ_ACTIONS.indexOf(action) >= 0) return false;
   if (/^delete/.test(action) || RISKY_ACTIONS.indexOf(action) >= 0 || action === 'setChequeStatus') return true;
   // تعديل بيانات عميل/مورد عادي، إلا لو بيغيّر الرصيد الافتتاحي أو حد الائتمان
@@ -286,7 +301,7 @@ function needsApproval_(action, data, user) {
 }
 const APPROVAL_NAMES = { Invoice: 'فاتورة', Transaction: 'فاتورة', StockMove: 'حركة مخزن', Sort: 'فرز', Extract: 'استخلاص', Settlement: 'تصفية', Partner: 'شريك', PartnerTx: 'حركة شريك',
   Payment: 'سند', CashCount: 'جرد خزنة', WriteOff: 'شطب', Expense: 'مصروف', CashTransfer: 'تحويل خزنة', PartyTransfer: 'تحويل بين حسابين', Advance: 'سلفة/عهدة',
-  Worker: 'عامل', WorkerTx: 'حركة عامل', Material: 'صنف', Cheque: 'شيك', Vehicle: 'عربية', Warehouse: 'مخزن', Cashbox: 'خزنة', Asset: 'أصل', AssetTx: 'حركة أصل', Party: 'عميل/مورد', OpeningStock: 'بضاعة أول المدة' };
+  Worker: 'عامل', WorkerTx: 'حركة عامل', Material: 'صنف', Cheque: 'شيك', Vehicle: 'عربية', Warehouse: 'مخزن', Cashbox: 'خزنة', Asset: 'أصل', AssetTx: 'حركة أصل', Party: 'عميل/مورد', OpeningStock: 'بضاعة أول المدة', InterCompany: 'تحويل بين الشركات' };
 function approvalSummary_(action, data) {
   const m = /^(save|delete)(\w+)$/.exec(action);
   const verb = !m ? '' : m[1] === 'delete' ? 'حذف' : clean_(data.ID) ? 'تعديل' : 'إضافة';
@@ -331,7 +346,7 @@ function cancelApproval_(data, user) {
   return { success: true };
 }
 /* قفل الفترة: محدش يضيف أو يعدّل أو يحذف عملية بتاريخ لحد يوم القفل */
-const LOCK_SHEETS = { Invoice: ['Transactions', 'Invoice_ID'], Transaction: ['Transactions', 'ID'], StockMove: ['StockMoves'], Sort: ['Sorts', 'Batch_ID'], Extract: ['Extracts', 'Batch_ID'],
+const LOCK_SHEETS = { InterCompany: ['InterCompany'], Invoice: ['Transactions', 'Invoice_ID'], Transaction: ['Transactions', 'ID'], StockMove: ['StockMoves'], Sort: ['Sorts', 'Batch_ID'], Extract: ['Extracts', 'Batch_ID'],
   Settlement: ['Settlements'], PartnerTx: ['PartnerTx', 'Batch_ID'], Payment: ['Payments'], CashCount: ['CashCounts'], WriteOff: ['WriteOffs'], Expense: ['Expenses'], CashTransfer: ['CashTransfers'],
   PartyTransfer: ['PartyTransfers'], Advance: ['Advances'], WorkerTx: ['WorkerTx'], AssetTx: ['AssetTx'], Attendance: ['Attendance'], Cheque: ['Cheques'] };
 const LOCK_OPENINGS = ['saveOpenings', 'saveOpeningStock', 'deleteOpeningStock', 'saveOpeningCash', 'setEquityBase'];
@@ -657,10 +672,12 @@ function login_(data) {
 function addUser_(data) {
   const username = clean_(data.username);
   const password = clean_(data.password);
-  if (!username || !password) throw new Error('أدخل اسم المستخدم وكلمة المرور');
+  // إضافة نفس المستخدم لشركة تانية على نفس الجهاز: بنفس كلمة مروره (البصمة بس، الكلمة نفسها مش متخزنة)
+  const hash = !password && /^[0-9a-f]{64}$/.test(clean_(data.hash)) ? clean_(data.hash) : '';
+  if (!username || (!password && !hash)) throw new Error('أدخل اسم المستخدم وكلمة المرور');
   if (findById_('Users', username, 'Username')) throw new Error('اسم المستخدم موجود بالفعل');
   const role = normRole_(data.role);
-  appendObj_('Users', { Username: username, Password_Hash: hash_(password), Role: role, Created_At: new Date(), Warehouse_ID: role !== 'worker' ? '' : clean_(data.warehouse), Active: data.active === false ? 'لا' : 'نعم' });
+  appendObj_('Users', { Username: username, Password_Hash: hash || hash_(password), Role: role, Created_At: new Date(), Warehouse_ID: role !== 'worker' ? '' : clean_(data.warehouse), Active: data.active === false ? 'لا' : 'نعم' });
   return { success: true };
 }
 
@@ -746,11 +763,12 @@ function getAllData_(user) {
   result.Settlements = [];
   result.CashCounts = strip_(readSheet_('CashCounts').filter(c => cashboxes.some(x => String(x.ID) === String(c.Cashbox_ID))), ['Book', 'Actual']);
   result.WriteOffs = [];
+  result.InterCompany = [];
   result.Assets = [];
   result.AssetTx = [];
   result.Partners = [];
   result.PartnerTx = [];
-  result.Settings = strip_(readSheet_('Settings').filter(s => ['Shop_Name', 'Shop_Phone', 'Feature_Vehicles', 'Tax_On', 'Tax_Rate', 'Tax_No', 'EInvoice_On', 'Perms'].indexOf(s.Key) >= 0));
+  result.Settings = strip_(readSheet_('Settings').filter(s => ['Shop_Name', 'Shop_Phone', 'Shop_Address', 'Shop_Logo', 'Shop_Color', 'Feature_Vehicles', 'Tax_On', 'Tax_Rate', 'Tax_No', 'EInvoice_On', 'Perms'].indexOf(s.Key) >= 0));
   result.Vehicles = strip_(readSheet_('Vehicles').filter(v => v.Active !== 'لا'));
   result.Users = readSheet_('Users').map(u => ({ Username: String(u.Username) }));
   result.Approvals = strip_(readSheet_('Approvals').filter(a => String(a.User) === user.username), ['Data']);
@@ -1034,8 +1052,8 @@ function invoiceInput_(lines) {
   };
 }
 
-function saveInvoice_(data, user) {
-  if (!data.ID) return createInvoice_(data, user, {});
+function saveInvoice_(data, user, more) {
+  if (!data.ID) return createInvoice_(data, user, more || {});
   const old = invoiceLines_(data.ID);
   if (!old.length) throw new Error('الفاتورة غير موجودة (ربما تم إقفال فترتها)');
   const oldInput = invoiceInput_(old);
@@ -1043,12 +1061,12 @@ function saveInvoice_(data, user) {
   removeTax_(data.ID);
   removeInvoiceLines_(old);
   try {
-    const res = createInvoice_(data, user, { id: data.ID, user: old[0].User, editedBy: user.username });
+    const res = createInvoice_(data, user, Object.assign({ id: data.ID, user: old[0].User, editedBy: user.username }, more || {}));
     audit_(user, 'تعديل', 'Transactions', data.ID, old, invoiceLines_(data.ID));
     return res;
   } catch (e) {
     oldInput.Zero_OK = true;
-    createInvoice_(oldInput, { username: old[0].User, role: 'admin' }, { id: data.ID, user: old[0].User, editedBy: old[0].Edited_By, editedAt: old[0].Edited_At });
+    createInvoice_(oldInput, { username: old[0].User, role: 'admin' }, Object.assign({ id: data.ID, user: old[0].User, editedBy: old[0].Edited_By, editedAt: old[0].Edited_At }, more || {}));
     throw e;
   }
 }
@@ -1130,7 +1148,10 @@ function createInvoice_(data, user, opts) {
       if (type === 'شراء') {
         const base = Math.max(num_(mat.Stock), 0);
         costTotal = round_(l.total + l.extra, 2);
-        updateRow_('Materials', mat._row, { Avg_Cost: round_((base * avg + costTotal) / (base + l.qty), 6), Buy_Price: round_(l.price / l.factor, 4) });
+        const upd = { Avg_Cost: round_((base * avg + costTotal) / (base + l.qty), 6) };
+        // سعر التحويل بين شركتين سعر داخلي: مايغيّرش سعر شراء النهارده
+        if (!opts.internal) upd.Buy_Price = round_(l.price / l.factor, 4);
+        updateRow_('Materials', mat._row, upd);
         adjustStock_(mat.ID, wh.ID, l.qty);
       } else {
         costTotal = round_(l.qty * avg, 2);
@@ -1731,6 +1752,139 @@ function saveCashCount_(data, user) {
   return upsert_('CashCounts', data, { Date: dateOf_(data.Date), Cashbox_ID: cb.ID, Type: type, Amount: amount, Book: round_(num_(data.Book), 2), Actual: round_(num_(data.Actual), 2), Notes: clean_(data.Notes) }, 'CC', user);
 }
 
+/* ====================== بين الشركات: تحويل بضاعة وفلوس من شركة لشركة ====================== */
+/* التحويل الواحد = عمليتين عاديتين مربوطين برقم واحد: عند اللي بعت فاتورة بيع (أو سند صرف) على حساب الشركة التانية،
+   وعند اللي استلم فاتورة شراء (أو سند قبض). فالمخزون والتكلفة والخزن والحسابات والتقارير كلها بتتأثر بنفس قواعدها،
+   ورصيد كل شركة عند التانية لازم يطلع متعاكس (ده اللي شاشة المطابقة بتراجعه).
+   التطبيق بيبعت نفس الطلب للشركتين؛ وإعادة إرسال نفس الرقم ما بتكررش حاجة، فلو النت قطع في النص بنكمّل بأمان. */
+function icRow_(id) { return id ? findById_('InterCompany', id) : null; }
+function icGuard_(refId) {
+  const id = clean_(refId);
+  if (!id) return null;
+  const t = findById_('Transactions', id), inv = t ? String(t.Invoice_ID || t.ID) : id;
+  if (readSheet_('InterCompany').some(r => String(r.Ref_ID) === id || String(r.Ref_ID) === inv)) throw new Error('دي حركة بين شركتين — عدّلها أو احذفها من شاشة «بين الشركات» عشان تتعدل في الشركتين مع بعض');
+  return null;
+}
+/** حساب الشركة التانية عندنا: بالربط، أو طرف بنفس الاسم، أو حساب جديد */
+function companyParty_(peerId, peerName) {
+  const all = readSheet_('Parties');
+  let p = all.find(x => clean_(x.Company_ID) === peerId);
+  if (p) return clean_(p.Name);
+  const name = peerName || 'شركة ' + peerId;
+  p = all.find(x => clean_(x.Name) === name && !clean_(x.Company_ID));
+  if (p) { updateRow_('Parties', p._row, { Company_ID: peerId }); return name; }
+  let n = name, i = 2;
+  while (all.some(x => clean_(x.Name) === n)) n = name + ' (' + i++ + ')';
+  appendObj_('Parties', { ID: newId_('C'), Name: n, Phone: '', Kind: 'شركة شقيقة', Notes: 'حساب جاري بين الشركات', Created_At: new Date(), Company_ID: peerId });
+  return n;
+}
+/** ربط شركة شقيقة بحساب موجود (أو فك الربط لو من غير Party_ID) */
+function linkCompanyParty_(data) {
+  const peer = clean_(data.Peer_ID);
+  if (!peer) throw new Error('اختر الشركة');
+  const target = clean_(data.Party_ID) ? findById_('Parties', data.Party_ID) : null;
+  if (clean_(data.Party_ID) && !target) throw new Error('الحساب غير موجود');
+  if (target && clean_(target.Company_ID) && clean_(target.Company_ID) !== peer) throw new Error('الحساب ده مربوط بشركة تانية');
+  const cur = readSheet_('Parties').find(x => clean_(x.Company_ID) === peer);
+  if (cur && (!target || cur.ID !== target.ID)) {
+    if (readSheet_('InterCompany').some(r => String(r.Peer_ID) === peer)) throw new Error('فيه تحويلات متسجلة على حساب «' + cur.Name + '» — مينفعش الربط يتغير');
+    updateRow_('Parties', cur._row, { Company_ID: '' });
+  }
+  if (target) updateRow_('Parties', findById_('Parties', target.ID)._row, { Company_ID: peer });
+  return { success: true };
+}
+/** صنف الاستلام: بالرقم، أو بالاسم، أو بيتضاف جديد بنفس بيانات الصنف عند اللي بعت */
+function icMaterial_(l, user) {
+  if (clean_(l.Material_ID)) {
+    const m = findById_('Materials', l.Material_ID);
+    if (!m) throw new Error('الصنف غير موجود في الشركة المستلمة');
+    return m;
+  }
+  const name = clean_(l.Name);
+  if (!name) throw new Error('اختر الصنف');
+  const same = readSheet_('Materials').find(m => clean_(m.Name) === name);
+  if (same) return same;
+  const r = saveMaterial_({ Name: name, Unit: l.Unit, Category: l.Category, Buy_Price: l.Buy_Price, Sell_Price: l.Sell_Price, Extract_Price: l.Extract_Price, For_Sorting: l.For_Sorting, Packages: l.Packages, Notes: l.Notes }, user);
+  return findById_('Materials', r.id);
+}
+function saveInterCompany_(data, user) {
+  const id = clean_(data.ID), out = data.Side !== 'in', goods = data.Kind !== 'cash';
+  const peerId = clean_(data.Peer_ID), peerName = clean_(data.Peer_Name);
+  if (!/^IC-/.test(id)) throw new Error('رقم التحويل غير صالح');
+  if (!peerId) throw new Error('اختر الشركة التانية');
+  const old = icRow_(id);
+  // نفس التحويل اتسجل هنا قبل كده (إعادة إرسال بعد انقطاع): ما يتكررش
+  if (old && !data.Edit) return { success: true, id: id, ref: old.Ref_ID, duplicate: true };
+  if (old && (String(old.Peer_ID) !== peerId || old.Dir !== (out ? 'صادر' : 'وارد') || old.Kind !== (goods ? 'بضاعة' : 'فلوس'))) throw new Error('مينفعش تغيّر الشركة أو نوع التحويل — احذفه وسجّله من جديد');
+  const party = companyParty_(peerId, peerName), date = data.Date, notes = clean_(data.Notes);
+  let ref = '', amount = 0, items = [];
+  if (goods) {
+    const raw = (Array.isArray(data.lines) ? data.lines : []).filter(l => l);
+    if (!raw.length) throw new Error('أضف صنفاً واحداً على الأقل');
+    const lines = raw.map((l, i) => {
+      const mat = out ? findById_('Materials', l.Material_ID) : icMaterial_(l, user);
+      if (!mat) throw new Error('اختر الصنف في السطر ' + (i + 1));
+      const sent = round_(num_(l.Qty)), rec = l.Rec_Qty === '' || l.Rec_Qty === undefined || l.Rec_Qty === null ? sent : round_(num_(l.Rec_Qty));
+      const total = round_(num_(l.Total), 2);
+      if (sent <= 0) throw new Error('الكمية في السطر ' + (i + 1) + ' (' + mat.Name + ') يجب أن تكون أكبر من صفر');
+      if (rec <= 0 || rec > sent + 0.0001) throw new Error('الكمية المستلمة في السطر ' + (i + 1) + ' لازم تكون أكبر من صفر ومش أكبر من المبعوتة');
+      if (total < 0) throw new Error('السعر غير صالح في السطر ' + (i + 1));
+      items.push({ n: mat.Name, u: mat.Unit, q: sent, r: rec, v: total });
+      amount = round_(amount + total, 2);
+      // القيمة واحدة في الشركتين مهما اختلفت وحدة الصنف: السعر = القيمة ÷ المستلم
+      return out ? { Material_ID: mat.ID, Qty: sent, Disc_Qty: round_(sent - rec) || '', Unit_Price: total / rec } : { Material_ID: mat.ID, Qty: rec, Unit_Price: total / rec };
+    });
+    const inv = { Type: out ? 'بيع' : 'شراء', Party: party, Warehouse_ID: data.Warehouse_ID, Date: date, Paid: 0, Notes: notes, Truck_No: data.Truck_No, Driver: data.Driver, Vehicle_ID: data.Vehicle_ID, Transport: data.Transport || null, lines: lines, Zero_OK: true };
+    if (old) inv.ID = old.Ref_ID;
+    ref = withCost_(old ? invoiceMats_(old.Ref_ID) : [], lines.map(l => l.Material_ID), date, !!old, () => saveInvoice_(inv, user, { internal: true })).id;
+  } else {
+    amount = round_(num_(data.Amount), 2);
+    const pay = { Party: party, Type: out ? 'صرف' : 'قبض', Amount: amount, Date: date, Notes: notes, Cashbox_ID: data.Cashbox_ID };
+    if (old) pay.ID = old.Ref_ID;
+    ref = savePayment_(pay, user).id;
+  }
+  const row = { Date: dateOf_(date), Dir: out ? 'صادر' : 'وارد', Kind: goods ? 'بضاعة' : 'فلوس', Peer_ID: peerId, Peer_Name: peerName, Ref_ID: ref, Amount: amount, Items: items.length ? JSON.stringify(items) : '', Notes: notes };
+  if (old) { row.Edited_By = user.username; row.Edited_At = new Date(); updateRow_('InterCompany', icRow_(id)._row, row); }
+  else { row.ID = id; row.User = user.username; appendObj_('InterCompany', row); }
+  return { success: true, id: id, ref: ref, amount: amount, party: party };
+}
+function deleteInterCompany_(data, user) {
+  const r = icRow_(clean_(data.id));
+  // اتحذف هنا قبل كده: نفس النتيجة (عشان نقدر نكمّل حذف وقف في النص)
+  if (!r) return { success: true, duplicate: true };
+  if (r.Kind === 'بضاعة') { if (invoiceLines_(r.Ref_ID).length) withCost_(invoiceMats_(r.Ref_ID), [], null, true, () => deleteInvoice_(r.Ref_ID, user)); }
+  else if (findById_('Payments', r.Ref_ID)) deleteById_('Payments', r.Ref_ID, user);
+  audit_(user, 'حذف', 'InterCompany', r.ID, r, null);
+  deleteRow_('InterCompany', icRow_(r.ID)._row);
+  return { success: true };
+}
+const MASTER_SETTINGS_ = ['Feature_Vehicles', 'Tax_On', 'Tax_Rate', 'Tax_Default', 'EInvoice_On', 'Budgets'];
+/** نسخ بيانات أساسية من شركة تانية: أصناف بأسعارها وعبواتها، عملاء وموردين (من غير أرصدة)، وإعدادات.
+    prices: كمان يحدّث أسعار الأصناف الموجودة بنفس الاسم */
+function importMaster_(data, user) {
+  const res = { success: true, materials: 0, updated: 0, parties: 0, settings: 0 };
+  (Array.isArray(data.materials) ? data.materials : []).forEach(m => {
+    const name = clean_(m && m.Name);
+    if (!name) return;
+    const cur = readSheet_('Materials').find(x => clean_(x.Name) === name);
+    if (!cur) { saveMaterial_({ Name: name, Unit: m.Unit, Category: m.Category, Buy_Price: m.Buy_Price, Sell_Price: m.Sell_Price, Extract_Price: m.Extract_Price, For_Sorting: m.For_Sorting, Packages: m.Packages, Min_Stock: m.Min_Stock, Notes: m.Notes }, user); res.materials++; return; }
+    if (!data.prices || unitKind_(cur.Unit) !== unitKind_(m.Unit)) return;
+    const buy = num_(m.Buy_Price), sell = num_(m.Sell_Price), ex = cur.For_Sorting === 'نعم' ? 0 : num_(m.Extract_Price);
+    if (buy === num_(cur.Buy_Price) && sell === num_(cur.Sell_Price) && ex === num_(cur.Extract_Price)) return;
+    if (buy !== num_(cur.Buy_Price) || sell !== num_(cur.Sell_Price)) logPrice_(cur.ID, buy, sell, user);
+    updateRow_('Materials', cur._row, { Buy_Price: buy, Sell_Price: sell, Extract_Price: ex });
+    res.updated++;
+  });
+  (Array.isArray(data.parties) ? data.parties : []).forEach(p => {
+    const name = clean_(p && p.Name);
+    if (!name || readSheet_('Parties').some(x => clean_(x.Name) === name)) return;
+    appendObj_('Parties', { ID: newId_('C'), Name: name, Phone: clean_(p.Phone), Kind: clean_(p.Kind) || 'عميل', Notes: clean_(p.Notes), Created_At: new Date(), Tax_No: clean_(p.Tax_No), Credit_Limit: p.Credit_Limit === '' || p.Credit_Limit === undefined || p.Credit_Limit === null ? '' : num_(p.Credit_Limit) });
+    res.parties++;
+  });
+  Object.keys(data.settings || {}).filter(k => MASTER_SETTINGS_.indexOf(k) >= 0 && clean_(data.settings[k]) !== '').forEach(k => { saveSetting_(k, data.settings[k]); res.settings++; });
+  return res;
+}
+
 /* ====================== الأصول الثابتة ====================== */
 
 /** الإهلاك المتراكم للأصل لحد يوم (yyyy-MM-dd) — نفس الحساب في التطبيق */
@@ -2143,7 +2297,8 @@ function saveParty_(data, user) {
   if (user && user.role === 'admin' && data.Credit_Limit !== undefined) obj.Credit_Limit = data.Credit_Limit === '' || data.Credit_Limit === null ? '' : round_(Math.max(num_(data.Credit_Limit), 0), 2);
   if (existing) {
     if (clean_(existing.Name) !== name) {
-      renameColumnValue_(['Transactions', 'Payments', 'Expenses', 'WriteOffs', 'AssetTx', 'Cheques'], 'Party', clean_(existing.Name), name);
+      renameColumnValue_(['Transactions', 'Payments', 'Expenses', 'WriteOffs', 'AssetTx', 'Cheques', 'Taxes'], 'Party', clean_(existing.Name), name);
+      renameColumnValue_(['Vehicles'], 'Owner_Party', clean_(existing.Name), name);
       renameColumnValue_(['PartyTransfers'], 'From_Party', clean_(existing.Name), name);
       renameColumnValue_(['PartyTransfers'], 'To_Party', clean_(existing.Name), name);
     }
