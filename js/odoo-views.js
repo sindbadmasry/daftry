@@ -457,8 +457,10 @@ window.DaftryParts.push(() => ({
   popAt(el, items, k) {
     if (!items.length) return;
     const r = el.getBoundingClientRect(), h = items.length * 36 + 12, up = r.bottom + h > window.innerHeight && r.top > h;
-    this.rowPop = { show: true, k: k || '', x: Math.max(8, Math.min(r.left, window.innerWidth - 232)), y: up ? r.top - h : Math.min(r.bottom + 2, Math.max(8, window.innerHeight - h)), items };
+    this.rowPop = { show: true, k: k || '', sy: window.scrollY, x: Math.max(8, Math.min(r.left, window.innerWidth - 232)), y: up ? r.top - h : Math.min(r.bottom + 2, Math.max(8, window.innerHeight - h)), items };
   },
+  /* القايمة بتقفل لما الصفحة تتحرك من مكانها، مش مع آخر حركة خلصت قبل الضغطة */
+  popScroll() { if (this.rowPop.show && Math.abs(window.scrollY - this.rowPop.sy) > 6) this.rowPop.show = false; },
   rowPopRun(it) { this.rowPop.show = false; it.run(); },
   vwPage(d) { const v = this.vw; if (v.rec) { const i = this.vwInfo.idx + d, L = DO.last.rows; if (L.length) { const x = L[(i + L.length) % L.length]; if (x.k !== v.rec) { HIST.swap = true; v.rec = x.k; v.tab = 0; } } return; } v.page = (v.page + d + this.vwInfo.pages) % this.vwInfo.pages; this.vwTop(); },
   vwType(t) { const v = this.vw; v.type = t; v.rec = ''; v.page = 0; this.vwMenu = ''; this.rowPop.show = false; DO.mem[v.act] = Object.assign({}, DO.mem[v.act], { type: t }); },
@@ -546,10 +548,12 @@ window.DaftryParts.push(() => ({
     const A = this.vwA, { cols, rows } = this.vwTable(selOnly), e = DO.esc;
     if (!rows.length) return this.notify('مفيش حاجة تتطبع', 'error');
     if (!selOnly && A.print) return A.print(this);
-    const has = cols.some(c => c.F.sum), firstN = Math.max(1, cols.findIndex(c => c.F.sum));
-    this.printHtml(A.name, this.printHeader() + '<h3>' + e(A.name) + '</h3><p class="muted">' + e((this.vwRangeText() || 'كل الفترات') + ' — ' + rows.length + ' سجل' + (this.multiCo ? ' — ' + this.viewCos.map(c => c.company.name).join('، ') : '')) + '</p><table><tr>' + cols.map(c => '<th>' + e(c.F.l) + '</th>').join('') + '</tr>'
-      + rows.slice(0, 1000).map(x => '<tr>' + cols.map(c => '<td>' + e(this.vwText(c.F, x)) + '</td>').join('') + '</tr>').join('')
-      + (has ? '<tr><th colspan="' + firstN + '">الإجمالي</th>' + cols.slice(firstN).map(c => '<th>' + (c.F.sum ? e(this.vwSum(c.F, rows)) : '') + '</th>').join('') + '</tr>' : '') + '</table>');
+    const has = cols.some(c => c.F.sum), firstN = Math.max(1, cols.findIndex(c => c.F.sum)), MAX = 1000;
+    this.printHtml(A.name, this.docHtml({
+      title: A.name, info: [['الفترة', this.vwM.date && !A.noPeriod ? this.docRange(this.filter.from, this.filter.to) : ''], ['عدد السجلات', rows.length], ['الشركات', this.multiCo && this.viewCos.map(c => c.company.name).join('، ')]],
+      tables: [{ head: cols.map(c => c.F.l), cls: cols.map(c => c.F.sum ? 'n' : ''), rows: rows.slice(0, MAX).map(x => cols.map(c => this.vwText(c.F, x))).concat(has ? [{ k: 't', c: [{ t: 'الإجمالي', s: firstN }].concat(cols.slice(firstN).map(c => c.F.sum ? this.vwSum(c.F, rows) : '')) }] : []) }],
+      notes: [rows.length > MAX && 'مطبوع أول ' + MAX + ' سجل من ' + rows.length + '. للكل استخدم تصدير Excel.']
+    }));
   },
 
   /* ---------- البحث والفلاتر ---------- */

@@ -33,7 +33,7 @@ window.DaftryParts.push(() => ({
     const sum = (k, f) => this.round(T.filter(t => t.Kind === k).reduce((s, t) => s + this.num(t[f]), 0));
     const out = sum('مبيعات', 'Amount'), inp = sum('مشتريات', 'Amount');
     const paidAuth = this.round((this.data.Payments || []).filter(p => String(p.Party).trim() === this.TAX_PARTY && inR(p.Date)).reduce((s, p) => s + (p.Type === 'صرف' ? 1 : -1) * this.num(p.Amount), 0));
-    return { out, outBase: sum('مبيعات', 'Base'), inp, inpBase: sum('مشتريات', 'Base'), net: this.round(out - inp), paidAuth, bal: this.round(-this.partyBalance(this.TAX_PARTY)),
+    return { out, outBase: sum('مبيعات', 'Base'), inp, inpBase: sum('مشتريات', 'Base'), net: this.round(out - inp), paidAuth, bal: this.round(-this.partyBalance(this.TAX_PARTY)) || 0,
       rows: T.slice().sort((a, b) => this.dateKey(a.Date).localeCompare(this.dateKey(b.Date))) };
   },
   exportTaxReport() {
@@ -46,16 +46,15 @@ window.DaftryParts.push(() => ({
 
   /* ---------- الفاتورة الضريبية والإلكترونية ---------- */
   printTaxInvoice(inv) {
-    const e = s => this.escape(s), t = this.invTaxRec(inv.ID), tax = t ? this.num(t.Amount) : 0, gross = this.round(inv.Total + tax);
-    const rows = inv.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${e(l.Material_Name)}</td><td>${e(this.txQtyText(l))}</td><td>${this.fmt(l.Total)}</td><td>${t ? this.fmt(this.round(this.num(l.Total) * this.num(t.Rate) / 100)) : 0}</td><td>${this.fmt(this.round(this.num(l.Total) * (1 + (t ? this.num(t.Rate) : 0) / 100)))}</td></tr>`).join('');
-    const me = this.setting('Tax_No', ''), them = this.partyTaxNo(inv.Party);
-    const body = `${this.printHeader()}<h3>فاتورة ضريبية — ${e(inv.Type)}</h3>
-      <p class="muted">رقم: ${e(inv.ID)} — التاريخ: ${e(this.fmtDate(inv.Date, true))}${me ? ' — رقم التسجيل الضريبي: ' + e(me) : ''}</p>
-      <p><b>${inv.Type === 'شراء' ? 'المورد' : 'العميل'}:</b> ${e(inv.Party)}${them ? ` — <b>رقم التسجيل:</b> ${e(them)}` : ''}${inv.Truck_No ? ` — <b>العربية:</b> ${e(inv.Truck_No)}` : ''}${inv.Driver ? ` — <b>السواق:</b> ${e(inv.Driver)}` : ''}</p>
-      <table><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>القيمة قبل الضريبة</th><th>الضريبة</th><th>الإجمالي</th></tr>${rows}</table>
-      <p>الإجمالي قبل الضريبة: ${this.fmt(inv.Total)} ج</p><p>ضريبة القيمة المضافة ${t ? this.num(t.Rate) + '%' : ''}: ${this.fmt(tax)} ج</p>
-      <p class="total">الإجمالي شامل الضريبة: ${this.fmt(gross)} ج</p>`;
-    this.printHtml('فاتورة ضريبية ' + inv.ID, body);
+    const t = this.invTaxRec(inv.ID), rate = t ? this.num(t.Rate) : 0, tax = t ? this.num(t.Amount) : 0, g = v => this.fmt(v) + ' ج';
+    this.printHtml('فاتورة ضريبية ' + inv.ID, this.docHtml({
+      title: 'فاتورة ضريبية — ' + inv.Type, no: inv.ID, party: this.docParty(inv.Type === 'شراء' ? 'المورد' : 'العميل', inv.Party, this.partyTaxNo(inv.Party)),
+      info: [['التاريخ', this.fmtDate(inv.Date, true)], ['رقم العربية', inv.Truck_No], ['السواق', inv.Driver]],
+      tables: [{ head: ['#', 'الصنف', 'الكمية', 'القيمة قبل الضريبة', 'الضريبة', 'الإجمالي'], cls: ['x', 'r', 'n', 'n', 'n', 'n'],
+        rows: inv.lines.map((l, i) => [i + 1, l.Material_Name, this.txQtyText(l), this.num(l.Total), this.round(this.num(l.Total) * rate / 100), this.round(this.num(l.Total) * (1 + rate / 100))]) }],
+      tot: [['الإجمالي قبل الضريبة', g(inv.Total)], ['ضريبة القيمة المضافة ' + (t ? rate + '%' : ''), g(tax)], ['الإجمالي شامل الضريبة', g(this.round(inv.Total + tax)), 't']],
+      notes: [inv.Notes && { html: '<b>ملاحظات:</b> ' + this.escape(inv.Notes) }]
+    }));
   },
   /* ملف الفاتورة بصيغة منظومة الفاتورة الإلكترونية (قبل التوقيع). الإرسال الفعلي محتاج بيانات التسجيل وشهادة التوقيع */
   eInvoiceDoc(inv) {

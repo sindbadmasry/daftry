@@ -103,5 +103,8 @@ window.DaftryParts.push(() => ({
     return { head: ['البند'].concat(G.C.map(c => c.name), multi ? ['بين الشركات', 'المجموعة'] : []), rows: this.grpRowsDef.filter(r => !r.h && (!r.opt || G.C.some(c => c.v[r.k]))).map(r => [r.l].concat(G.C.map(c => this.xn(c.v[r.k])), multi ? [this.xn(G.off[r.k] || 0), this.xn(G.tot[r.k])] : [])) };
   },
   grpExport() { const T = this.grpTable(); return this.exportExcel('group', [{ name: 'لوحة المجموعة', head: T.head, rows: T.rows }], 'لوحة المجموعة — ' + (this.periodText || 'كل الفترات')); },
-  grpPrint() { const T = this.grpTable(), e = s => this.escape(s); this.printHtml('لوحة المجموعة', '<div class="pd-head"><h2>لوحة المجموعة</h2><p>' + e(this.periodText || 'كل الفترات') + '</p></div><table><tr>' + T.head.map(h => '<th>' + e(h) + '</th>').join('') + '</tr>' + T.rows.map(r => '<tr>' + r.map((v, i) => '<td>' + (i ? this.fmt(v) : '<b>' + e(v) + '</b>') + '</td>').join('') + '</tr>').join('') + '</table>'); }
+  grpPrint() {
+    const T = this.grpTable();
+    this.printHtml('لوحة المجموعة', this.docHtml({ brand: { name: 'لوحة المجموعة', lines: [T.head.slice(1, T.head.includes('المجموعة') ? -2 : undefined).join(' · ')] }, title: 'أرقام الشركات', info: [['الفترة', this.periodText || 'كل الفترات']], tables: [{ head: T.head, cls: T.head.map((h, i) => i ? 'n' : 'r'), rows: T.rows.map(r => r.map(v => v === 0 ? '—' : v)) }] }));
+  }
 }));

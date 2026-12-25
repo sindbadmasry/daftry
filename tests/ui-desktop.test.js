@@ -39,7 +39,7 @@ await p.locator('.o-bc button:visible').last().click();await p.waitForTimeout(15
 eq('breadcrumb back to the list',await rows().count(),2);
 // زر التعديل في الصف لا يفتح السجل ويفتح الفاتورة صفحة كاملة تحت الشريط
 await rows().first().locator('.ib[title="تعديل"]').first().click();await p.waitForTimeout(300);
-const box=await p.locator('.page-modal:visible').first().boundingBox();
+const box=await p.locator('.o-page:visible').first().boundingBox();
 eq('invoice full page (fills the area under the navbar)',!!box&&box.x<=1&&box.y<=48&&box.y+box.height>=818&&box.width>1300,true);
 eq('edit form loaded',await app(x=>[x.invModal.show,x.invForm.Party]),[true,'سيد']);
 eq('record page not opened by the action',await app(x=>x.vw.rec),'');

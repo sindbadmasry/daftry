@@ -122,7 +122,7 @@ const z=await app(async x=>{const A=(a,d)=>x.callApi(a,d);const d=n=>{const t=ne
  await x.fetchData();return {zh,k2,old};});
 await app((x,z)=>x.openSortInto(x.materialById(z.zh)),z);await p.waitForTimeout(200);
 eq('into: ton + last-month price of the item',await app(x=>[x.sortF.ton,x.num(x.sortF.outputs[0].Price),x.sortHint(x.sortF.outputs[0])]),[true,9000,'متوسط شراء آخر شهر: 9,000 للطن']);
-eq('labels in ton',await p.evaluate(()=>[...document.querySelectorAll('.srt-out .lbl')].filter(e=>e.offsetParent).map(e=>e.textContent)),['الكمية (طن)','السعر للطن']);
+eq('units in ton',await p.evaluate(()=>[...document.querySelectorAll('.srt-out .o-u')].filter(e=>e.offsetParent).map(e=>e.textContent)),['طن','ج/طن']);
 eq('older purchase → last price',await app((x,z)=>x.sortSuggest(z.old).how.startsWith('آخر سعر شراء'),z),true);
 await p.selectOption('.srt-src',z.k2);await p.fill('.srt-qty','0.3');await p.waitForTimeout(150);
 eq('preview in ton',await p.evaluate(()=>document.querySelector('.srt-consumed').textContent),'0.3 طن');

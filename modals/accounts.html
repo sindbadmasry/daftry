@@ -61,10 +61,10 @@
 <div x-show="wm.show && !limited" x-cloak class="o-page up" role="region" :aria-label="'حساب ' + (wmData ? wmData.w.Name : '')">
   <div class="o-cp">
     <div class="o-cp-1"><button type="button" data-x @click="wm.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="wm.show = false" x-text="backTitle"></button></span><span class="last"><b x-text="'حساب ' + (wmData ? wmData.w.Name : '')"></b></span></nav></div>
-    <div class="o-cp-2"><div class="o-flt">
+    <div class="o-cp-2"><div class="o-flt wr">
+      <span class="o-ff wm-nav"><button type="button" @click="wmShift(-1)" class="o-ico" title="اللي قبله" aria-label="اللي قبله"><i class="fa-solid fa-chevron-right"></i></button><b class="wm-per" x-text="!wmData ? '' : wmData.weekly ? 'أسبوع' : 'شهر ' + wmData.period"></b><button type="button" @click="wmShift(1)" class="o-ico" title="اللي بعده" aria-label="اللي بعده"><i class="fa-solid fa-chevron-left"></i></button></span>
       <button type="button" x-show="isAdmin" @click="wmPay(false)" class="o-btn o-pri wm-pay" x-text="wmData && wmData.recorded ? 'صرف دفعة تانية' : 'اقفل الفترة واصرف'"></button>
       <button type="button" x-show="isAdmin && wmData && wmData.early" @click="wmPay(true)" class="o-btn wm-early-btn">إنهاء الشهر بدري</button>
-      <span class="o-ff wm-nav"><button type="button" @click="wmShift(-1)" class="o-ico" title="اللي قبله" aria-label="اللي قبله"><i class="fa-solid fa-chevron-right"></i></button><b class="wm-per" x-text="!wmData ? '' : wmData.weekly ? 'أسبوع' : 'شهر ' + wmData.period"></b><button type="button" @click="wmShift(1)" class="o-ico" title="اللي بعده" aria-label="اللي بعده"><i class="fa-solid fa-chevron-left"></i></button></span>
       <label x-show="wmData && !wmData.weekly && isAdmin" class="o-ff wm-start"><span>الشهر بيبدأ يوم</span><select :value="payStart" @change="setPayStart($event.target.value)" class="wm-start-sel"><template x-for="d in 28" :key="d"><option :value="d" :selected="d === payStart" x-text="d"></option></template></select></label>
     </div></div>
     <div class="o-cp-3">

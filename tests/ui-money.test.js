@@ -30,15 +30,15 @@ await app(x=>{const f=x.chq.form;f.Party='الصيني';f.Amount=5000;f.Number='
 await p.click('.chq-save');await W(400);
 eq('cheque saved, customer balance down',await app(x=>[x.cheques.length,x.partyBalance('الصيني'),x.chequeTotals.in]),[1,8000,5000]);
 eq('due soon alert',await app(x=>x.alerts.some(a=>a.k==='chqsoon')),true);
-const cash0=await app(x=>x.cashboxBalance(x.generalCb));await p.click('.apr-card button:has-text("اتصرف")');await W(150);
+const cash0=await app(x=>x.cashboxBalance(x.generalCb));await p.click('.chq-row button:has-text("اتصرف")');await W(150);
 await p.click('.chq-ok');await W(400);
 eq('cleared → cash in, pending 0',await app((x,c0)=>[x.cheques[0].Status,x.chequeTotals.in,x.cashboxBalance(x.generalCb)-c0],cash0),['اتصرف',0,5000]);
 eq('ledger still balanced & reconciled',await app(x=>[x.ledOk,x.ledReconBad.length]),[true,0]);
 await app(x=>{x.chq.filter='done';});await W(100);
-await p.click('.apr-card button:has-text("رجّعه معلق")');await W(150);await app(x=>x.runConfirm());await W(400);
+await p.click('.chq-row button:has-text("رجّعه معلق")');await W(150);await app(x=>x.runConfirm());await W(400);
 eq('back to pending',await app(x=>[x.cheques[0].Status,x.chequeTotals.in]),['معلق',5000]);
 await app(x=>{x.chq.filter='pending';});await W(100);
-await p.click('.apr-card button:has-text("مرتجع")');await W(150);await app(x=>x.runConfirm());await W(400);
+await p.click('.chq-row button:has-text("مرتجع")');await W(150);await app(x=>x.runConfirm());await W(400);
 eq('bounced → back on customer',await app(x=>[x.cheques[0].Status,x.partyBalance('الصيني')]),['مرتجع',13000]);
 eq('no errors',errs,[]);
 console.log(ok+' ok, '+fail+' failed');

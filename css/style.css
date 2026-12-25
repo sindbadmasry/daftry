@@ -42,24 +42,9 @@ body { background: var(--bg); }
 }
 
 /* ================= ستايل اللوحات والأزرار العامة ================= */
-.font-black { letter-spacing: 0; }
-.bg-white.rounded-3xl, .bg-white.rounded-2xl { border-radius: 6px; }
-button.rounded-2xl, a.rounded-2xl, label.rounded-2xl, button.rounded-xl { border-radius: 4px; }
 input[type=checkbox], input[type=radio] { accent-color: #714b67; }
 table { border-collapse: collapse; }
-thead th { background: #f3f4f6; color: #4b5563; font-weight: 600; }
-/* النوافذ: رأس رمادي ومحتوى أبيض */
-.fixed.inset-0 > .bg-white.w-full { border-radius: 8px; }
-@media (max-width: 639px) { .fixed.inset-0.items-end > .bg-white.w-full { border-radius: 10px 10px 0 0; } }
-.fixed.inset-0 > .bg-white.w-full h3.font-black.text-xl { font-size: 18px; color: #1f2937; }
-
-/* شاشة البداية والدخول */
-
-/* لوحات بعنوان (Panel) */
-
-/* شريط أزرار الصفحة */
 /* بطاقات القوائم: صفوف بخط فاصل بدل كروت عائمة */
-.content .bg-white.p-4.rounded-2xl.shadow-sm { box-shadow: none; border: 1px solid var(--line); }
 .side { visibility: hidden; transition: transform .22s ease, visibility .22s; }
 .side.open { visibility: visible; }
 @media (min-width: 1024px) { .side { visibility: visible; } }
@@ -91,25 +76,11 @@ thead th { background: #f3f4f6; color: #4b5563; font-weight: 600; }
 .dtable td.n, .dtable th.n { text-align: left; font-variant-numeric: tabular-nums; }
 .dtable tr.det td { background: #fbfbfc; padding: 12px 16px 16px; cursor: default; }
 .dtable tr.low td:first-child { box-shadow: inset -3px 0 0 #ef4444; }
-.badge { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 600; white-space: nowrap; }
-.acts { display: flex; gap: 4px; justify-content: flex-end; white-space: nowrap; }
 .ib { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #e0e2e6; border-radius: 4px; color: #5f636f; background: #fff; font-size: 12px; }
 .ib:hover { background: #f5f0f4; color: var(--brand); border-color: #cdb9c7; }
 .ib.del:hover { background: #fdeeee; color: #dc2626; border-color: #f3b9bb; }
 .ib.wa:hover { background: #e9f8ef; color: #16a34a; border-color: #a7e3bf; }
 .dt-foot { display: flex; justify-content: space-between; padding: 10px 14px; background: #f9fafb; font-size: 12px; font-weight: 600; color: #4b5563; }
-
-/* الفاتورة والحركة: صفحة كاملة على الكمبيوتر */
-
-/* ================= الفاتورة: سياق الشغل والتنبيهات والمراجعة ================= */
-
-/* ================= المراجعة (المدير) ================= */
-
-/* ================= تجهيز الشركة ================= */
-
-/* ===================== سجّل من الدفتر ===================== */
-
-/* ===================== نموذج الصنف ===================== */
 
 /* ===================== التنقل والرئيسية (6.16) ===================== */
 .bottombar.has-plus .nb-plus { flex: 0 0 64px; border-top: 0; margin-top: -22px; padding-top: 0; }
@@ -121,10 +92,6 @@ thead th { background: #f3f4f6; color: #4b5563; font-weight: 600; }
 .k-r { --c: #be123c; --cb: #fdecef; } .k-t { --c: #0f766e; --cb: #e6f5f3; } .k-v { --c: #6d28d9; --cb: #f1ebfd; }
 .k-s { --c: #475569; --cb: #eef0f2; } .k-i { --c: #4338ca; --cb: #ebedfc; } .k-n { --c: #1f2937; --cb: #e6eaef; }
 
-/* ➕ تسجيل جديد */
-
-/* الرئيسية */
-
 /* قائمة ⋯ على السطر */
 .rm-btn { width: 38px; height: 100%; min-height: 34px; border-radius: 10px; background: #f1f2f4; color: #5f636f; display: flex; align-items: center; justify-content: center; }
 .rm-menu { position: absolute; left: 0; bottom: calc(100% + 4px); width: 210px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgba(16,24,40,.16); padding: 4px 0; z-index: 30; }
@@ -133,17 +100,6 @@ thead th { background: #f3f4f6; color: #4b5563; font-weight: 600; }
 .rm-menu button:active, .rm-menu a:active { background: #f5f0f4; }
 .rm-menu .del, .rm-menu .del i { color: #be123c; }
 
-/* مركز التقارير */
-
-/* ===================== المخازن والإعدادات (6.17) ===================== */
-
-/* كارت المراجعة في الرئيسية (6.18) */
-
-/* التسعير الذكي */
-
-/* المراجع الذكي */
-/* جرد الحساب وحساب الشهر */
-
 /* ---------- الميزان المحاسبي ---------- */
 .lg-note { font-size: 11px; font-weight: 600; color: #64748b; margin-top: 8px; line-height: 1.7; }
 
@@ -151,4 +107,3 @@ thead th { background: #f3f4f6; color: #4b5563; font-weight: 600; }
 .tb-bell { position: relative; }
 .tb-bell b { position: absolute; top: 2px; left: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #e11d48; color: #fff; font-size: 10px; line-height: 16px; }
 
-/* ---------- العربيات والربحية والميزانية ---------- */

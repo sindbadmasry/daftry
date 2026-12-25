@@ -19,7 +19,7 @@ const id=await app(x=>x.company.id);
 
 // ---------- فتح التطبيق من شاشة البداية، والقايمة ----------
 await p.locator('.o-app[data-app="sales"]').click();await W(300);
-eq('list, newest first',[await T(p.locator('.o-bc .last')),await V.count(),await col('العميل / المورد')],['فواتير البيع',4,['عميل ج','عميل أ','عميل ب','عميل أ']]);
+eq('list, newest first',[await T(p.locator('.o-bc .last:visible')),await V.count(),await col('العميل / المورد')],['فواتير البيع',4,['عميل ج','عميل أ','عميل ب','عميل أ']]);
 eq('totals row',await foot(),'4 سجل 1.65 طن 75,000 47,000 28,000');
 await p.locator('.o-list th[data-sort="Total"]').click();await W();const d1=await col('الإجمالي');await p.locator('.o-list th[data-sort="Total"]').click();await W();
 eq('sort by total: down then up',[d1,await col('الإجمالي')],[['35,000','18,000','18,000','4,000'],['4,000','18,000','18,000','35,000']]);

@@ -19,7 +19,7 @@
             <td class="w1" x-text="fmtDate(r.Date, true)"></td><td class="w1" x-text="r.User"></td>
             <td class="w1"><span class="o-badge" :class="r.Action === 'حذف' ? 'ob-r' : r.Action === 'تعديل' ? 'ob-b' : 'ob-o'" x-text="r.Action"></span></td>
             <td class="hd1"><b x-text="SHEET_AR[r.Sheet] || r.Sheet"></b></td>
-            <td class="hd o-dt"><template x-for="line in auditLines(r)" :key="line"><small x-text="line"></small></template></td>
+            <td class="hd o-dt"><template x-for="(line, i) in auditLines(r)" :key="i"><small x-text="line"></small></template></td>
           </tr></template>
           <tr x-show="!auditW.rows.filter(x => !auditW.filter || x.Action === auditW.filter).length"><td colspan="5" class="o-none">لا توجد سجلات</td></tr>
         </tbody>

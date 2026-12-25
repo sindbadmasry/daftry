@@ -30,7 +30,7 @@ eq('own vs external per ton',await app(x=>{x.veh.from='';return x.vehicleReport.
 eq('external transport on carrier account',await app(x=>x.partyBalance('محمود الناقل')),-2000);
 // اختيار العربية في الفاتورة بيملا الناقل
 await app(x=>{x.openTxModal('شراء');});await W(200);
-await p.selectOption('.inv-veh select',ids.ext);await W(100);
+await p.click('.inv-t-tab');await p.selectOption('.inv-veh select',ids.ext);await W(100);
 eq('picking external vehicle fills carrier',await app(x=>[x.invForm.Vehicle_ID,x.invForm.T.on,x.invForm.T.Party,x.invForm.T.Pay,x.invForm.Truck_No]),[ids.ext,true,'محمود الناقل','credit','م ح 9']);
 await app(x=>{x.invModal.show=false;});
 // ربحية العملاء

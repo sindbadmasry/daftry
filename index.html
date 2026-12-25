@@ -26,7 +26,7 @@
 <script src="vendor/firebase/firebase-firestore-compat.js"></script>
 <script src="firebase.js"></script>
 </head>
-<body x-data="daftryApp()" x-init="init(); watchDesk(); histInit()" x-effect="document.title = docTitle" @keydown.window="onKey($event)" @scroll.window.passive="rowPop.show = false" @resize.window.debounce.200ms="vwTick()" class="text-slate-900 min-h-screen">
+<body x-data="daftryApp()" x-init="init(); watchDesk(); histInit()" x-effect="document.title = docTitle" @keydown.window="onKey($event)" @scroll.window.passive="popScroll()" @resize.window.debounce.200ms="vwTick()" class="text-slate-900 min-h-screen">
 
 <!-- جاري التنفيذ: الشاشة بتقف لحد ما الحفظ يخلص -->
 <!-- بالكلاس مش x-show: لو عمليتين ورا بعض خلصوا في نفس الفريم x-show ممكن يسيبها ظاهرة فوق الشاشة -->
@@ -40,13 +40,13 @@
 <div data-include="screens/start.html"></div>
 
 <template x-if="isLoggedIn">
-<div class="app-shell" x-effect="histPush()" :class="launcher ? 'at-home' : ''">
+<div class="app-shell" x-effect="histPush()" :class="atHome ? 'at-home' : ''">
   <!-- الشريط العلوي: التطبيقات، قوايم التطبيق، البحث، الشركات، المستخدم -->
   <header class="o-nav">
-    <button type="button" class="o-nb o-apps-b" @click="launcher ? (launcher = false) : openLauncher()" :title="launcher ? 'رجوع' : 'كل التطبيقات (Alt+H)'" :aria-label="launcher ? 'رجوع' : 'كل التطبيقات'"><i class="fa-solid" :class="launcher ? 'fa-chevron-right' : 'fa-table-cells'"></i></button>
-    <button type="button" class="o-nb o-burger" x-show="!launcher" @click="sideOpen = true" title="قوايم التطبيق" aria-label="قوايم التطبيق"><i class="fa-solid fa-bars"></i></button>
-    <button type="button" class="o-brand" x-show="!launcher" @click="openApp(curApp)" x-text="curApp.name"></button>
-    <nav class="o-menus" x-show="!launcher" aria-label="قوايم التطبيق" @click.outside="navOpen[0] === 'm' && (navOpen = '')">
+    <button type="button" class="o-nb o-apps-b" @click="atHome ? (launcher = false) : openLauncher()" :title="atHome ? 'رجوع' : 'كل التطبيقات (Alt+H)'" :aria-label="atHome ? 'رجوع' : 'كل التطبيقات'"><i class="fa-solid" :class="atHome ? 'fa-chevron-right' : 'fa-table-cells'"></i></button>
+    <button type="button" class="o-nb o-burger" x-show="!atHome" @click="sideOpen = true" title="قوايم التطبيق" aria-label="قوايم التطبيق"><i class="fa-solid fa-bars"></i></button>
+    <button type="button" class="o-brand" x-show="!atHome" @click="openApp(curApp)" x-text="curApp.name"></button>
+    <nav class="o-menus" x-show="!atHome" aria-label="قوايم التطبيق" @click.outside="navOpen[0] === 'm' && (navOpen = '')">
       <template x-for="(m, i) in appMenus" :key="curAppId + m.l">
         <div class="o-mi">
           <button type="button" @click="m.items ? (navOpen = navOpen === 'm' + i ? '' : 'm' + i) : menuRun(m)" @mouseenter="navOpen[0] === 'm' && (navOpen = m.items ? 'm' + i : 'm')" :class="(menuOn(m) ? 'on ' : '') + (navOpen === 'm' + i ? 'open' : '')" :aria-expanded="m.items ? navOpen === 'm' + i : null" x-text="m.l"></button>

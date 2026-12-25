@@ -207,6 +207,9 @@ window.DaftryParts.push(() => ({
   savePrefs() { this.storageSet('daftry_home_action', this.prefW.home); this.prefW.show = false; this.notify('اتحفظت تفضيلاتك على الجهاز ده'); },
   get inApp() { return this.isLoggedIn && !!this.company; },
   /* اسم الشاشة اللي تحت الصفحة المفتوحة: أول خطوة في المسار */
+  /* صفحة كاملة مفتوحة (فاتورة، تقرير…): الشريط العلوي يفضل بلون التطبيق حتى لو اتفتحت من شاشة التطبيقات */
+  get pageOn() { return !!(this.capReport || this.distReport || this.partnersReport || this.periodView) || ['aud', 'auditW', 'book', 'bud', 'chq', 'dsc', 'invModal', 'jrd', 'led', 'ledger', 'matModal', 'moveModal', 'payroll', 'priceBoard', 'priceHist', 'pricing', 'prof', 'readW', 'sec', 'setupW', 'sortF', 'sortR', 'srep', 'taxR', 'veh', 'wm'].some(k => this[k] && this[k].show); },
+  get atHome() { return this.launcher && !this.pageOn; },
   get backTitle() { if (this.launcher) return 'التطبيقات'; const c = this.scr === 'view' ? this.vwCrumbs : []; return c.length ? c[c.length - 1].l : this.pageTitle || this.curApp.name; },
   get docTitle() {
     if (!this.inApp) return 'دفتري';

@@ -21,7 +21,7 @@ const m=p.locator('div[x-show="ptModal.show"]');
 eq('modal open',await m.isVisible(),true);
 await m.locator('input[x-model="ptForm.From_Party"]').fill('مصنع');
 await m.locator('input[x-model="ptForm.To_Party"]').fill('سيد');await p.waitForTimeout(200);
-eq('shows current balances',await m.locator('p:visible').allTextContents().then(a=>a.filter(t=>t.includes('رصيده الحالي')).map(t=>t.trim())),['رصيده الحالي: 1,200 عليه','رصيده الحالي: 2,000 له']);
+eq('shows current balances',await m.locator('small:visible').allTextContents().then(a=>a.filter(t=>t.includes('رصيده الحالي')).map(t=>t.split(' · ')[1].trim())),['رصيده الحالي: 1,200 عليه','رصيده الحالي: 2,000 له']);
 await m.locator('input[x-model="ptForm.Amount"]').fill('1000');
 await m.locator('button:has-text("تحويل")').last().click();await p.waitForTimeout(600);
 eq('saved & closed',[await m.isVisible(),await app(x=>(x.data.PartyTransfers||[]).length)],[false,1]);

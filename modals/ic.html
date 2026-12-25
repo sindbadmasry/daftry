@@ -144,7 +144,7 @@
     <div class="o-dlg-b">
       <div class="ic-row">
         <div x-show="!usrW.edit"><label class="lbl" for="uw-n">اسم المستخدم</label><input id="uw-n" type="text" x-model="usrW.username" autocomplete="off" class="inp"></div>
-        <div x-show="!usrW.self"><label class="lbl" for="uw-p" x-text="usrW.edit ? 'كلمة مرور جديدة (سيبها فاضية لو مش هتتغيّر)' : 'كلمة المرور'"></label><input id="uw-p" type="password" x-model="usrW.password" autocomplete="new-password" class="inp"></div>
+        <div x-show="!usrW.self"><label class="lbl" for="uw-p" x-text="usrW.edit ? 'كلمة مرور جديدة' : 'كلمة المرور'"></label><input id="uw-p" type="password" x-model="usrW.password" autocomplete="new-password" :placeholder="usrW.edit ? 'فاضية = زي ما هي' : ''" class="inp"></div>
       </div>
       <h4 class="uw-h">الشركات المسموح بيها ودوره في كل واحدة</h4>
       <div class="uw-l">

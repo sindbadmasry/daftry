@@ -185,12 +185,14 @@ window.DaftryParts.push(() => ({
     },
     sortBatchPrice(o) { return this.num(o.Qty) ? this.round(this.num(o.Value) / this.num(o.Qty)) : 0; },
     printSortRep() {
-      const e = s => this.escape(s), r = this.sortR;
-      const sums = this.sortRepSum.map(s => `<h3>${e(s.name)}</h3><p class="muted">${s.n} عملية · اتفرز ${e(this.qtyT(s.qty, s.unit))} بقيمة ${this.fmt(s.value)} · هالك ${e(this.qtyT(s.waste, s.unit))} (${s.wastePct}%) بقيمة ${this.fmt(s.wasteCost)}</p>
-        <table><tr><th>الناتج</th><th>الكمية</th><th>النسبة</th><th>متوسط السعر</th><th>القيمة</th></tr>${s.outs.map(o => `<tr><td>${e(o.name)}</td><td>${e(this.qtyT(o.qty, o.unit))}</td><td>${o.pct === null ? '—' : o.pct + '%'}</td><td>${e(this.perT(o.price, o.unit))}</td><td>${this.fmt(o.value)}</td></tr>`).join('')}</table>`).join('');
-      const det = this.sortRepBatches.map(b => `<tr><td>${e(this.fmtDate(b.Date))}</td><td>${e(b.raw.Material_Name)} ${e(this.qtyT(b.raw.Qty, this.unitOf(b.raw.Material_ID)))}</td><td>${b.outputs.map(o => e(o.Material_Name) + ' ' + e(this.qtyT(o.Qty, this.unitOf(o.Material_ID))) + ' × ' + e(this.perT(this.sortBatchPrice(o), this.unitOf(o.Material_ID)))).join('<br>')}</td><td>${e(this.qtyT(b.wasteQty, this.unitOf(b.raw.Material_ID)))}</td><td>${e(this.whName(b.Warehouse_ID))}</td></tr>`).join('');
-      this.printHtml('تقرير الفرز', `${this.printHeader()}<h3>تقرير الفرز</h3><p class="muted">${e(r.from ? 'من ' + this.fmtDate(r.from) : 'من البداية')} — ${e(r.to ? 'لحد ' + this.fmtDate(r.to) : 'لحد النهارده')}</p>${sums || '<p>مفيش عمليات فرز</p>'}
-        <h3>العمليات</h3><table><tr><th>التاريخ</th><th>الأصل</th><th>النواتج</th><th>هالك</th><th>المخزن</th></tr>${det}</table>`);
+      const r = this.sortR, U = id => this.unitOf(id);
+      this.printHtml('تقرير الفرز', this.docHtml({
+        title: 'تقرير الفرز', info: [['الفترة', this.docRange(r.from, r.to)], ['عدد العمليات', this.sortRepBatches.length]],
+        tables: this.sortRepSum.map(s => ({ t: s.name, note: s.n + ' عملية · اتفرز ' + this.qtyT(s.qty, s.unit) + ' بقيمة ' + this.fmt(s.value) + ' · هالك ' + this.qtyT(s.waste, s.unit) + ' (' + s.wastePct + '%) بقيمة ' + this.fmt(s.wasteCost),
+          head: ['الناتج', 'الكمية', 'النسبة', 'متوسط السعر', 'القيمة'], cls: ['r', 'n', 'n', 'n', 'n'], rows: s.outs.map(o => [o.name, this.qtyT(o.qty, o.unit), o.pct === null ? '—' : o.pct + '%', this.perT(o.price, o.unit), o.value]) }))
+          .concat([{ t: 'العمليات', none: 'مفيش عمليات فرز', head: ['التاريخ', 'الأصل', 'النواتج', 'هالك', 'المخزن'], cls: ['r', 'r', 'r', 'n', 'r'],
+            rows: this.sortRepBatches.map(b => [this.fmtDate(b.Date), b.raw.Material_Name + ' ' + this.qtyT(b.raw.Qty, U(b.raw.Material_ID)), { html: b.outputs.map(o => this.escape(o.Material_Name + ' ' + this.qtyT(o.Qty, U(o.Material_ID)) + ' × ' + this.perT(this.sortBatchPrice(o), U(o.Material_ID)))).join('<br>') }, this.qtyT(b.wasteQty, U(b.raw.Material_ID)), this.whName(b.Warehouse_ID)]) }])
+      }));
     },
 
     /* ---------- الفرز المستمر: خلطة مخصصة للفرز ← استخلاص ← تصفية ---------- */

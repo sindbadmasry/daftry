@@ -287,12 +287,12 @@ window.DaftryParts.push(() => ({
       () => this.run('rebuildCosts', {}, 'اتعادت حسابات تكلفة ' + res.rows.length + ' صنف'), 'أيوه، أعد الحساب');
   },
   printAuditor() {
-    const e = s => this.escape(s), list = this.audShown;
-    const ov = this.audOverview.map(k => `<tr><td>${e(k.l)}</td><td>${this.fmt(k.v)}</td></tr>`).join('');
-    const body = list.map(f => `<h3 style="text-align:right">[${e(this.audLvl(f.lvl))}] ${e(f.t)}</h3><p class="muted" style="text-align:right">${e(f.s || '')}</p>`
-      + f.why.filter(Boolean).map(w => `<p style="font-size:13px">${e(w)}</p>`).join('')
-      + f.tables.map(t => `${t.title ? `<p style="font-weight:700;margin:8px 0 0">${e(t.title)}</p>` : ''}<table><tr>${t.h.map(h => `<th>${e(h)}</th>`).join('')}</tr>${t.rows.map(r => `<tr>${r.map(c => `<td>${e(c)}</td>`).join('')}</tr>`).join('')}</table>`).join('')
-      + (f.tip ? `<p style="font-size:13px"><b>المقترح:</b> ${e(f.tip)}</p>` : '')).join('<hr>');
-    this.printHtml('تقرير المراجع الذكي', `${this.printHeader()}<h3>تقرير المراجع الذكي</h3><p class="muted">${e(this.fmtDate(this.today()))} · ${this.audCounts.r} مهم · ${this.audCounts.a} تحذير · ${this.audCounts.i} للعلم</p><table>${ov}</table>${body || '<p class="muted">مفيش ملاحظات</p>'}`);
+    const list = this.audShown, C = this.audCounts;
+    this.printHtml('تقرير المراجع الذكي', this.docHtml({
+      title: 'تقرير المراجع الذكي', info: [['التاريخ', this.fmtDate(this.today())], ['مهم', C.r], ['تحذير', C.a], ['للعلم', C.i]],
+      tables: [{ rows: this.audOverview.map(k => [k.l, k.v]), cls: ['r', 'n'] }]
+        .concat(list.flatMap(f => [{ t: '[' + this.audLvl(f.lvl) + '] ' + f.t, note: [f.s].concat(f.why), rows: [] }].concat(f.tables.map(t => ({ note: t.title, head: t.h, rows: t.rows })), f.tip ? [{ note: 'المقترح: ' + f.tip, rows: [] }] : []))),
+      notes: list.length ? [] : ['مفيش ملاحظات']
+    }));
   }
 }));

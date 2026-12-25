@@ -12,7 +12,7 @@ await im.locator('#inv-party').fill('مورد');
 await im.locator('div.line-card select').first().selectOption(cu);
 await im.locator('div.line-card input[type=number]:visible').nth(0).fill('2');
 eq('transport section hidden by default',await im.locator('select[x-model="invForm.T.Mode"]').isVisible(),false);
-await im.locator('input[x-model="invForm.T.on"]').check();
+await im.locator('.inv-t-tab').click();await im.locator('input[x-model="invForm.T.on"]').check();
 await im.locator('select[x-model="invForm.T.Mode"]').selectOption('ton');
 await im.locator('input[x-model="invForm.T.Rate"]').fill('400');
 eq('live amount',await im.locator('p:has-text("الكمية: 2 طن")').textContent().then(t=>t.includes('2 طن')&&t.includes('800')),true);

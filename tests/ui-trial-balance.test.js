@@ -75,7 +75,7 @@ await p.click('.lg-g:has-text("العملاء والموردين")');await p.wai
 eq('group expands to parties',await p.locator('.lg-r:visible').count()>=4,true);
 await p.click('.lg-r:has-text("مصنع")');await p.waitForTimeout(150);
 eq('account ledger rows',await app(x=>[x.led.acc,x.ledAccRows.length>=5,x.ledAccRows[x.ledAccRows.length-1].bal===x.round(x.partyBalance('مصنع'))]),['party:مصنع',true,true]);
-await p.click('.lg-acc button:has-text("رجوع")');
+await p.click('.lg-box .o-back');
 for(const [t,s] of [['التدفقات النقدية','.lg-cf .lg-chk.ok'],['قائمة الدخل','.lg-net'],['الميزانية','.lg-bs .lg-chk.ok'],['المطابقة','.lg-status.ok']]){await p.click('.lg-tabs button:has-text("'+t+'")');await p.waitForTimeout(150);eq('tab '+t,await p.locator(s+':visible').count(),1);}
 await p.screenshot({path:require('os').tmpdir()+'/ledger.png'});
 await app(x=>{x.led.show=false;x.user.role='worker';x.data.limited=true;x.go('reports');});await p.waitForTimeout(150);

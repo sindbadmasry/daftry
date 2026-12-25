@@ -33,7 +33,7 @@ eq('one delete button (last only)',await M.locator('button[title="حذف الت�
 // تعديل بعد التوزيع يظهر تنبيه
 await app(async x=>{const inv=x.invoices.find(i=>x.dateKey(i.Date)==='2026-11-20');await x.callApi('deleteInvoice',{id:inv.ID});await x.fetchData();});await p.waitForTimeout(300);
 eq('changed warning',await app(x=>x.distTotals.batches[0].changed),-500);
-eq('warning visible',await M.locator('p:visible:has-text("اتعدلت بعد التوزيع")').count(),1);
+eq('warning visible',await M.locator('td small:visible:has-text("اتعدلت بعد التوزيع")').count(),1);
 // حذف توزيع قديم مرفوض من السيرفر
 const old=await app(async x=>{const b=x.distTotals.batches[1];return (await x.callApi('deletePartnerTx',{id:b.firstId})).error||'';});
 eq('older batch delete refused',/آخر توزيع/.test(old),true);

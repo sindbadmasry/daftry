@@ -24,7 +24,7 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  await p.click('nav.bottombar >> text=الحسابات');await p.click('.acc-hub >> text=خزائن وشركاء');await p.waitForTimeout(200);
  const pm=M('partnerModal');
  const addPartner=async(btn,name,share)=>{await p.click(`button:text-is("${btn}")`);await pm.locator('input[type=text]').first().fill(name);if(share)await pm.locator('input[type=number]').first().fill(String(share));await pm.locator('button:text-is("حفظ")').click();await p.waitForTimeout(400);};
- await addPartner('+ شريك','أحمد',60);await addPartner('+ شريك','محمود',40);await addPartner('+ مُقرض','الحاج علي');
+ await addPartner('شريك جديد','أحمد',60);await addPartner('شريك جديد','محمود',40);await addPartner('مُقرض جديد','الحاج علي');
  eq('partners saved',rows('Partners').map(x=>[x.Name,x.Kind,x.Share]),[['أحمد','شريك',60],['محمود','شريك',40],['الحاج علي','مُقرض',0]]);
  await p.screenshot({path:require('os').tmpdir()+'/partners_cash.png',fullPage:true});
  const A=rows('Partners')[0].ID,Mh=rows('Partners')[1].ID,L=rows('Partners')[2].ID;
@@ -51,7 +51,7 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  // extraction via UI
  await p.click('nav.bottombar >> text=الرئيسية');await p.click('.nb-plus');await p.click('.ps-it:has-text("استخلاص")');const xm=M('exModal');
  eq('single mix preselected',await app(x=>x.exForm.Source_ID),mix);
- const out=i=>xm.locator('div.border-slate-200').nth(i);
+ const out=i=>xm.locator('.ex-out').nth(i);
  await out(0).locator('select').selectOption(cu);await out(0).locator('input').nth(0).fill('100');
  await out(1).locator('select').selectOption(fe);await out(1).locator('input').nth(0).fill('500');
  eq('list price placeholder & value',[await out(0).locator('input').nth(1).getAttribute('placeholder'),await app(x=>x.exValue)],['القائمة: 250',32500]);
@@ -83,7 +83,7 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  eq('report after',await app(x=>[x.sortReport.pct,x.sortReport.wastePct,x.sortReport.gain,x.sortReport.remQty]),[77.5,22.5,21500,200]);
  eq('report row',await rp.locator('tbody tr',{hasText:'77.5%'}).count(),1);
  await p.screenshot({path:require('os').tmpdir()+'/sort_report.png',fullPage:true});
- await rp.locator('button:has(i.fa-xmark)').click();
+ await rp.locator('.o-back').click();
  eq('settled card locked',[(await card.innerText()).includes('اتصفى'),(await V.items('خردة مخلوطة')).filter(t=>/تعديل|حذف/.test(t))],[true,[]]);
  // expense paid by partner Mahmoud, sale collected by Ahmed
  c('saveInvoice',{Type:'بيع',Party:'مصنع',Partner_ID:A,lines:[{Material_ID:cu,Qty:50,Unit_Price:350}]});
@@ -91,10 +91,10 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  // partner tx: deposit, loan, goods
  await p.click('nav.bottombar >> text=الحسابات');await p.click('.acc-hub >> text=خزائن وشركاء');await p.waitForTimeout(200);
  const pt=M('ptxModal');
- const pcard=n=>p.locator('div.bg-slate-50.rounded-2xl',{hasText:n}).filter({has:p.locator('button:has-text("كشف حساب")')}).first();
- await pcard('محمود').locator('button:text-is("إيداع")').click();await pt.locator('input[x-model="ptxForm.Amount"]').fill('10000');await pt.locator('button:text-is("حفظ")').click();await p.waitForTimeout(400);
- await pcard('الحاج علي').locator('button:text-is("استلام قرض")').click();await pt.locator('input[x-model="ptxForm.Amount"]').fill('50000');await pt.locator('button:text-is("حفظ")').click();await p.waitForTimeout(400);
- await pcard('محمود').locator('button:text-is("بضاعة")').click();await pt.locator('select[x-model="ptxForm.Material_ID"]').selectOption(fe);
+ const prow=n=>p.locator('.o-pn tr.go:visible',{hasText:n}).first(),pact=async(n,l)=>{await prow(n).locator('button[title="أوامر"]').click();await p.locator('.o-rowpop:visible button').filter({hasText:l}).first().click();await p.waitForTimeout(150);};
+ await pact('محمود','إيداع');await pt.locator('input[x-model="ptxForm.Amount"]').fill('10000');await pt.locator('button:text-is("حفظ")').click();await p.waitForTimeout(400);
+ await pact('الحاج علي','استلام قرض');await pt.locator('input[x-model="ptxForm.Amount"]').fill('50000');await pt.locator('button:text-is("حفظ")').click();await p.waitForTimeout(400);
+ await pact('محمود','بضاعة');await pt.locator('select[x-model="ptxForm.Material_ID"]').selectOption(fe);
  await pt.locator('input[x-model="ptxForm.Qty"]').fill('0.1');await pt.locator('input[x-model="ptxForm.Amount"]').fill('1600');await pt.locator('button:text-is("حفظ")').click();await p.waitForTimeout(400);
  eq('ptx saved',rows('PartnerTx').map(r=>[r.Type,r.Amount]),[['إيداع',10000],['إيداع',50000],['بضاعة',1600]]);
  // balances: Ahmed: +20000 purchase -17500 sale = 2500 ; Mahmoud: 10000-1600 = 8400 ; lender 50000
@@ -102,7 +102,7 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  eq('general cashbox includes deposit+loan',await app(x=>x.cashboxBalance(x.generalCb)),60000);
  await p.screenshot({path:require('os').tmpdir()+'/partners_cash2.png',fullPage:true});
  // ledger
- await pcard('أحمد').locator('button:has-text("كشف حساب")').click();await p.waitForTimeout(200);
+ await prow('أحمد').click();await p.waitForTimeout(200);
  eq('ledger rows',await app(x=>x.ledgerRows.map(r=>[r.a,r.b])),[[20000,0],[0,17500]]);
  eq('ledger title',await app(x=>x.ledgerTitle),'كشف حساب الشريك: أحمد');
  await p.screenshot({path:require('os').tmpdir()+'/partner_ledger.png'});
@@ -118,7 +118,7 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  eq('distribution rows',rows('PartnerTx').filter(r=>r.Type==='أرباح').map(r=>r.Amount),[Math.round(profit*0.6*100)/100,Math.round(profit*0.4*100)/100]);
  eq('undistributed now 0',await app(x=>x.undistributed),0);
  // report
- await p.click('button:has-text("التقرير")');await p.waitForTimeout(300);
+ await p.click('button:has-text("تقرير الشركاء")');await p.waitForTimeout(300);
  const rep=await p.locator('div[x-show="partnersReport"]').textContent();
  eq('report shows sections',['أحمد','الحاج علي','صافي قيمة المشروع','نصيب كل شريك'].every(s=>rep.includes(s)),true);
  await p.screenshot({path:require('os').tmpdir()+'/partners_report.png',fullPage:false});
@@ -127,7 +127,7 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  await p.locator('div[x-show="partnersReport"] button:has(i.fa-print)').click();
  const ph=await p.evaluate(()=>window.__opened.pop().document._h);
  eq('print report',ph.includes('تقرير الشركاء والقروض')&&ph.includes('مركز الشركة'),true);
- await p.locator('div[x-show="partnersReport"] button:has(i.fa-xmark)').click();
+ await p.locator('div[x-show="partnersReport"] .o-back').click();
  // staff does not see partners
  eq('staff money options no partner',await app(x=>{x.user.role='worker';const r=x.moneyOptions(true,'pay').some(o=>o.v.startsWith('PRT:'));x.user.role='admin';return r}),false);
  console.log('   page errors:',JSON.stringify(errors));

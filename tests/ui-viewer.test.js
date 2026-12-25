@@ -14,7 +14,7 @@ await app(async x=>{
   await x.fetchData();});
 // نموذج المستخدم يعرض المراقب
 await app(x=>{x.go('settings');x.openUserModal();x.userForm.role='viewer';});await p.waitForTimeout(200);
-eq('user form: viewer option & hint',await p.locator('option[value="viewer"]').count()>0&&await p.locator('text=المراقب يرى كل الحسابات').isVisible(),true);
+eq('user form: viewer option & hint',await p.locator('option[value="viewer"]').count()>0&&await p.locator('.o-hint:has-text("يشوف كل الحسابات والتقارير والأرباح")').isVisible(),true);
 await app(x=>{x.userModal.show=false;});
 await app(async x=>{x.logout();x.loginForm={username:'mona',password:'mona'};await x.login();});await p.waitForTimeout(700);
 eq('viewer logged in',await app(x=>[x.isLoggedIn,x.user.role,x.isViewer,x.seeAll,x.canWrite,x.isAdmin]),[true,'viewer',true,true,false,false]);

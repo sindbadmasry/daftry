@@ -2,7 +2,7 @@
 <div x-show="priceBoard.show" x-cloak class="o-page" role="region" aria-label="أسعار اليوم">
   <div class="o-cp">
     <div class="o-cp-1"><button type="button" data-x @click="priceBoard.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="priceBoard.show = false" x-text="backTitle"></button></span><span class="last"><b>أسعار اليوم</b></span></nav></div>
-    <div class="o-cp-2"><div class="o-flt">
+    <div class="o-cp-2"><div class="o-flt wr">
       <label class="o-ff"><i class="fa-solid fa-magnifying-glass"></i><input type="search" x-model="priceBoard.q" placeholder="بحث عن صنف" aria-label="بحث عن صنف"></label>
       <label class="o-ff o-ck"><input type="checkbox" x-model="priceBoard.scalePacks"><span>تعديل أسعار العبوات بنفس نسبة التغيير</span></label>
     </div></div>

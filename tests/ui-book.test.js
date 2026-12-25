@@ -145,7 +145,7 @@ await app(x=>{x.book.show=false;x.book.rows={'شراء':[],'بيع':[],'مصرو
 await app(x=>x.openBook());await wait(300);
 eq('unsaved rows restored',await app(x=>[x.book.type,x.book.date,x.bookList.filter(r=>x.bookTyped(r)).map(r=>[r.party,r.mat,r.qty,r.price])]),['بيع',ids.d1,[['الصيني','خردة','100000','21'],['','','5000','15']]]);
 // قفل وفيه سطور
-await p.click('.book-sheet .inv-x');await wait(200);
+await p.click('.book-sheet .o-back');await wait(200);
 eq('close asks',(await p.locator('[x-show="confirmBox.show"] p').first().innerText()).trim(),'فيه 2 سطور لسه ما اتحفظتش — هتفضل موجودة لما تفتح الدفتر تاني على الجهاز ده. تقفل؟');
 await p.click('[x-show="confirmBox.show"] button:has-text("اقفل")');await wait(200);
 eq('closed',await app(x=>x.book.show),false);

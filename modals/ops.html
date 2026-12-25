@@ -11,13 +11,13 @@
   <div class="o-page-b">
     <template x-if="veh.tab === 'report'"><div class="o-rep">
       <div class="o-rep-h"><h2>تقرير النقل</h2><small x-text="(veh.from ? 'من ' + veh.from : 'من البداية') + ' إلى ' + (veh.to || today())"></small></div>
-      <table class="o-rt veh-t">
+      <table class="o-rt stk veh-t">
         <thead><tr><th>العربية</th><th class="n">نقلات</th><th class="n">طن</th><th class="n">التكلفة</th><th class="n">الطن بكام</th></tr></thead>
         <tbody>
           <template x-for="r in vehicleReport.rows" :key="r.id"><tr>
-            <td><b x-text="r.name"></b><small x-text="r.owner === 'شركة' ? 'ملك الشركة' + (r.fuel ? ' · سولار وصيانة ' + fmt(r.fuel) : '') : r.owner === 'خارجي' ? 'خارجية' : ''"></small></td>
-            <td class="n" x-text="r.trips"></td><td class="n" x-text="fmt(r.tons)"></td><td class="n" x-text="fmt(r.cost)"></td>
-            <td class="n"><b x-text="r.perTon ? fmt(r.perTon) : '—'"></b><small x-show="r.vsExt !== null" :class="r.vsExt > 0 ? 'neg' : 'pos'" x-text="r.vsExt > 0 ? 'أغلى من الخارجي بـ ' + fmt(r.vsExt) : 'أوفر من الخارجي بـ ' + fmt(-r.vsExt)"></small></td>
+            <td class="hd"><b x-text="r.name"></b><small x-text="r.owner === 'شركة' ? 'ملك الشركة' + (r.fuel ? ' · سولار وصيانة ' + fmt(r.fuel) : '') : r.owner === 'خارجي' ? 'خارجية' : ''"></small></td>
+            <td class="n" data-l="نقلات" x-text="r.trips"></td><td class="n" data-l="طن" x-text="fmt(r.tons)"></td><td class="n" data-l="التكلفة" x-text="fmt(r.cost)"></td>
+            <td class="n" data-l="الطن بكام"><b x-text="r.perTon ? fmt(r.perTon) : '—'"></b><small x-show="r.vsExt !== null" :class="r.vsExt > 0 ? 'neg' : 'pos'" x-text="r.vsExt > 0 ? 'أغلى من الخارجي بـ ' + fmt(r.vsExt) : 'أوفر من الخارجي بـ ' + fmt(-r.vsExt)"></small></td>
           </tr></template>
         </tbody>
       </table>

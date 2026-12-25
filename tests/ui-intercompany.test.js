@@ -100,7 +100,7 @@ await app(async x=>{await x.callApi('savePayment',{Type:'قبض',Party:'النو
 eq('difference explained',[(await pair.locator('header .o-badge').innerText()).trim(),(await pair.locator('table').last().innerText()).replace(/\s+/g,' ').includes('700 ليها')],['فرق 700 ج',true]);
 await app(async x=>{await x.run('deletePayment',{id:x.data.Payments.find(q=>q.Amount===700).ID});});await W(300);
 eq('fixed',(await pair.locator('header .o-badge').innerText()).trim(),'متطابق');
-await p.locator('.o-dlg footer button:has-text("تم")').click();
+await p.locator('.o-dlg footer button:text-is("تم"):visible').click();
 
 // ---------- إذن التحويل ----------
 await p.evaluate(()=>{window.__doc='';window.open=()=>({document:{write(h){window.__doc+=h},close(){}}});});

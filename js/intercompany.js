@@ -216,12 +216,13 @@ window.DaftryParts.push(() => ({
 
   /* ---------- إذن التحويل (ورقة مع العربية) ---------- */
   printIc(r) {
-    const e = s => this.escape(s), out = r.Dir === 'صادر', L = DO.icItems(r), inv = DO.invMap(this).get(String(r.Ref_ID)), me = this.company.name;
-    const body = this.printHeader() + '<h3>' + (r.Kind === 'بضاعة' ? 'إذن تحويل بضاعة' : 'سند تحويل نقدية') + ' بين شركتين</h3><table><tr><td>رقم التحويل</td><td>' + e(r.ID) + '</td><td>التاريخ</td><td>' + e(this.fmtDate(r.Date)) + '</td></tr><tr><td>من</td><td><b>' + e(out ? me : r.Peer_Name) + '</b></td><td>إلى</td><td><b>' + e(out ? r.Peer_Name : me) + '</b></td></tr>'
-      + (inv && (inv.Truck_No || inv.Driver) ? '<tr><td>العربية</td><td>' + e(inv.Truck_No || '-') + '</td><td>السواق</td><td>' + e(inv.Driver || '-') + '</td></tr>' : '') + '</table>'
-      + (L.length ? '<table><tr><th>م</th><th>الصنف</th><th>المبعوت</th><th>المستلم</th><th>القيمة</th></tr>' + L.map((i, n) => '<tr><td>' + (n + 1) + '</td><td>' + e(i.n) + '</td><td>' + e(this.qtyT(i.q, i.u)) + '</td><td>' + e(this.qtyT(i.r, i.u)) + '</td><td>' + this.fmt(i.v) + '</td></tr>').join('') + '</table>' : '')
-      + '<p class="total" style="text-align:center">الإجمالي: ' + this.fmt(r.Amount) + ' ج</p>' + (r.Notes ? '<p class="muted">' + e(r.Notes) + '</p>' : '') + '<div class="sign"><span>المُسلِّم: ................</span><span>السواق: ................</span><span>المُستلِم: ................</span></div>';
-    this.printHtml('إذن تحويل ' + r.ID, body);
+    const out = r.Dir === 'صادر', L = DO.icItems(r), inv = DO.invMap(this).get(String(r.Ref_ID)), me = this.company.name;
+    this.printHtml('إذن تحويل ' + r.ID, this.docHtml({
+      title: (r.Kind === 'بضاعة' ? 'إذن تحويل بضاعة' : 'سند تحويل نقدية') + ' بين شركتين', no: r.ID,
+      info: [['التاريخ', this.fmtDate(r.Date)], ['من', out ? me : r.Peer_Name], ['إلى', out ? r.Peer_Name : me], ['العربية', inv && inv.Truck_No], ['السواق', inv && inv.Driver]],
+      tables: [L.length && { head: ['#', 'الصنف', 'المبعوت', 'المستلم', 'القيمة'], cls: ['x', 'r', 'n', 'n', 'n'], rows: L.map((i, n) => [n + 1, i.n, this.qtyT(i.q, i.u), this.qtyT(i.r, i.u), i.v]) }],
+      tot: [['الإجمالي', this.fmt(r.Amount) + ' ج', 't']], notes: [r.Notes && { html: '<b>ملاحظات:</b> ' + this.escape(r.Notes) }], sign: ['المُسلِّم', 'السواق', 'المُستلِم']
+    }));
   },
 
   /* شركة اترجعت من نسخة احتياطية جوه شركة جديدة: رقمها اتغيّر، والتحويلات القديمة لسه بتشاور على الرقم القديم.

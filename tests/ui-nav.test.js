@@ -83,7 +83,8 @@ eq('today buy -> purchases of today',[await app(x=>[x.currentTab,x.vw.act,x.filt
 // مركز التقارير
 await app(x=>x.go('reports'));await W(250);
 eq('reports: period stats here',await p.locator('main .kpi-net:visible').count(),1);
-eq('reports: ready list',await p.locator('.rp-grid button:visible b').allTextContents(),['المراجع الذكي','كشف حساب','مين بيكسّبك','ميزانية المصروفات','الشيكات','الميزان','رأس المال','توزيع الأرباح','الفرز','الخصومات','التسعير الذكي','أسعار اليوم','سجل التعديلات','Excel']);
+eq('reports: ready list',await p.locator('.rp-grid button:visible b').allTextContents(),['المراجع الذكي','ميزانية المصروفات','سجل التعديلات','الميزان','رأس المال','توزيع الأرباح','الشيكات','كشف حساب','مين بيكسّبك','الخصومات','أسعار اليوم','التسعير الذكي','الفرز']);
+eq('reports: everything to Excel',await p.locator('.rp-scr .o-cp-3 button:visible').allTextContents().then(t=>t.map(s=>s.trim())),['كل البيانات']);
 await p.click('.rp-grid button:has-text("رأس المال")');await W(300);
 eq('capital report opens',await app(x=>x.capReport),true);
 await app(x=>{x.capReport=false;});
@@ -157,7 +158,7 @@ await app(x=>{x.moveModal.show=false;});
 
 // الإعدادات: مجموعات
 await app(x=>x.go('settings'));await W(200);
-eq('settings groups',await p.locator('.st-gh:visible').allTextContents(),['الشركة','الجهاز ده','الضرايب','الأمان','البيانات والنسخ']);
+eq('settings groups',await p.locator('.st-gh:visible').allTextContents(),['الشركة','حسابي والجهاز ده','الضرايب','الأمان','البيانات والنسخ']);
 eq('users folded',await p.locator('main button:has-text("إضافة مستخدم"):visible').count(),0);
 await p.click('.st-row:has-text("المستخدمين والصلاحيات")');await W(150);
 eq('users unfold',await p.locator('main button:has-text("إضافة مستخدم"):visible').count(),1);

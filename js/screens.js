@@ -137,7 +137,7 @@ window.DaftryParts.push(() => ({
     root.querySelectorAll('.o-set-s').forEach(s => {
       const gh = s.querySelector('.st-gh'), all = !!q && !!gh && hit(gh); let any = false;
       s.querySelectorAll('.o-setb').forEach(b => { const ok = all || hit(b); b.classList.toggle('off', !ok); if (ok) any = true; });
-      s.classList.toggle('off', !any);
+      s.classList.toggle('off', !!q && !any);
     });
     root.classList.toggle('none', !!q && ![...root.querySelectorAll('.o-set-s')].some(s => !s.classList.contains('off') && s.style.display !== 'none'));
   },
