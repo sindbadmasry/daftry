@@ -1,0 +1,23 @@
+{
+  "name": "daftry",
+  "private": true,
+  "version": "1.0.0",
+  "description": "دفتري — إدارة مخازن الخردة لأكتر من شركة بواجهة أودو (ويب + أندرويد)",
+  "scripts": {
+    "build:css": "tailwindcss -c tailwind.config.js -i tools/tailwind.css -o app.css --minify",
+    "build:www": "node tools/build-www.js",
+    "test": "node tests/run.js",
+    "android:setup": "node tools/android-setup.js"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/filesystem": "7.1.9",
+    "@capacitor/share": "7.0.4",
+    "@capgo/capacitor-social-login": "7.20.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.11",
+    "tailwindcss": "3.4.17"
+  }
+}

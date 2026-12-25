@@ -1,0 +1,86 @@
+// المراجع الذكي: تقرير الملاحظات من الزرار اللي فوق، وتفاصيل كل ملاحظة
+const {chromium}=require('playwright');
+let ok=0,fail=0;const eq=(n,a,b)=>{const p=JSON.stringify(a)===JSON.stringify(b);p?ok++:fail++;console.log((p?'✓ ':'✗ ')+n+(p?'':'  got='+JSON.stringify(a)+' want='+JSON.stringify(b)));};
+const SHOTS=process.env.SHOTS||'';
+(async()=>{const srv=await require('./helpers/server')(5185);const b=await chromium.launch();
+const p=await b.newPage({viewport:{width:390,height:844}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
+await p.goto('http://127.0.0.1:5185/index.html');await p.waitForFunction(()=>document.body._x_dataStack&&document.body._x_dataStack[0],null,{timeout:20000});await p.waitForTimeout(300);
+await app(async x=>{x.openWizard('offline');Object.assign(x.wizard,{name:'a',pass:'1234',pass2:'1234'});await x.createOffline();});await p.waitForTimeout(400);
+eq('empty company: no findings',await app(x=>x.audAll.length),0);
+// شركة جديدة: مفيش شهر قبلها يتقارن بيه، فمفيش «مصروفات زادت»
+eq('new company: no expense spike',await app(async x=>{await x.callApi('saveExpense',{Description:'ونش',Category:'ونش',Amount:5000,Warehouse_ID:'WH-MAIN'});await x.fetchData();return x.audAll.some(f=>f.key==='e-spike');}),false);
+const seed=await app(async x=>{const A=(a,d)=>x.callApi(a,d),R=[];
+ const d=n=>{const t=new Date();t.setDate(t.getDate()-n);return x.dateKey(t);};
+ const cu=(await A('saveMaterial',{Name:'نحاس',Unit:'كجم',Sell_Price:110})).id;
+ const fe=(await A('saveMaterial',{Name:'حديد',Unit:'كجم',Sell_Price:15})).id;
+ const al=(await A('saveMaterial',{Name:'ألومنيوم',Unit:'كجم',Sell_Price:70,Min_Stock:50})).id;
+ const ca=(await A('saveMaterial',{Name:'كرتون',Unit:'كجم'})).id;
+ R.push(await A('saveInvoice',{Type:'شراء',Date:d(70),Warehouse_ID:'WH-MAIN',Party:'طلبة',lines:[{Material_ID:fe,Qty:1000,Unit_Price:10},{Material_ID:ca,Qty:200,Unit_Price:2}]}));
+ R.push(await A('saveInvoice',{Type:'شراء',Date:d(50),Warehouse_ID:'WH-MAIN',Party:'سيد',Paid:0,lines:[{Material_ID:cu,Qty:200,Unit_Price:120},{Material_ID:al,Qty:100,Unit_Price:50}]}));
+ R.push(await A('saveInvoice',{Type:'بيع',Date:d(40),Warehouse_ID:'WH-MAIN',Party:'حسن',Paid:0,lines:[{Material_ID:cu,Qty:50,Unit_Price:110},{Material_ID:al,Qty:60,Unit_Price:70}]}));
+ R.push(await A('saveInvoice',{Type:'بيع',Date:d(5),Warehouse_ID:'WH-MAIN',Party:'عميل نقدي',lines:[{Material_ID:cu,Qty:10,Unit_Price:130}]}));
+ R.push(await A('saveInvoice',{Type:'بيع',Date:d(2),Warehouse_ID:'WH-MAIN',Party:'سامي',Zero_OK:true,lines:[{Material_ID:ca,Qty:10,Unit_Price:0}]}));
+ R.push(await A('saveExpense',{Date:d(45),Description:'إيجار',Category:'إيجار',Amount:500,Warehouse_ID:'WH-MAIN'}));
+ R.push(await A('saveExpense',{Date:d(3),Description:'إيجار',Category:'إيجار',Amount:3000,Warehouse_ID:'WH-MAIN'}));
+ for(const n of [2,4,6])R.push(await A('saveExpense',{Date:d(n),Description:'حاجات',Amount:100,Warehouse_ID:'WH-MAIN'}));
+ const w=(await A('saveWorker',{Name:'رضا',Pay_Type:'شهري',Rate:3000,Warehouse_ID:'WH-MAIN'})).id;
+ R.push(await A('saveWorkerTx',{Worker_ID:w,Type:'سلفة',Amount:2000,Date:d(8)}));
+ await x.fetchData();return R.filter(r=>!r.success).map(r=>r.error);});
+eq('seed',seed,[]);
+const keys=await app(x=>x.audAll.map(f=>f.key+':'+f.lvl));
+console.log('   '+keys.join(' | '));
+for(const k of ['p-under:r','p-lastbuy:r','p-losslines:a','p-noprice:a','s-dead:a','s-low:a','d-aging:a','d-owe:i','e-spike:a','e-uncat:i','w-adv:a','m-runway:r','x-cash:*:r','p-net:r'])eq('finding '+k,keys.includes(k),true);
+eq('important first',await app(x=>{const r={r:0,a:1,i:2};return x.audAll.every((f,i,a)=>!i||r[a[i-1].lvl]<=r[f.lvl]);}),true);
+eq('not in header, search back',await p.evaluate(()=>[document.querySelectorAll('header .tb-price').length,[...document.querySelectorAll('.topbar button[title="بحث"]')].some(e=>e.offsetParent)]),[0,true]);
+await app(x=>x.go('reports'));await p.waitForTimeout(200);
+eq('reports card first with badge',await p.evaluate(()=>{const b=document.querySelector('.rp-grid button');return [b.querySelector('b').textContent,b.querySelector('em').textContent];}),['المراجع الذكي',await app(x=>String(x.audCounts.r))]);
+await p.click('.rp-grid .rp-aud');await p.waitForTimeout(300);
+eq('report open',await app(x=>x.aud.show),true);
+eq('overview',await p.evaluate(()=>[...document.querySelectorAll('.au-ov small')].map(e=>e.textContent)),['النقدية في الخزن','لينا عند العملاء','علينا للموردين','البضاعة بالتكلفة','مبيعات آخر 30 يوم','صافي ربح آخر 30 يوم']);
+eq('all shown',await p.locator('.au-f:visible').count(),keys.length);
+if(SHOTS)await p.screenshot({path:SHOTS+'/aud-list.png'});
+await p.click('.au-cats button:has-text("المخزون")');await p.waitForTimeout(150);
+eq('category filter',await app(x=>[...new Set(x.audList.map(f=>f.cat))]),['stock']);
+await p.click('.au-cats button:has-text("الكل")');
+// التفاصيل
+await p.locator('.au-f:has-text("متأخرة أكتر من شهر") .au-more').click();await p.waitForTimeout(300);
+const det=await p.evaluate(()=>document.querySelector('.au-det').innerText);
+eq('detail: sections',['إيه اللي لقيته','المقترح','حسن','أقدم مديونية'].every(s=>det.includes(s)),true);
+if(SHOTS)await p.screenshot({path:SHOTS+'/aud-detail.png'});
+await p.click('.au-t tr.go');await p.waitForTimeout(300);
+eq('row opens ledger above, report kept',await app(x=>[x.ledger.show,x.ledger.key,x.aud.show]),[true,'حسن',true]);
+await app(x=>{x.ledger.show=false;});
+await app(x=>{x.aud.open='p-under';});await p.waitForTimeout(200);
+await p.click('.au-det .au-go:has-text("التسعير الذكي")');await p.waitForTimeout(300);
+eq('action opens pricing',await app(x=>[x.pricing.show,x.aud.open]),[true,'']);
+await app(x=>{x.pricing.show=false;});
+eq('loss detail tables',await app(x=>{const f=x.audAll.find(f=>f.key==='p-losslines');return [f.tables.length,f.tables[0].rows[0][0]];}),[2,'نحاس']);
+// الطباعة
+eq('print body',await app(x=>{let got='';const o=x.printHtml;x.printHtml=(t,b)=>{got=t+'|'+b;};x.printAuditor();x.printHtml=o;return [got.startsWith('تقرير المراجع الذكي|'),got.includes('بضاعة واقفة'),got.includes('المقترح')];}),[true,true,true]);
+await p.keyboard.press('Escape');await p.waitForTimeout(150);
+eq('escape closes',await app(x=>x.aud.show),false);
+// اللي اتخفى من كارت المراجعة بيروح قسم لوحده ومش بيتعد
+const before=await app(x=>[x.audShown.length,x.audCounts.r]);
+const hid=await app(async x=>{const f=x.audAll.find(f=>f.rk);await x.revPut('Review_Hide',JSON.stringify([f.rk]));return f.key;});await p.waitForTimeout(300);
+eq('hidden moved out of list and counts',await app((x,k)=>[x.audShown.some(f=>f.key===k),x.audHidden.map(f=>f.key)],hid),[false,[hid]]);
+eq('shown count dropped',await app(x=>x.audShown.length),before[0]-1);
+await app(x=>x.openAuditor());await p.waitForTimeout(200);
+await p.click('.au-hid');await p.waitForTimeout(150);
+eq('hidden section lists it',await p.evaluate(()=>[document.querySelectorAll('.au-f').length?[...document.querySelectorAll('.au-f')].filter(e=>e.offsetParent).length:0,!!document.querySelector('.au-hidnote').offsetParent]),[1,true]);
+await app(async x=>{x.aud.show=false;await x.revPut('Review_Hide','[]');});
+// إعادة حساب التكلفة من الإعدادات
+await app(x=>x.go('settings'));await p.waitForTimeout(200);
+await p.click('button.st-row:has-text("إعادة حساب تكلفة الأصناف")');await p.waitForTimeout(500);
+eq('rebuild: nothing to change',await p.evaluate(()=>document.body.innerText.includes('تكلفة كل الأصناف مظبوطة')),true);
+// المراقب: يشوف التقرير، من غير أزرار التعديل
+await app(x=>{x.user.role='viewer';x.go('reports');});await p.waitForTimeout(200);
+eq('viewer: card',await p.evaluate(()=>!!document.querySelector('.rp-aud').offsetParent),true);
+await app(x=>{x.openAuditor();x.aud.open=x.audAll.find(f=>f.key==='p-losslines').key;});await p.waitForTimeout(200);
+eq('viewer: no edit action',await p.evaluate(()=>[...document.querySelectorAll('.au-det .au-go')].map(e=>e.textContent.trim())),['التسعير الذكي']);
+await app(x=>{x.aud.show=false;x.aud.open='';x.user.role='worker';});await p.waitForTimeout(200);
+eq('worker: no card',await p.evaluate(()=>!!document.querySelector('.rp-aud').offsetParent),false);
+await app(x=>x.openAuditor());eq('worker cannot open',await app(x=>x.aud.show),false);
+eq('no errors',errs,[]);
+console.log(ok+' ok, '+fail+' failed');
+await b.close();srv.close();process.exit(fail?1:0);})();

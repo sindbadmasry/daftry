@@ -1,0 +1,391 @@
+window.DaftryParts.push(() => ({
+    /* ---------- الشركات ---------- */
+    ck(k) { return k + ':' + (this.company ? this.company.id : ''); },
+    get isOffline() { return !!(this.company && this.company.mode === 'offline'); },
+    get isCloud() { return !!(this.company && this.company.mode === 'cloud'); },
+    get cloudReady() { return !!(window.DaftryCloud && DaftryCloud.available); },
+    cloudEngine() { return DaftryCloud.engine(this.company.id); },
+    /* تحديث تلقائي لما جهاز آخر يعدّل البيانات */
+    hookCloud(c) {
+      if (c.mode !== 'cloud' || !this.cloudReady) return;
+      let e; try { e = DaftryCloud.engine(c.id); } catch (x) { return; }
+      e.onChange = async () => {
+        if (!this.isLoggedIn || !this.company || this.company.id !== c.id || this.loading) return;
+        const r = await this.callApi('getAllData');
+        if (!r || !r.success || (this.readMode && this.readMode.on)) return;
+        const before = this.pendingApprovals.map(x => x.ID);
+        this.applyData(r);
+        const fresh = this.pendingApprovals.filter(x => !before.includes(x.ID));
+        if (this.isOwner && fresh.length) this.notify('طلب موافقة جديد من ' + fresh[0].User + ': ' + fresh[0].Summary, 'error');
+        if (this.seeAll) this.loadAlertAudit();
+      };
+      e.onAuthLost = () => { if (this.isLoggedIn && this.company && this.company.id === c.id) { this.notify('تم إيقاف حسابك أو حذفه', 'error'); this.logout(); } };
+    },
+    saveCompanies() { this.storageSet(COMPANIES_KEY, JSON.stringify(this.companies)); },
+    selectCompany(c) {
+      this.company = c;
+      this.storageSet(CURRENT_KEY, c.id);
+      this.hookCloud(c);
+      this.isLoggedIn = false; this.token = ''; this.user = { username: '', role: '' };
+      this.data = EMPTY_DATA(); this.localPhotos = {}; this.offlineSnaps = []; this.backupReminder = '';
+      try { this.gdrive = Object.assign({ email: '', folderId: '', last: '', token: '', exp: 0 }, JSON.parse(this.storageGet('daftry_gdrive:' + c.id) || '{}')); } catch (e) { this.gdrive = { email: '', folderId: '', last: '', token: '', exp: 0 }; }
+      this.currentTab = 'home';
+      this.defaultWh = this.storageGet(this.ck('daftry_default_wh')) || '';
+      this.revCardLoad();
+      this.loadWorkCtx();
+      try { this.queue = JSON.parse(this.storageGet(this.ck(QUEUE_KEY)) || '[]'); this.failedQueue = JSON.parse(this.storageGet(this.ck(FAILED_KEY)) || '[]'); } catch (e) { this.queue = []; this.failedQueue = []; }
+      const saved = this.storageGet(this.ck(SESSION_KEY));
+      if (saved) {
+        try {
+          const s = JSON.parse(saved);
+          this.user = s.user; this.token = s.token; this.isLoggedIn = true;
+          try { const cache = JSON.parse(this.storageGet(this.ck(CACHE_KEY)) || 'null'); if (cache && cache.user === s.user.username) this.applyData(cache.data, false); } catch (e) {}
+          this.fetchData().then(() => { this.flushQueue(); this.afterLogin(); });
+        } catch (e) { this.storageRemove(this.ck(SESSION_KEY)); }
+      }
+    },
+    /* ---------- شركة واحدة لكل مشروع ---------- */
+    /* boot: 'loading' جاري معرفة الشركة، 'setup' أول مرة (إنشاء الشركة)، 'error' تعذر الاتصال، '' جاهز */
+    async initCompany() {
+      if (!this.cloudReady) {
+        // وضع تجريبي (بدون إعدادات Firebase): شركة واحدة على الجهاز
+        const local = this.companies.find(c => c.mode === 'offline');
+        if (local) this.selectCompany(local); else this.boot = 'setup';
+        return;
+      }
+      const saved = this.companies.find(c => c.mode === 'cloud' && c.id === this.storageGet(CURRENT_KEY)) || this.companies.find(c => c.mode === 'cloud');
+      if (saved) this.selectCompany(saved); else this.boot = 'loading';
+      let m;
+      try { m = await DaftryCloud.mainCompany(); }
+      catch (e) { if (!saved) this.boot = 'error'; return; }
+      if (m && m.cid) {
+        this.claimPending = false;
+        if (!saved || saved.id !== m.cid) this.useMain(m);
+        this.boot = '';
+      } else if (saved) {
+        this.claimPending = true; this.boot = '';
+      } else {
+        this.boot = 'setup';
+        this.openWizard('cloud');
+      }
+    },
+    useMain(m) {
+      const c = { id: m.cid, name: m.name || 'الشركة', mode: 'cloud' };
+      this.companies = [c]; this.saveCompanies();
+      this.selectCompany(c);
+    },
+    retryBoot() { this.boot = 'loading'; this.initCompany(); },
+    /* شركة أُنشئت قبل نظام الشركة الواحدة: أول دخول للمدير يسجّلها كشركة المشروع */
+    async claimIfNeeded() {
+      if (!this.claimPending || !this.isCloud || !this.isAdmin) return;
+      try {
+        const m = await DaftryCloud.claimMain(this.company.id, this.shopName);
+        this.claimPending = false;
+        if (m && m.cid !== this.company.id) this.notify('تنبيه: المشروع مسجّل عليه شركة أخرى (' + (m.name || '') + ')', 'error');
+      } catch (e) { /* نحاول في الدخول القادم */ }
+    },
+    openWizard(mode) { this.wizard = { show: true, mode, name: '', adminUser: 'admin', pass: '', pass2: '', status: '', ok: false, cfg: '' }; },
+    /* ---------- إنشاء الشركة على Firebase (أول مرة فقط) ---------- */
+    saveCloudConfig(text) {
+      try { DaftryCloud.saveConfig(text); this.notify('تم حفظ إعدادات Firebase'); return true; }
+      catch (e) { this.notify(e.message, 'error'); return false; }
+    },
+    async createCloud() {
+      const w = this.wizard;
+      if (!this.cloudReady && !(w.cfg && this.saveCloudConfig(w.cfg))) return;
+      if (!w.name.trim()) return this.notify('اكتب اسم الشركة', 'error');
+      if (w.pass.length < 6) return this.notify('كلمة المرور 6 أحرف على الأقل', 'error');
+      if (w.pass !== w.pass2) return this.notify('كلمتا المرور غير متطابقتين', 'error');
+      if (navigator.onLine === false) return this.notify('إنشاء الشركة يحتاج إنترنت', 'error');
+      this.loading = true; this.loadingText = 'جاري إنشاء الشركة...';
+      let r;
+      try { r = await DaftryCloud.createCompany(w.name, w.adminUser, w.pass); }
+      catch (e) {
+        this.loading = false; this.loadingText = '';
+        const code = e && e.code;
+        if (code === 'company-exists') { this.wizard.show = false; this.useMain(e.main); this.boot = ''; return this.notify(e.message + '. سجّل الدخول بحسابك', 'error'); }
+        return this.notify(code === 'auth/operation-not-allowed' ? 'فعّل Email/Password من Firebase Console ← Authentication' : code === 'permission-denied' ? 'قواعد الأمان (firestore.rules) غير منشورة على Firebase' : 'تعذر إنشاء الشركة: ' + (e.message || e), 'error');
+      }
+      this.loading = false; this.loadingText = '';
+      const c = { id: r.cid, name: w.name.trim(), mode: 'cloud' };
+      this.companies = [c]; this.saveCompanies();
+      this.wizard.show = false; this.boot = '';
+      this.selectCompany(c);
+      this.user = r.user; this.token = 'firebase'; this.isLoggedIn = true; this.currentTab = 'home';
+      this.storageSet(this.ck(SESSION_KEY), JSON.stringify({ user: r.user, token: 'firebase' }));
+      await this.fetchData();
+      this.afterLogin();
+    },
+    async createOffline() {
+      const w = this.wizard;
+      const name = w.name.trim(), u = (w.adminUser || 'admin').trim();
+      if (!name) return this.notify('اكتب اسم الشركة', 'error');
+      if (w.pass.length < 4) return this.notify('كلمة المرور 4 أحرف على الأقل', 'error');
+      if (w.pass !== w.pass2) return this.notify('كلمتا المرور غير متطابقتين', 'error');
+      const id = 'c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      this.loading = true; this.loadingText = 'جاري إنشاء قاعدة البيانات على الجهاز...';
+      try {
+        const e = DaftryLocal.engine(id);
+        const ok = r => { if (!r || !r.success) throw new Error(r && r.error || 'خطأ'); return r; };
+        const T = ok(await e.request({ action: 'login', data: { username: 'admin', password: 'admin' } })).token;
+        ok(await e.request({ action: 'saveSetting', token: T, data: { key: 'Shop_Name', value: name } }));
+        if (u === 'admin') ok(await e.request({ action: 'changePassword', token: T, data: { oldPassword: 'admin', newPassword: w.pass } }));
+        else {
+          ok(await e.request({ action: 'addUser', token: T, data: { username: u, password: w.pass, role: 'admin' } }));
+          const T2 = ok(await e.request({ action: 'login', data: { username: u, password: w.pass } })).token;
+          ok(await e.request({ action: 'deleteUser', token: T2, data: { username: 'admin' } }));
+        }
+      } catch (err) {
+        this.loading = false; this.loadingText = '';
+        if (window.DaftryLocal) await DaftryLocal.wipe(id);
+        return this.notify('تعذر إنشاء الشركة: ' + err.message, 'error');
+      }
+      this.loading = false; this.loadingText = '';
+      const c = { id, name, mode: 'offline' };
+      this.companies = this.companies.filter(x => x.mode !== 'offline').concat([c]); this.saveCompanies();
+      this.wizard.show = false; this.boot = '';
+      this.selectCompany(c);
+      this.loginForm = { username: u, password: w.pass };
+      await this.login();
+      this.loginForm.password = '';
+    },
+    /* رابط التطبيق للموظفين: يفتحوه ويسجّلوا دخول باسم المستخدم وكلمة المرور */
+    get joinLink() { return APP_URL; },
+    loadScript(src) {
+      return new Promise((resolve, reject) => {
+        if (document.querySelector('script[data-src="' + src + '"]')) return resolve();
+        const sc = document.createElement('script'); sc.src = src; sc.dataset.src = src;
+        sc.onload = resolve; sc.onerror = () => reject(new Error('تعذر تحميل ' + src));
+        document.head.appendChild(sc);
+      });
+    },
+    async showInvite() {
+      try { await this.loadScript('vendor/qrcode.min.js'); } catch (e) { return this.notify(e.message, 'error'); }
+      const qr = qrcode(0, 'M'); qr.addData(this.joinLink); qr.make();
+      this.qrW = { show: true, svg: qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }), link: this.joinLink };
+    },
+    async copyText(text, msg) {
+      try { await navigator.clipboard.writeText(text); }
+      catch (e) { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (x) {} t.remove(); }
+      this.notify(msg || 'تم النسخ');
+    },
+    /* ---------- تحديثات التطبيق ---------- */
+    async checkUpdate() {
+      if (location.protocol !== 'http:' && location.protocol !== 'https:' && !this.isNative) return;
+      try {
+        const r = await fetch((this.isNative ? APP_URL : '') + 'version.json?t=' + Date.now(), { cache: 'no-store' });
+        const v = await r.json();
+        const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+        if (v && v.version && newer(v.version, APP_VERSION)) this.updateInfo = v;
+      } catch (e) {}
+    },
+    openUpdate() {
+      if (!this.isNative) return this.reloadApp();
+      window.open(this.updateInfo && this.updateInfo.apk || 'https://github.com/sindbadmasry/daftry/releases/latest/download/daftry.apk', '_system');
+    },
+    /** تحديث نسخة الويب: مسح الكاش وتحديث الـ Service Worker ثم إعادة التحميل */
+    async reloadApp() {
+      try { const keys = await caches.keys(); await Promise.all(keys.filter(k => k.startsWith('daftry-')).map(k => caches.delete(k))); } catch (e) {}
+      try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.update().catch(() => {}))); } catch (e) {}
+      location.reload();
+    },
+
+    /* ---------- ملفات الجهاز (داخل تطبيق الأندرويد) ---------- */
+    get fsPlugin() { return window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Filesystem; },
+    blobToBase64(blob) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); }); },
+    async nativeWrite(path, blob) {
+      const FS = this.fsPlugin, data = await this.blobToBase64(blob);
+      const full = 'Daftry/' + path;
+      try { await FS.writeFile({ path: full, data, directory: 'DOCUMENTS', recursive: true }); return { directory: 'DOCUMENTS', path: full, label: 'Documents/' + full }; }
+      catch (e) { await FS.writeFile({ path: full, data, directory: 'DATA', recursive: true }); return { directory: 'DATA', path: full, label: 'ملفات التطبيق/' + full, internal: true }; }
+    },
+    async nativeShare(files, title) {
+      try {
+        const uris = [];
+        for (const f of files) uris.push((await this.fsPlugin.getUri({ path: f.path, directory: f.directory })).uri);
+        await Capacitor.Plugins.Share.share({ title: title || 'دفتري', files: uris });
+      } catch (e) { /* أغلق المستخدم نافذة المشاركة */ }
+    },
+    safeName(s) { return String(s || 'company').replace(/[\\/:*?"<>|]+/g, '-').trim() || 'company'; },
+
+    /* ---------- النظام الأوفلاين: نسخ تلقائي وصور ---------- */
+    async afterLogin() {
+      this.updateReminder();
+      this.autoGoogleUpload();
+      this.claimIfNeeded();
+      this.securityAfterLogin();
+      if (!this.isOffline) return;
+      await this.autoLocalBackup();
+      this.refreshSnaps();
+    },
+    async autoLocalBackup() {
+      const cid = this.company.id, today = this.today();
+      if (this.storageGet('daftry_lastauto:' + cid) === today) { this.updateReminder(); return; }
+      try {
+        const json = JSON.stringify(await DaftryLocal.engine(cid).exportJSON());
+        await DaftryLocal.saveSnapshot(cid, json, 14);
+        if (this.isNative) {
+          const w = await this.nativeWrite(this.safeName(this.company.name) + '/auto/daftry-backup-' + today + '.json', new Blob([json], { type: 'application/json' }));
+          try {
+            const dir = 'Daftry/' + this.safeName(this.company.name) + '/auto';
+            const list = (await this.fsPlugin.readdir({ path: dir, directory: 'DOCUMENTS' })).files.map(f => f.name || f).filter(n => /\.json$/.test(n)).sort();
+            for (const n of list.slice(0, Math.max(list.length - 14, 0))) await this.fsPlugin.deleteFile({ path: dir + '/' + n, directory: 'DOCUMENTS' });
+          } catch (e) {}
+        }
+        this.storageSet('daftry_lastauto:' + cid, today);
+        if (!this.driveSyncOn) this.storageSet('daftry_lastext:' + cid, today);
+      } catch (e) { /* لا نوقف العمل بسبب النسخ التلقائي */ }
+      this.updateReminder();
+    },
+    /* ---------- Google Drive الخاص بصاحب الشركة (تسجيل دخول بحسابه هو) ---------- */
+    get driveSyncOn() { return !!(window.DAFTRY_CONFIG && DAFTRY_CONFIG.enableDriveSync); },
+    get driveReady() { return this.driveSyncOn && !!(window.DAFTRY_CONFIG && DAFTRY_CONFIG.googleClientId) && (!this.isNative || !!(window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.SocialLogin)); },
+    saveGdrive() { this.storageSet('daftry_gdrive:' + this.company.id, JSON.stringify(this.gdrive)); },
+    reminderAction() { if (this.driveReady && !this.gdrive.email) this.connectGoogle(); else if (this.driveReady) this.uploadToGoogle(true); else this.backupNow(); },
+    /** يرجع توكن صالح، ولو انتهى يطلب من المستخدم تسجيل الدخول (يحتاج ضغطة من المستخدم) */
+    async googleToken() {
+      const g = this.gdrive;
+      if (g.token && g.exp > Date.now() + 60000) return g.token;
+      const clientId = DAFTRY_CONFIG.googleClientId;
+      const scopes = ['https://www.googleapis.com/auth/drive.file', 'https://www.googleapis.com/auth/userinfo.email'];
+      let token, expiresIn = 3600;
+      if (this.isNative) {
+        const SL = Capacitor.Plugins.SocialLogin;
+        if (!this._slReady) { await SL.initialize({ google: { webClientId: clientId } }); this._slReady = true; }
+        const r = await SL.login({ provider: 'google', options: { scopes } });
+        token = r && r.result && r.result.accessToken && r.result.accessToken.token;
+        if (!token) throw new Error('لم يتم منح صلاحية Drive');
+      } else {
+        await this.loadScript('https://accounts.google.com/gsi/client');
+        token = await new Promise((resolve, reject) => {
+          const tc = google.accounts.oauth2.initTokenClient({
+            client_id: clientId, scope: scopes.join(' '),
+            callback: r => { if (r && r.access_token) { expiresIn = Number(r.expires_in) || 3600; resolve(r.access_token); } else reject(new Error(r && r.error_description || 'تم إلغاء تسجيل الدخول')); },
+            error_callback: e => reject(new Error(e && e.type === 'popup_closed' ? 'تم إغلاق نافذة تسجيل الدخول' : 'تعذر فتح نافذة تسجيل الدخول'))
+          });
+          tc.requestAccessToken(g.email ? { prompt: '', login_hint: g.email } : { prompt: 'consent' });
+        });
+      }
+      g.token = token; g.exp = Date.now() + expiresIn * 1000;
+      this.saveGdrive();
+      return token;
+    },
+    async gapi(url, opts = {}) {
+      const token = await this.googleToken();
+      const r = await fetch(url, Object.assign({}, opts, { headers: Object.assign({ Authorization: 'Bearer ' + token }, opts.headers || {}) }));
+      if (r.status === 401) { this.gdrive.token = ''; this.gdrive.exp = 0; this.saveGdrive(); throw new Error('انتهت صلاحية الدخول، اضغط مرة أخرى'); }
+      if (!r.ok) throw new Error('خطأ من Google Drive (' + r.status + ')');
+      return r.status === 204 ? null : r.json();
+    },
+    async connectGoogle() {
+      if (!this.driveReady) return;
+      try {
+        this.gdrive.token = ''; this.gdrive.exp = 0;
+        await this.googleToken();
+        const info = await this.gapi('https://www.googleapis.com/oauth2/v3/userinfo');
+        this.gdrive.email = info.email || 'حساب Google';
+        this.saveGdrive();
+        this.notify('تم ربط ' + this.gdrive.email);
+        await this.uploadToGoogle(true);
+      } catch (e) { this.loading = false; this.notify(e.message || 'تعذر تسجيل الدخول', 'error'); }
+    },
+    async disconnectGoogle() {
+      const token = this.gdrive.token;
+      try {
+        if (this.isNative) await Capacitor.Plugins.SocialLogin.logout({ provider: 'google' });
+        else if (token && window.google && google.accounts) google.accounts.oauth2.revoke(token, () => {});
+      } catch (e) {}
+      this.gdrive = { email: '', folderId: '', last: '', token: '', exp: 0 };
+      this.saveGdrive();
+      this.notify('تم فصل حساب Google من هذا الجهاز');
+    },
+    async googleFolder() {
+      const g = this.gdrive, api = 'https://www.googleapis.com/drive/v3/files';
+      if (g.folderId) {
+        try { const f = await this.gapi(api + '/' + g.folderId + '?fields=id,trashed'); if (f && !f.trashed) return g.folderId; } catch (e) { if (/انتهت/.test(e.message)) throw e; }
+      }
+      const name = 'نسخ دفتري - ' + (this.setting('Shop_Name', '') || this.company.name);
+      const q = encodeURIComponent("mimeType='application/vnd.google-apps.folder' and trashed=false and name='" + name.replace(/'/g, "\\'") + "'");
+      const found = await this.gapi(api + '?q=' + q + '&fields=files(id)&spaces=drive');
+      g.folderId = found.files && found.files[0] ? found.files[0].id : (await this.gapi(api + '?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder' }) })).id;
+      this.saveGdrive();
+      return g.folderId;
+    },
+    async googleUploadFile(folderId, name, blob) {
+      const boundary = 'daftry' + Date.now().toString(36);
+      const meta = JSON.stringify({ name, parents: [folderId] });
+      const body = new Blob(['--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta + '\r\n--' + boundary + '\r\nContent-Type: ' + (blob.type || 'application/octet-stream') + '\r\n\r\n', blob, '\r\n--' + boundary + '--']);
+      return this.gapi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body });
+    },
+    /** رفع نسخة (Excel + ملف استرجاع) على Drive صاحب الشركة، والاحتفاظ بآخر 30 نسخة */
+    async uploadToGoogle(manual) {
+      if (!this.driveReady || !this.gdrive.email) return false;
+      if (manual) { this.loading = true; this.loadingText = 'جاري الرفع على Google Drive...'; }
+      try {
+        const res = await this.callApi('exportAll');
+        if (!res || !res.success) throw new Error(res && res.error || 'تعذر تجهيز النسخة');
+        await this.ensureXLSX();
+        const json = JSON.stringify(res.backup), xlsx = this.buildXlsx(res.backup);
+        const folderId = await this.googleFolder();
+        const stamp = 'daftry-backup-' + this.stampName();
+        await this.googleUploadFile(folderId, stamp + '.json', new Blob([json], { type: 'application/json' }));
+        await this.googleUploadFile(folderId, stamp + '.xlsx', xlsx);
+        try {
+          const list = await this.gapi('https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent("'" + folderId + "' in parents and trashed=false") + '&fields=files(id,name)&pageSize=500');
+          const stamps = [...new Set((list.files || []).map(f => f.name.replace(/\.(json|xlsx)$/, '')))].sort().reverse();
+          const drop = stamps.slice(30);
+          for (const f of (list.files || []).filter(f => drop.includes(f.name.replace(/\.(json|xlsx)$/, '')))) await this.gapi('https://www.googleapis.com/drive/v3/files/' + f.id, { method: 'DELETE' });
+        } catch (e) {}
+        this.gdrive.last = new Date().toISOString();
+        this.saveGdrive();
+        this.storageSet('daftry_lastext:' + this.company.id, this.today());
+        this.updateReminder();
+        if (manual) this.notify('تم رفع النسخة على Google Drive (' + this.gdrive.email + ')');
+        return true;
+      } catch (e) {
+        if (manual) this.notify(e.message || 'فشل الرفع', 'error');
+        return false;
+      } finally {
+        if (manual) { this.loading = false; this.loadingText = ''; }
+      }
+    },
+    /* رفع تلقائي مرة يومياً لو تسجيل الدخول ما زال صالحاً (بدون أي نافذة) */
+    autoGoogleUpload() {
+      const g = this.gdrive;
+      if (!this.isAdmin || !this.driveReady || !g.email || (g.last && this.dateKey(g.last) === this.today())) return;
+      if (g.token && g.exp > Date.now() + 60000) this.uploadToGoogle(false);
+    },
+    /* تذكير يومي لمدير الشركة بأخذ نسخة على Google Drive الخاص به (في النظامين) */
+    updateReminder() {
+      if (!this.company || !this.isAdmin) { this.backupReminder = ''; return; }
+      const last = this.storageGet('daftry_lastext:' + this.company.id);
+      if (last === this.today()) { this.backupReminder = ''; return; }
+      const days = last ? Math.floor((new Date(this.today()) - new Date(last)) / 864e5) : null;
+      const where = this.driveSyncOn ? 'على Google Drive الخاص بك' : 'احتياطية';
+      this.backupReminder = (days === null ? 'لم تأخذ أي نسخة ' + where + ' بعد' : 'آخر نسخة ' + where + ' منذ ' + days + (days === 1 ? ' يوم' : ' أيام')) + ' — خذ نسخة اليوم';
+    },
+    async refreshSnaps() { if (this.isOffline) this.offlineSnaps = await DaftryLocal.listSnapshots(this.company.id); },
+    async downloadSnapshot(key) {
+      const json = await DaftryLocal.getSnapshot(key);
+      const name = 'daftry-backup-' + key.split(':').slice(1).join(':').slice(0, 16).replace(/[T:]/g, '_') + '.json';
+      await this.saveFile(name, new Blob([json], { type: 'application/json' }), true);
+    },
+    async restoreSnapshot(key) {
+      const b = JSON.parse(await DaftryLocal.getSnapshot(key));
+      this.restoreW = { show: true, backup: b, counts: Object.keys(b.sheets).filter(n => b.sheets[n].rows.length).map(n => [SHEET_LABELS[n] || n, b.sheets[n].rows.length]), error: '', code: '', input: '' };
+    },
+    /** حفظ ملف: تنزيل في المتصفح، أو حفظ في ملفات الموبايل + مشاركة داخل التطبيق */
+    async saveFile(name, blob, share) {
+      if (this.isNative && this.fsPlugin) {
+        const w = await this.nativeWrite(this.safeName(this.company ? this.company.name : '') + '/' + name, blob);
+        if (share) await this.nativeShare([w], name);
+        return w;
+      }
+      this.download(blob, name);
+      return { label: 'التنزيلات/' + name };
+    },
+
+    storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    storageSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    storageRemove(k) { try { localStorage.removeItem(k); } catch (e) {} },
+}));
