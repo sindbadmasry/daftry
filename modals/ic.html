@@ -1,0 +1,205 @@
+<!-- ===================== تحويل بين شركتين ===================== -->
+<template x-if="icF.show">
+<div class="o-dlg-bg">
+  <div class="o-dlg o-dlg-l ic-dlg" role="dialog" aria-label="تحويل بين شركتين">
+    <header><h3 x-text="(icF.id ? 'تعديل تحويل ' : 'تحويل ') + (icF.kind === 'goods' ? 'بضاعة' : 'فلوس') + ' بين شركتين'"></h3><button type="button" @click="icF.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <div class="o-sw ic-kind" x-show="!icF.id" role="tablist">
+        <button type="button" role="tab" @click="icF.kind = 'goods'; icF.err = ''" :class="icF.kind === 'goods' ? 'on' : ''"><i class="fa-solid fa-dolly"></i> بضاعة</button>
+        <button type="button" role="tab" @click="icF.kind = 'cash'; icF.err = ''" :class="icF.kind === 'cash' ? 'on' : ''"><i class="fa-solid fa-money-bill-transfer"></i> فلوس</button>
+      </div>
+      <div class="ic-cos">
+        <fieldset>
+          <legend>من</legend>
+          <select x-model="icF.from" @focus="$el._was = icF.from; icKeepNames()" @change="icCo('from', $el._was)" :disabled="!!icF.id" class="inp" aria-label="الشركة اللي بتبعت"><template x-for="c in icCos" :key="c.id"><option :value="c.id" x-text="c.name" :selected="icF.from === c.id"></option></template></select>
+          <select x-show="icF.kind === 'goods'" x-model="icF.fwh" class="inp" aria-label="من مخزن"><template x-for="w in icWhs('from')" :key="w.ID"><option :value="w.ID" x-text="w.Name" :selected="icF.fwh === w.ID"></option></template></select>
+          <select x-show="icF.kind === 'cash'" x-model="icF.fcb" class="inp" aria-label="من خزنة"><template x-for="c in icCbs('from')" :key="c.ID"><option :value="c.ID" x-text="c.Name + ' — ' + fmt(c.bal)" :selected="icF.fcb === c.ID"></option></template></select>
+        </fieldset>
+        <button type="button" x-show="!icF.id" @click="icSwap()" class="o-ico" title="اعكس الاتجاه" aria-label="اعكس الاتجاه"><i class="fa-solid fa-right-left"></i></button>
+        <fieldset>
+          <legend>إلى</legend>
+          <select x-model="icF.to" @focus="$el._was = icF.to; icKeepNames()" @change="icCo('to', $el._was)" :disabled="!!icF.id" class="inp" aria-label="الشركة اللي بتستلم"><template x-for="c in icCos" :key="c.id"><option :value="c.id" x-text="c.name" :selected="icF.to === c.id"></option></template></select>
+          <select x-show="icF.kind === 'goods'" x-model="icF.twh" class="inp" aria-label="إلى مخزن"><template x-for="w in icWhs('to')" :key="w.ID"><option :value="w.ID" x-text="w.Name" :selected="icF.twh === w.ID"></option></template></select>
+          <select x-show="icF.kind === 'cash'" x-model="icF.tcb" class="inp" aria-label="إلى خزنة"><template x-for="c in icCbs('to')" :key="c.ID"><option :value="c.ID" x-text="c.Name + ' — ' + fmt(c.bal)" :selected="icF.tcb === c.ID"></option></template></select>
+        </fieldset>
+      </div>
+      <div class="ic-row">
+        <div><label class="lbl" for="ic-date">التاريخ</label><input id="ic-date" type="date" x-model="icF.date" :class="dateCls(icF.date)" class="inp"></div>
+        <div x-show="icF.kind === 'cash'"><label class="lbl" for="ic-amt">المبلغ</label><input id="ic-amt" type="number" step="any" min="0" inputmode="decimal" x-model="icF.amount" class="inp"></div>
+        <div class="wide"><label class="lbl" for="ic-note">ملاحظات</label><input id="ic-note" type="text" x-model="icF.notes" class="inp"></div>
+      </div>
+      <p x-show="icF.kind === 'cash' && icF.fcb && num(icF.amount) > 0 && num(icF.amount) > ((icCbs('from').find(c => c.ID === icF.fcb) || {}).bal || 0)" class="ic-warn">المبلغ أكبر من رصيد الخزنة</p>
+
+      <template x-if="icF.kind === 'goods'">
+        <div class="ic-lines">
+          <div class="ic-lh"><span>الصنف</span><span>المبعوت</span><span>المستلم</span><span>السعر</span><span>القيمة</span><span></span></div>
+          <template x-for="(l, i) in icF.lines" :key="l.k">
+            <div class="ic-l">
+              <div class="ic-m">
+                <select x-model="l.m" @change="icPick(l)" class="inp" aria-label="الصنف"><option value="">اختار الصنف</option><template x-for="m in icMats" :key="m.ID"><option :value="m.ID" x-text="m.l" :selected="l.m === m.ID"></option></template></select>
+                <small x-show="l.m" class="ic-to">
+                  <span x-text="'عند ' + coName(icF.to) + ':'"></span>
+                  <select x-model="l.t" aria-label="الصنف عند المستلم"><option value="" x-text="icTarget({ m: l.m, t: '' }) ? 'نفس الصنف' : 'هيتضاف صنف جديد'"></option><template x-for="m in icToMats()" :key="m.ID"><option :value="m.ID" x-text="m.Name" :selected="l.t === m.ID"></option></template></select>
+                </small>
+              </div>
+              <label><span x-text="'المبعوت' + (icU(l) ? ' (' + icU(l) + ')' : '')"></span><input type="number" step="any" min="0" inputmode="decimal" x-model="l.q" class="inp" :class="l.m && num(l.q) * icK(l) > icHave(l) + .001 ? 'bad' : ''" aria-label="الكمية المبعوتة"></label>
+              <label><span>المستلم</span><input type="number" step="any" min="0" inputmode="decimal" x-model="l.r" :placeholder="l.q || 'زي المبعوت'" class="inp" aria-label="الكمية المستلمة"></label>
+              <label><span x-text="'السعر' + (icU(l) ? ' / ' + icU(l) : '')"></span><input type="number" step="any" min="0" inputmode="decimal" x-model="l.p" class="inp" aria-label="السعر"><small x-show="l.m" class="ic-p"><button type="button" @click="icUse(l, 'cost')">بالتكلفة</button> · <button type="button" @click="icUse(l, 'sell')">سعر البيع</button></small></label>
+              <b x-text="fmt(icVal(l))"></b>
+              <button type="button" @click="icDrop(i)" class="o-ico" title="شيل السطر" aria-label="شيل السطر"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </template>
+          <button type="button" @click="icAdd()" class="o-lnk ic-add">+ صنف تاني</button>
+          <button type="button" @click="icF.more = !icF.more" class="o-lnk ic-add" x-text="icF.more ? 'إخفاء النقل والعربية' : 'النقل والعربية'"></button>
+          <div x-show="icF.more" class="ic-row ic-tr">
+            <div><label class="lbl" for="ic-truck">رقم العربية</label><input id="ic-truck" type="text" x-model="icF.truck" class="inp"></div>
+            <div><label class="lbl" for="ic-drv">السواق</label><input id="ic-drv" type="text" x-model="icF.driver" class="inp"></div>
+            <div class="wide"><label class="ic-ck"><input type="checkbox" x-model="icF.tr.on" @change="icF.tr.cb = (icX(icF.tr.by) || {}).generalCb || ''"> فيه مصاريف نقل</label></div>
+            <template x-if="icF.tr.on"><div class="ic-row wide">
+              <div><label class="lbl" for="ic-tby">على مين</label><select id="ic-tby" x-model="icF.tr.by" @change="icF.tr.cb = (icX(icF.tr.by) || {}).generalCb || ''" class="inp"><option value="from" x-text="'على ' + coName(icF.from)"></option><option value="to" x-text="'على ' + coName(icF.to) + ' (تتحمّل على تكلفة البضاعة)'"></option></select></div>
+              <div><label class="lbl" for="ic-tam">المبلغ</label><input id="ic-tam" type="number" step="any" min="0" x-model="icF.tr.amount" class="inp"></div>
+              <div><label class="lbl" for="ic-tpt">الناقل</label><input id="ic-tpt" type="text" x-model="icF.tr.party" class="inp" placeholder="اختياري"></div>
+              <div><label class="lbl" for="ic-tcb">الدفع</label><select id="ic-tcb" @change="icF.tr.credit = $el.value === 'credit'; if ($el.value !== 'credit') icF.tr.cb = $el.value" class="inp"><template x-for="c in icCbs(icF.tr.by)" :key="c.ID"><option :value="c.ID" x-text="'من ' + c.Name" :selected="!icF.tr.credit && icF.tr.cb === c.ID"></option></template><option value="credit" :selected="icF.tr.credit">آجل على حساب الناقل</option></select></div>
+            </div></template>
+          </div>
+        </div>
+      </template>
+      <p class="o-note ic-hint" x-text="icF.kind === 'goods' ? 'بتتسجل فاتورة بيع عند «' + coName(icF.from) + '» وفاتورة شراء عند «' + coName(icF.to) + '» بنفس الرقم والقيمة، والمخزون والحسابات بتتظبط في الاتنين.' : 'بيتسجل صرف من «' + coName(icF.from) + '» وقبض في «' + coName(icF.to) + '» على حسابهم عند بعض.'"></p>
+    </div>
+    <p x-show="icF.err" class="ic-err" role="alert" x-text="icF.err"></p>
+    <footer>
+      <b class="ic-tot" x-text="fmt(icF.kind === 'goods' ? icTotal : num(icF.amount)) + ' ج'"></b>
+      <button type="button" @click="saveIc()" :disabled="icF.busy" class="o-btn o-pri" x-text="icF.busy ? 'جاري التسجيل في الشركتين...' : icF.id ? 'حفظ التعديل' : 'سجّل التحويل'"></button>
+      <button type="button" @click="icF.show = false" class="o-btn">إلغاء</button>
+    </footer>
+  </div>
+</div>
+</template>
+
+<!-- ===================== مطابقة حسابات الشركات ===================== -->
+<template x-if="icMw.show">
+<div class="o-dlg-bg">
+  <div class="o-dlg o-dlg-l" role="dialog" aria-label="مطابقة حسابات الشركات">
+    <header><h3>مطابقة حسابات الشركات</h3><button type="button" @click="icMw.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b im">
+      <p class="o-note">اللي «أ» شايفاه على «ب» لازم يكون هو نفسه اللي «ب» شايفاه لـ«أ». أي فرق سببه تحويل ناقص عند واحدة، أو حركة اتسجلت على الحساب في شركة بس.</p>
+      <label class="ic-ck"><input type="checkbox" x-model="icMw.all"> اعرض كل التحويلات (مش اللي فيها مشكلة بس)</label>
+      <template x-for="p in icPairs" :key="p.key">
+        <section class="im-p" :class="p.none ? 'none' : p.ok ? 'ok' : 'bad'">
+          <header>
+            <b><span class="co-tag"><i :style="'background:' + p.ca"></i><span x-text="p.a"></span></span> <i class="fa-solid fa-right-left"></i> <span class="co-tag"><i :style="'background:' + p.cb"></i><span x-text="p.b"></span></span></b>
+            <span class="o-badge" :class="p.none ? '' : p.ok ? 'ob-g' : 'ob-r'" x-text="p.none ? 'مفيش تعامل بينهم' : p.ok ? 'متطابق' : Math.abs(p.diff) > .009 ? 'فرق ' + fmt(Math.abs(p.diff)) + ' ج' : p.bad + ' محتاج مراجعة'"></span>
+          </header>
+          <div x-show="!p.none" class="im-b">
+            <p><span x-text="'في دفاتر ' + p.a"></span><b x-text="Math.abs(p.ba) < .01 ? 'خالصين' : p.b + (p.ba > 0 ? ' عليها ' : ' ليها ') + fmt(Math.abs(p.ba))"></b></p>
+            <p><span x-text="'في دفاتر ' + p.b"></span><b x-text="Math.abs(p.bb) < .01 ? 'خالصين' : p.a + (p.bb > 0 ? ' عليها ' : ' ليها ') + fmt(Math.abs(p.bb))"></b></p>
+          </div>
+          <template x-if="icRowsOf(p).length"><div class="o-sub-wrap"><table class="o-sub">
+            <thead><tr><th>التاريخ</th><th>من ← إلى</th><th>البيان</th><th class="n">القيمة</th><th>الحالة</th><th></th></tr></thead>
+            <tbody><template x-for="r in icRowsOf(p)" :key="r.id"><tr>
+              <td x-text="fmtDate(r.date)"></td><td x-text="r.from + ' ← ' + r.to"></td><td x-text="r.kind + (r.items ? ': ' + r.items : '')"></td>
+              <td class="n" x-text="fmt(r.va) + (r.vb !== null && Math.abs(r.vb - r.va) > .009 ? ' / ' + fmt(r.vb) : '')"></td>
+              <td><span class="o-badge" :class="{ ok: 'ob-g', miss: 'ob-r', diff: 'ob-o' }[r.st] || ''" x-text="{ ok: 'متطابق', miss: 'ناقص عند ' + r.miss, diff: r.d2 ? 'تاريخها عند التانية ' + r.d2 : 'القيمة مختلفة', lock: 'فترته اتقفلت' }[r.st] || ''"></span></td>
+              <td class="im-a"><button type="button" x-show="r.can && r.st === 'miss'" @click="icComplete(r)" class="o-btn o-pri">سجّله هناك</button><button type="button" x-show="r.can && r.st === 'diff'" @click="openIc(r.r, '', '', r.co)" class="o-btn">راجعه</button><button type="button" x-show="r.can && (r.st === 'miss' || r.st === 'diff')" @click="deleteIc(r.r, r.co)" class="o-btn o-del">احذفه</button></td>
+            </tr></template></tbody>
+          </table></div></template>
+          <template x-if="p.ex.length"><div>
+            <h4>حركات على الحساب اتسجلت في شركة واحدة بس (غالباً سبب الفرق)</h4>
+            <div class="o-sub-wrap"><table class="o-sub"><tbody><template x-for="(r, i) in p.ex" :key="i"><tr><td x-text="r.at"></td><td x-text="r.date"></td><td x-text="r.desc"></td><td class="n" x-text="fmt(Math.abs(r.v)) + (r.v > 0 ? ' عليها' : ' ليها')"></td></tr></template></tbody></table></div>
+          </div></template>
+          <template x-for="l in p.links.filter(z => !z.fixed)" :key="l.at"><p class="im-l"><span x-text="l.l"></span><select @change="icLink(l, $el.value)" class="inp" :aria-label="l.l"><option value="" x-text="l.id ? 'من غير ربط' : 'هيتعمل لوحده مع أول تحويل'"></option><template x-for="o in l.opts" :key="o.ID"><option :value="o.ID" x-text="o.Name" :selected="l.id === o.ID"></option></template></select></p></template>
+        </section>
+      </template>
+    </div>
+    <footer><button type="button" x-show="isAdmin" @click="icMw.show = false; openIc(null, 'goods')" class="o-btn"><i class="fa-solid fa-dolly"></i> تحويل جديد</button><button type="button" @click="icMw.show = false" class="o-btn o-pri">تم</button></footer>
+  </div>
+</div>
+</template>
+
+<!-- ===================== بيانات الشركة ===================== -->
+<template x-if="coEd.show">
+<div class="o-dlg-bg">
+  <div class="o-dlg" role="dialog" aria-label="بيانات الشركة">
+    <header><h3>بيانات الشركة</h3><button type="button" @click="coEd.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b ce">
+      <div class="ce-top">
+        <label class="ce-logo" title="اختار اللوجو"><template x-if="coEd.logo"><img :src="coEd.logo" alt="اللوجو"></template><template x-if="!coEd.logo"><span :style="'background:' + CO_COLORS[coEd.color]" x-text="coIni({ name: coEd.name })"></span></template><input type="file" accept="image/*" @change="coLogoPick($event)" aria-label="لوجو الشركة"><em>تغيير اللوجو</em></label>
+        <div class="flex-1"><label class="lbl" for="ce-name">اسم الشركة</label><input id="ce-name" type="text" x-model="coEd.name" class="inp"><button type="button" x-show="coEd.logo" @click="coEd.logo = ''" class="o-lnk">شيل اللوجو</button></div>
+      </div>
+      <div><span class="lbl">لون الشركة (في القوايم والفواتير المطبوعة)</span><div class="co-colors"><template x-for="(h, i) in CO_COLORS" :key="h"><button type="button" @click="coEd.color = i" :class="coEd.color === i ? 'on' : ''" :style="'background:' + h" :aria-label="'لون ' + (i + 1)"></button></template></div></div>
+      <div class="ic-row"><div><label class="lbl" for="ce-ph">الهاتف</label><input id="ce-ph" type="tel" x-model="coEd.phone" class="inp"></div><div><label class="lbl" for="ce-tax">رقم التسجيل الضريبي</label><input id="ce-tax" type="text" x-model="coEd.tax" class="inp"></div></div>
+      <div><label class="lbl" for="ce-ad">العنوان</label><input id="ce-ad" type="text" x-model="coEd.address" class="inp"></div>
+      <p class="o-note">الاسم واللوجو والعنوان والهاتف بيطلعوا فوق كل فاتورة وتقرير مطبوع من الشركة دي.</p>
+    </div>
+    <footer><button type="button" @click="saveCoEd()" :disabled="coEd.busy" class="o-btn o-pri">حفظ</button><button type="button" @click="coEd.show = false" class="o-btn">إلغاء</button></footer>
+  </div>
+</div>
+</template>
+
+<!-- ===================== مستخدم وشركاته ===================== -->
+<template x-if="usrW.show">
+<div class="o-dlg-bg">
+  <form class="o-dlg" role="dialog" aria-label="المستخدم وشركاته" @submit.prevent="saveUsr()">
+    <header><h3 x-text="usrW.edit ? usrW.username : 'مستخدم جديد'"></h3><button type="button" @click="usrW.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <div class="ic-row">
+        <div x-show="!usrW.edit"><label class="lbl" for="uw-n">اسم المستخدم</label><input id="uw-n" type="text" x-model="usrW.username" autocomplete="off" class="inp"></div>
+        <div x-show="!usrW.self"><label class="lbl" for="uw-p" x-text="usrW.edit ? 'كلمة مرور جديدة (سيبها فاضية لو مش هتتغيّر)' : 'كلمة المرور'"></label><input id="uw-p" type="password" x-model="usrW.password" autocomplete="new-password" class="inp"></div>
+      </div>
+      <h4 class="uw-h">الشركات المسموح بيها ودوره في كل واحدة</h4>
+      <div class="uw-l">
+        <template x-for="r in usrW.rows" :key="r.id">
+          <div class="uw-r" :class="r.role ? '' : 'off'">
+            <span class="co-tag"><i :style="'background:' + r.color"></i><b x-text="r.name"></b></span>
+            <select x-model="r.role" :disabled="usrW.self" class="inp" :aria-label="'الدور في ' + r.name"><option value="">مش مسموح له</option><option value="admin">مدير (كل حاجة)</option><option value="viewer">مراقب (يشوف بس)</option><option value="worker">موظف (يسجّل شغله)</option></select>
+            <select x-show="r.role === 'worker'" x-model="r.wh" class="inp" :aria-label="'المخزن في ' + r.name"><option value="">كل المخازن</option><template x-for="w in r.whs" :key="w.ID"><option :value="w.ID" x-text="w.Name" :selected="r.wh === w.ID"></option></template></select>
+            <label x-show="r.role && r.was && !usrW.self" class="ic-ck"><input type="checkbox" x-model="r.active"> شغال</label>
+          </div>
+        </template>
+      </div>
+      <p class="o-note" x-text="usrW.self ? 'ده حسابك: دورك بيغيّره مدير تاني، وكلمة مرورك من «الإعدادات».' : 'بيدخل باسم مستخدم وكلمة مرور واحدة، ويشوف الشركات المسموح بيها بس. الموظف مبيشوفش التكلفة ولا الأرباح.'"></p>
+    </div>
+    <footer><button type="submit" x-show="!usrW.self" :disabled="usrW.busy" class="o-btn o-pri">حفظ</button><button type="button" @click="usrW.show = false" class="o-btn" x-text="usrW.self ? 'إغلاق' : 'إلغاء'"></button></footer>
+  </form>
+</div>
+</template>
+
+<!-- ===================== نسخ أصناف وأسعار بين الشركات ===================== -->
+<template x-if="coCopyW.show">
+<div class="o-dlg-bg">
+  <div class="o-dlg" role="dialog" aria-label="نسخ بيانات بين الشركات">
+    <header><h3>نسخ أصناف وأسعار بين الشركات</h3><button type="button" @click="coCopyW.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <div><label class="lbl" for="cc-from">من شركة</label><select id="cc-from" x-model="coCopyW.from" @change="coCopyW.done = []" class="inp"><template x-for="x in coCtxs('admin')" :key="x.company.id"><option :value="x.company.id" x-text="x.company.name" :selected="coCopyW.from === x.company.id"></option></template></select></div>
+      <div class="cc-w">
+        <span class="lbl">هتنسخ إيه</span>
+        <label class="ic-ck"><input type="checkbox" x-model="coCopyW.what.materials"> الأصناف اللي مش موجودة هناك</label>
+        <label class="ic-ck"><input type="checkbox" x-model="coCopyW.what.prices"> أسعار البيع والشرا للأصناف الموجودة (بنفس الاسم)</label>
+        <label class="ic-ck"><input type="checkbox" x-model="coCopyW.what.parties"> أسماء العملاء والموردين (من غير أرصدة)</label>
+        <label class="ic-ck"><input type="checkbox" x-model="coCopyW.what.settings"> إعدادات الضرايب والعربيات والميزانية</label>
+      </div>
+      <div class="cc-w">
+        <span class="lbl">إلى</span>
+        <template x-for="p in coCopyPlan" :key="p.id"><label class="ic-ck cc-t"><input type="checkbox" :checked="p.on" @change="coCopyW.to = Object.assign({}, coCopyW.to, { [p.id]: $el.checked }); coCopyW.done = []"> <span class="co-tag"><i :style="'background:' + p.color"></i></span><b x-text="p.name"></b><small x-text="p.text"></small></label></template>
+      </div>
+      <template x-for="d in coCopyW.done" :key="d.name"><p class="cc-d" :class="d.ok ? 'o-green' : 'o-red'"><i class="fa-solid" :class="d.ok ? 'fa-check' : 'fa-xmark'"></i> <span x-text="d.name + ': ' + d.text"></span></p></template>
+    </div>
+    <footer><button type="button" @click="runCoCopy()" :disabled="coCopyW.busy" class="o-btn o-pri" x-text="coCopyW.busy ? 'جاري النسخ...' : 'انسخ'"></button><button type="button" @click="coCopyW.show = false" class="o-btn">إغلاق</button></footer>
+  </div>
+</div>
+</template>
+
+<!-- ===================== حذف شركة ===================== -->
+<template x-if="coDelW.show">
+<div class="o-dlg-bg">
+  <form class="o-dlg" role="dialog" aria-label="حذف الشركة" @submit.prevent="coDelete()">
+    <header><h3 x-text="'حذف «' + coDelW.name + '» نهائي'"></h3><button type="button" @click="coDelW.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <p>كل حركات الشركة ومخازنها وحساباتها وصورها <b x-text="coDelW.cloud ? 'هتتمسح من السيرفر عند كل المستخدمين' : 'هتتمسح من الجهاز ده'"></b>. هنحفظ نسخة احتياطية على جهازك الأول.</p>
+      <p>لو بس مش عايزها في القايمة، «أرشفة» بتخفيها وبتسيب بياناتها.</p>
+      <div><label class="lbl" for="cd-t" x-text="'اكتب اسم الشركة للتأكيد: ' + coDelW.name"></label><input id="cd-t" type="text" x-model="coDelW.typed" autocomplete="off" class="inp"></div>
+    </div>
+    <footer><button type="submit" :disabled="coDelW.busy || coDelW.typed.trim() !== coDelW.name" class="o-btn o-danger" x-text="coDelW.busy ? 'جاري الحذف...' : 'احفظ نسخة واحذف'"></button><button type="button" @click="coDelW.show = false" class="o-btn">إلغاء</button></footer>
+  </form>
+</div>
+</template>

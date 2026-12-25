@@ -1,1 +1,99 @@
-<div></div>
+<!-- ===================== الشركات: الكروت / المستخدمين × الشركات / صاحب النظام ===================== -->
+<section class="own-scr co-scr">
+  <div class="o-cp">
+    <div class="o-cp-1">
+      <button type="button" x-show="coTab === 'list' && canAddCompany" @click="newCompany()" class="o-btn o-pri">شركة جديدة</button>
+      <button type="button" x-show="coTab === 'users'" @click="openUsr('')" class="o-btn o-pri">مستخدم جديد</button>
+      <nav class="o-bc" aria-label="المسار"><span class="last"><b x-text="coTab === 'users' ? 'المستخدمين والشركات' : coTab === 'system' ? 'كل شركات النظام' : 'الشركات'"></b></span></nav>
+      <i x-show="coLoading" class="fa-solid fa-spinner fa-spin o-muted" title="جاري تحميل الأرقام"></i>
+    </div>
+    <div class="o-cp-3">
+      <div class="o-sw co-tabs" role="tablist">
+        <button type="button" role="tab" @click="coTab = 'list'" :class="coTab === 'list' ? 'on' : ''"><i class="fa-solid fa-building"></i> <span>الشركات</span></button>
+        <button type="button" role="tab" x-show="isAdmin" @click="coTab = 'users'" :class="coTab === 'users' ? 'on' : ''"><i class="fa-solid fa-users-gear"></i> <span>المستخدمين</span></button>
+        <button type="button" role="tab" x-show="isSystemOwner" @click="loadSys()" :class="coTab === 'system' ? 'on' : ''"><i class="fa-solid fa-crown"></i> <span>صاحب النظام</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- الكروت -->
+  <template x-if="coTab === 'list'">
+    <div>
+      <div class="o-bar" x-show="companies.length > 1">
+        <button type="button" x-show="seeAll" @click="go('group')" class="o-btn"><i class="fa-solid fa-chart-pie"></i> لوحة المجموعة</button>
+        <button type="button" x-show="isAdmin" @click="openIc(null, 'goods')" class="o-btn"><i class="fa-solid fa-dolly"></i> تحويل بضاعة</button>
+        <button type="button" x-show="isAdmin" @click="openIc(null, 'cash')" class="o-btn"><i class="fa-solid fa-money-bill-transfer"></i> تحويل فلوس</button>
+        <button type="button" x-show="seeAll" @click="openIcMatch()" class="o-btn co-match"><i class="fa-solid fa-scale-balanced"></i> المطابقة <b x-show="icPending.length" x-text="icPending.length"></b></button>
+        <button type="button" x-show="isAdmin" @click="openCoCopy('')" class="o-btn"><i class="fa-solid fa-copy"></i> نسخ أصناف وأسعار</button>
+      </div>
+      <div class="co-grid">
+        <template x-for="r in coRows" :key="r.id">
+          <article class="co-card" :class="(r.cur ? 'cur ' : '') + (r.c.archived ? 'arch' : '')" :style="'--cc:' + coColor(r.c)">
+            <header>
+              <template x-if="r.logo"><img :src="r.logo" alt="" class="co-logo"></template>
+              <template x-if="!r.logo"><span class="co-av" x-text="coIni(r.c)"></span></template>
+              <div><b x-text="r.c.name"></b><small x-text="coSub(r)"></small></div>
+              <button type="button" class="o-ico" @click.stop="coMenu(r, $el)" :aria-label="'أوامر ' + r.c.name" title="أوامر"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+            </header>
+            <p class="co-badges"><span x-show="r.cur" class="o-badge ob-v">بتشتغل عليها دلوقتي</span><span x-show="r.on && !r.cur" class="o-badge ob-t">معروضة معاها</span><span x-show="r.c.archived" class="o-badge">في الأرشيف</span><span x-show="r.locked" class="o-badge ob-o">مقفولة</span></p>
+            <template x-if="r.fig">
+              <dl>
+                <div><dt>مبيعات الشهر</dt><dd x-text="fmt(r.fig.sales)"></dd></div><div><dt>صافي ربح الشهر</dt><dd dir="ltr" x-text="fmt(r.fig.net)" :class="r.fig.net < 0 ? 'o-red' : ''"></dd></div>
+                <div><dt>النقدية</dt><dd dir="ltr" x-text="fmt(r.fig.cash)" :class="r.fig.cash < 0 ? 'o-red' : ''"></dd></div><div><dt>البضاعة</dt><dd x-text="fmt(r.fig.stock)"></dd></div>
+                <div><dt>لينا</dt><dd x-text="fmt(r.fig.rec)"></dd></div><div><dt>علينا</dt><dd x-text="fmt(r.fig.pay)"></dd></div>
+              </dl>
+            </template>
+            <template x-if="!r.fig"><p class="co-nofig" x-text="r.locked ? 'ادخل عليها باسم المستخدم وكلمة المرور بتوعها' : r.c.archived ? 'رجّعها من الأرشيف عشان تفتحها' : r.role === 'worker' ? 'دورك فيها موظف: افتحها وسجّل شغلك' : 'جاري تحميل الأرقام...'"></p></template>
+            <footer x-show="!r.c.archived">
+              <button type="button" class="o-btn" :class="r.cur ? '' : 'o-pri'" @click="r.cur ? openLauncher() : pickCo(r.c).then(ok => ok && openLauncher())" x-text="r.locked ? 'دخول' : 'افتح'"></button>
+              <label x-show="!r.cur"><input type="checkbox" :checked="r.on" @change="toggleCo(r.c)"> <span x-text="'اعرضها مع «' + company.name + '»'"></span></label>
+            </footer>
+          </article>
+        </template>
+      </div>
+      <p class="o-note" x-show="companies.length < 2">ضيف شركة تانية وانقل بينهم من فوق، أو اعرضهم مع بعض. كل شركة ليها مخازنها وخزنها وحساباتها ومستخدمينها لوحدها.</p>
+    </div>
+  </template>
+
+  <!-- المستخدمين × الشركات -->
+  <template x-if="coTab === 'users'">
+    <div class="o-list-wrap co-um">
+      <table class="dtable o-list">
+        <thead><tr><th>المستخدم</th><template x-for="x in coCtxs('admin')" :key="x.company.id"><th><span class="co-tag"><i :style="'background:' + coColor(x.company)"></i><span x-text="x.company.name"></span></span></th></template></tr></thead>
+        <tbody>
+          <template x-for="p in coPeople" :key="p.u">
+            <tr class="r" tabindex="0" @click="openUsr(p.u)" @keydown.enter="openUsr(p.u)">
+              <td class="o-b"><span class="o-usr"><i :style="'--cc:' + CO_COLORS[p.u.length % CO_COLORS.length]" x-text="p.u.slice(0, 1)"></i><span x-text="p.u"></span><small x-show="p.me" class="o-muted">(إنت)</small></span></td>
+              <template x-for="(c, i) in p.cells" :key="i"><td><template x-if="c"><span><span class="o-badge" :class="c.off ? '' : c.r === 'admin' ? 'ob-v' : c.r === 'viewer' ? 'ob-b' : 'ob-g'" x-text="c.off ? 'موقوف' : c.l"></span> <small class="o-muted" x-text="c.own ? 'صاحب الشركة' : c.wh"></small></span></template><template x-if="!c"><span class="o-nil">—</span></template></td></template>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p class="o-note">دوس على المستخدم وحدد يدخل على أنهي شركات ودوره في كل واحدة. الصلاحيات الممنوعة (زي تعديل الأسعار) من «الإعدادات ← المستخدمين والصلاحيات» جوه الشركة.</p>
+    </div>
+  </template>
+
+  <!-- صاحب النظام -->
+  <template x-if="coTab === 'system'">
+    <div>
+      <div class="co-sys">
+        <b>مين يقدر يعمل شركة جديدة؟</b>
+        <label><input type="radio" name="sgn" :checked="!sysMain || sysMain.signup !== 'open'" @change="sysSignup(false)"> أنا بس</label>
+        <label><input type="radio" name="sgn" :checked="sysMain && sysMain.signup === 'open'" @change="sysSignup(true)"> أي حد معاه الرابط يعمل حساب وشركة</label>
+      </div>
+      <div class="o-list-wrap"><table class="dtable o-list">
+        <thead><tr><th>الشركة</th><th>أنشأها</th><th>التاريخ</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>
+          <template x-for="c in sysCos || []" :key="c.id">
+            <tr>
+              <td class="o-b"><span class="co-tag"><i :style="'background:' + coColor(c)"></i><span x-text="c.name"></span></span></td><td x-text="c.createdBy"></td><td x-text="fmtDate(c.createdAt)"></td>
+              <td><span class="o-badge" :class="c.blocked ? 'ob-r' : c.archived ? '' : 'ob-g'" x-text="c.blocked ? 'موقوفة' : c.archived ? 'في الأرشيف' : 'شغالة'"></span></td>
+              <td class="co-act"><button type="button" class="o-btn" @click="sysBlock(c)" x-text="c.blocked ? 'تشغيل' : 'إيقاف'"></button></td>
+            </tr>
+          </template>
+        </tbody>
+      </table></div>
+      <p class="o-note">الإيقاف بيمنع كل مستخدمي الشركة من الدخول وبياناتها بتفضل محفوظة. الحذف النهائي من كارت الشركة نفسها (لو إنت مديرها).</p>
+    </div>
+  </template>
+</section>

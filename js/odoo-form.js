@@ -141,7 +141,7 @@ window.DaftryParts.push(() => ({
   },
   /* أعمدة أو خطوط على محور زمني (من الشمال لليمين زي باقي رسوم البرنامج) */
   vwColumns(bk, V, ser, mark, ct, v, unit) {
-    const e = DO.esc, box = document.querySelector('.o-view'), W = Math.max(300, Math.min(1500, (box ? box.clientWidth : 900) - 34)), H = W < 520 ? 260 : 330, n = bk.length;
+    const e = DO.esc, box = document.querySelector('.o-view'), W = v.w || Math.max(300, Math.min(1500, (box ? box.clientWidth : 900) - 34)), H = W < 520 ? 260 : 330, n = bk.length;
     const stack = DO.stacked = ct === 'bar' && ser.length > 1 && (v.st ? v.st === 'stack' : ser.length > 3);
     let hi = 0, lo = 0;
     bk.forEach(b => { if (stack) { let p = 0, q = 0; ser.forEach(s => { const z = V(b, s); if (z > 0) p += z; else q += z; }); hi = Math.max(hi, p); lo = Math.min(lo, q); } else ser.forEach(s => { const z = V(b, s); hi = Math.max(hi, z); lo = Math.min(lo, z); }); });

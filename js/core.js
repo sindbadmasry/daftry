@@ -140,7 +140,6 @@ function daftryApp() {
     closeW: { show: false, step: 1, cutoff: '', hash: '', verified: false, where: '', verifyError: '', code: '', input: '', result: null },
     restoreW: { show: false, backup: null, counts: [], error: '', code: '', input: '' },
     backupDirName: '', lastBackup: '',
-    settingsForm: { Shop_Name: '', Shop_Phone: '' },
     userForm: { username: '', password: '', role: 'worker', warehouse: '', active: true },
     pwForm: { oldPassword: '', newPassword: '' },
 

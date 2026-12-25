@@ -2,13 +2,16 @@ window.DaftryParts.push(() => ({
     /* ---------- الطباعة ---------- */
     /* ستايل الطباعة الملون (نفسه في نافذة الطباعة وملف PDF) */
     printCss(s) {
+      // كل شركة بلونها: الرأس بلونها، وعناوين الجداول بدرجة فاتحة منه
+      const c = this.coColor(this.company), mix = k => '#' + [1, 3, 5].map(i => Math.round(255 - (255 - parseInt(c.slice(i, i + 2), 16)) * k).toString(16).padStart(2, '0')).join('');
       return `${s}{font-family:'Cairo',Tahoma,Arial,sans-serif;color:#1e293b;direction:rtl;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-        ${s} .pd-head{background:#d97706;color:#fff;border-radius:14px;padding:12px 16px;margin-bottom:8px;text-align:center}
+        ${s} .pd-head{background:${c};color:#fff;border-radius:8px;padding:12px 16px;margin-bottom:8px;text-align:center}
+        ${s} .pd-head img{display:block;max-height:64px;max-width:200px;margin:0 auto 6px;background:#fff;border-radius:6px;padding:5px 9px}
         ${s} .pd-head h2{margin:0;color:#fff;font-size:22px}${s} .pd-head p{margin:2px 0 0;color:#fff;font-size:12px;text-align:center}
-        ${s} h2,${s} h3{margin:6px 0;text-align:center}${s} h3{color:#b45309;font-size:18px}
+        ${s} h2,${s} h3{margin:6px 0;text-align:center}${s} h3{color:${c};font-size:18px}
         ${s} table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
         ${s} td,${s} th{border:1px solid #cbd5e1;padding:6px;text-align:center}
-        ${s} th{background:#fef3c7;color:#92400e;font-weight:800}${s} tr:nth-child(even) td{background:#f8fafc}
+        ${s} th{background:${mix(.14)};color:#1f2937;font-weight:800}${s} tr:nth-child(even) td{background:#f8fafc}
         ${s} td.blank{background:#fff;min-width:80px}
         ${s} .muted{color:#64748b;font-size:12px;text-align:center}${s} .total{font-size:18px;font-weight:bold;color:#065f46}
         ${s} .sign{display:flex;justify-content:space-between;margin-top:40px;font-weight:700}
@@ -30,8 +33,8 @@ window.DaftryParts.push(() => ({
       w.document.close();
     },
     printHeader() {
-      const phone = this.setting('Shop_Phone', '');
-      return `<div class="pd-head"><h2>${this.escape(this.shopName)}</h2>${phone ? `<p>${this.escape(phone)}</p>` : ''}</div>`;
+      const logo = this.logoOf(this), e = v => this.escape(v), sub = [this.setting('Shop_Address', ''), this.setting('Shop_Phone', '')].filter(Boolean), tax = this.taxOn ? this.setting('Tax_No', '') : '';
+      return `<div class="pd-head">${logo ? `<img src="${logo}" alt="">` : ''}<h2>${e(this.shopName)}</h2>${sub.length ? `<p>${sub.map(e).join(' · ')}</p>` : ''}${tax ? `<p>رقم التسجيل الضريبي: ${e(tax)}</p>` : ''}</div>`;
     },
 
     /* ---------- ملف PDF ملون للمشاركة (واتساب وغيره) ---------- */

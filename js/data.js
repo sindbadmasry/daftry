@@ -26,6 +26,8 @@ window.DaftryParts.push(() => ({
       this.toast.timer = setTimeout(() => this.toast.show = false, 3500);
     },
     confirmAction(message, fn, ok) { this.confirmBox = { show: true, message, fn, ok: ok || '' }; },
+    /* سؤال عادي (تسجيل/نقل) بلون التطبيق، والأحمر للحذف والإيقاف بس */
+    get confirmCalm() { const t = this.confirmBox.ok || ''; return !!t && !/حذف|شيل|سيب|إيقاف|أرشف|انقل|امسح|استرجاع/.test(t); },
     runConfirm() { const fn = this.confirmBox.fn; this.confirmBox.show = false; if (fn) fn(); },
     cancelConfirm() { const no = this.confirmBox.no; this.confirmBox.show = false; if (no) no(); },
     escape(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
@@ -172,7 +174,6 @@ window.DaftryParts.push(() => ({
       if (this.readMode && this.readMode.on) cache = false;
       this.data = Object.assign(EMPTY_DATA(), res);
       this.refreshUsage();
-      this.settingsForm = { Shop_Name: this.setting('Shop_Name', ''), Shop_Phone: this.setting('Shop_Phone', '') };
       if (this.defaultWh && !this.whById(this.defaultWh)) this.defaultWh = '';
       if (!(this.readMode && this.readMode.on)) this.syncCompany();
       if (cache && !this.isOffline) { try { localStorage.setItem(this.ck(CACHE_KEY), JSON.stringify({ user: this.user.username, data: res })); } catch (e) {} }

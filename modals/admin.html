@@ -72,11 +72,11 @@
 <!-- ===================== نافذة التأكيد ===================== -->
 <div x-show="confirmBox.show" x-cloak class="fixed inset-0 z-[3500] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
   <div class="bg-white w-full max-w-sm rounded-lg p-6 text-center">
-    <div class="w-16 h-16 bg-rose-100 text-rose-600 rounded-full mx-auto flex items-center justify-center text-2xl mb-3"><i class="fa-solid fa-triangle-exclamation"></i></div>
+    <div class="w-16 h-16 rounded-full mx-auto flex items-center justify-center text-2xl mb-3" :class="confirmCalm ? 'cf-calm' : 'bg-rose-100 text-rose-600'"><i class="fa-solid" :class="confirmCalm ? 'fa-circle-question' : 'fa-triangle-exclamation'"></i></div>
     <p class="font-black mb-5" x-text="confirmBox.message"></p>
     <div class="flex gap-2">
       <button @click="cancelConfirm()" class="flex-1 py-3 bg-slate-100 rounded-2xl font-black">إلغاء</button>
-      <button @click="runConfirm()" class="flex-1 py-3 bg-rose-600 text-white rounded-2xl font-black" x-text="confirmBox.ok || 'تأكيد'"></button>
+      <button @click="runConfirm()" class="flex-1 py-3 text-white rounded-2xl font-black" :class="confirmCalm ? 'cf-ok' : 'bg-rose-600'" x-text="confirmBox.ok || 'تأكيد'"></button>
     </div>
   </div>
 </div>

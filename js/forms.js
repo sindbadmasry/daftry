@@ -555,16 +555,6 @@ window.DaftryParts.push(() => ({
     },
 
     /* ---------- الإعدادات ---------- */
-    async saveShopSettings() {
-      this.loading = true;
-      for (const key of ['Shop_Name', 'Shop_Phone']) {
-        const res = await this.callApi('saveSetting', { key, value: this.settingsForm[key] });
-        if (!res || !res.success) { this.loading = false; return this.notify(res && res.error || 'خطأ', 'error'); }
-      }
-      this.loading = false;
-      this.notify('تم حفظ الإعدادات');
-      this.fetchData();
-    },
     openUserModal(u) {
       this.userForm = u ? { edit: true, username: u.Username, role: u.Role || 'worker', warehouse: u.Warehouse_ID || '', password: '', active: u.Active !== 'لا' } : { edit: false, username: '', role: 'worker', warehouse: '', password: '', active: true };
       this.userModal.show = true;

@@ -451,11 +451,12 @@ window.DaftryParts.push(() => ({
   vwSort(k) { const v = this.vw, s = v.sort || DO.last.so || {}; v.sort = s.k === k ? { k, d: -s.d } : { k, d: (['money', 'num', 'qty', 'pct', 'price', 'date', 'datetime'].includes((DO.last.M.fields[k] || {}).t) ? -1 : 1) }; v.page = 0; },
   vwActsOf(X, M) { M = M || this.vwM; return (M.acts || []).filter(a => !a.show || a.show(X.r, X.c)); },
   vwAct(X, id, M) { M = M || this.vwM; const a = M.acts.find(z => z.id === id); this.rowPop.show = false; if (a) return this.coRun(X, a.run, M); },
-  vwKebab(X, el) {
-    const r = el.getBoundingClientRect(), items = this.vwActsOf(X).map(a => ({ l: a.l, i: a.i, ic: a.ic || '', del: !!a.del, run: () => this.vwAct(X, a.id) }));
+  vwKebab(X, el) { this.popAt(el, this.vwActsOf(X).map(a => ({ l: a.l, i: a.i, ic: a.ic || '', del: !!a.del, run: () => this.vwAct(X, a.id) })), X.k); },
+  /* قايمة أوامر جنب الزرار اللي اتداس عليه */
+  popAt(el, items, k) {
     if (!items.length) return;
-    const h = items.length * 36 + 12, up = r.bottom + h > window.innerHeight && r.top > h;
-    this.rowPop = { show: true, k: X.k, x: Math.max(8, Math.min(r.left, window.innerWidth - 232)), y: up ? r.top - h : Math.min(r.bottom + 2, Math.max(8, window.innerHeight - h)), items };
+    const r = el.getBoundingClientRect(), h = items.length * 36 + 12, up = r.bottom + h > window.innerHeight && r.top > h;
+    this.rowPop = { show: true, k: k || '', x: Math.max(8, Math.min(r.left, window.innerWidth - 232)), y: up ? r.top - h : Math.min(r.bottom + 2, Math.max(8, window.innerHeight - h)), items };
   },
   rowPopRun(it) { this.rowPop.show = false; it.run(); },
   vwPage(d) { const v = this.vw; if (v.rec) { const i = this.vwInfo.idx + d, L = DO.last.rows; if (L.length) { const x = L[(i + L.length) % L.length]; v.rec = x.k; v.tab = 0; } return; } v.page = (v.page + d + this.vwInfo.pages) % this.vwInfo.pages; this.vwTop(); },

@@ -27,7 +27,7 @@ window.DaftryParts.push(() => ({
       let e; try { e = DaftryCloud.engine(c.id); } catch (x) { return; }
       e.onChange = async () => {
         if (!this.isLoggedIn || !this.company) return;
-        if (this.company.id !== c.id) { if (this.activeCos.includes(c.id)) this.loadCo(c.id); return; }
+        if (this.company.id !== c.id) { if (this.activeCos.includes(c.id) || this.coData(c.id)) this.loadCo(c.id); return; }
         if (e.me && (e.me.role !== this.user.role || (e.me.warehouse || '') !== (this.user.warehouse || ''))) { this.user = Object.assign({}, e.me); this.saveSession(c.id, this.user, 'firebase'); }
         if (this.loading) return;
         const r = await this.callApi('getAllData');

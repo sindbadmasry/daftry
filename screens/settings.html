@@ -26,12 +26,7 @@
         </label>
         <button x-show="vehiclesOn" @click="openVehicles('list')" class="st-row"><i class="ic fa-solid fa-truck-front"></i><span class="t"><b>العربيات</b><small x-text="vehicles.length + ' عربية'"></small></span><i class="fa-solid fa-chevron-left chev"></i></button>
         <button @click="openSetup('')" class="st-row"><i class="ic fa-solid fa-list-check"></i><span class="t"><b>تجهيز الشركة وأرصدة البداية</b><small x-text="setupLeft ? 'فاضل ' + setupLeft : 'خلص'"></small></span><i class="fa-solid fa-chevron-left chev"></i></button>
-        <button @click="stOpen = stOpen === 'shop' ? '' : 'shop'" class="st-row"><i class="ic fa-solid fa-store"></i><span class="t"><b>بيانات الشركة</b><small x-text="(settingsForm.Shop_Name || 'الاسم اللي بيظهر في الفواتير') + (settingsForm.Shop_Phone ? ' · ' + settingsForm.Shop_Phone : '')"></small></span><i class="fa-solid fa-chevron-down chev" :class="stOpen === 'shop' ? 'open' : ''"></i></button>
-        <div x-show="stOpen === 'shop'" class="st-fold">
-        <div><label class="lbl">الاسم (يظهر في الفواتير)</label><input type="text" x-model="settingsForm.Shop_Name" class="inp text-sm"></div>
-        <div><label class="lbl">رقم الهاتف</label><input type="text" x-model="settingsForm.Shop_Phone" class="inp text-sm"></div>
-        <button @click="saveShopSettings()" class="w-full py-3 bg-amber-600 text-white rounded-2xl font-black text-sm">حفظ البيانات</button>
-        </div>
+        <button @click="openCoEd(company)" class="st-row"><i class="ic fa-solid fa-store"></i><span class="t"><b>بيانات الشركة</b><small x-text="'الاسم واللوجو واللون والعنوان اللي بيظهروا في الفواتير' + (setting('Shop_Phone', '') ? ' · ' + setting('Shop_Phone', '') : '')"></small></span><i class="fa-solid fa-chevron-left chev"></i></button>
         <button @click="stOpen = stOpen === 'users' ? '' : 'users'" class="st-row"><i class="ic fa-solid fa-users"></i><span class="t"><b>المستخدمين والصلاحيات</b><small x-text="(data.Users || []).length + ' مستخدم'"></small></span><i class="fa-solid fa-chevron-down chev" :class="stOpen === 'users' ? 'open' : ''"></i></button>
         <div x-show="stOpen === 'users'" class="st-fold">
         <p class="text-[10px] font-bold text-slate-400">الموظف المرتبط بمخزن يرى بيانات مخزنه وعملياته فقط، ويتعامل على خزنة مخزنه أو عهدته الشخصية. التكاليف والأرباح وأرصدة الخزائن والعملاء لا تظهر للموظف.</p>

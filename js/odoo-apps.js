@@ -133,8 +133,8 @@
     { id: 'companies', name: 'الشركات', icon: 'fa-building', c: ['#017e84', '#2dd4bf'], show: x => x.seeAll || x.companies.length > 1 || x.canAddCompany, go: 'companies', badge: x => x.icPending ? x.icPending.length : 0, menus: [
       { l: 'شركاتي', go: 'companies' }, { l: 'لوحة المجموعة', go: 'group', show: x => x.seeAll && x.companies.length > 1 },
       grp('التحويلات', [act('تحويلات بين الشركات', 'intercompany'), run('بضاعة لشركة تانية', x => x.openIc(null, 'goods'), x => x.isAdmin && x.companies.length > 1), run('فلوس لشركة تانية', x => x.openIc(null, 'cash'), x => x.isAdmin && x.companies.length > 1), run('المطابقة', x => x.openIcMatch())], x => x.seeAll && x.companies.length > 1),
-      run('نسخ أصناف وأسعار', x => x.openCoCopy(), x => x.isAdmin && x.companies.length > 1), run('شركة جديدة', x => x.newCompany(), x => x.canAddCompany)] },
-    { id: 'users', name: 'المستخدمين', icon: 'fa-users-gear', c: ['#334155', '#64748b'], show: admin, act: 'users', menus: [act('المستخدمين', 'users'), run('سجل التعديلات', x => x.openAudit()), run('دعوة موظف (QR)', x => x.showInvite(), x => x.isCloud)] },
+      grp('الإعداد', [run('المستخدمين والشركات', x => x.openCoUsers(), admin), run('بيانات الشركة واللوجو', x => x.openCoEd(x.company), admin), run('نسخ أصناف وأسعار', x => x.openCoCopy(''), x => x.isAdmin && x.companies.length > 1), run('شركة جديدة', x => x.newCompany(), x => x.canAddCompany)])] },
+    { id: 'users', name: 'المستخدمين', icon: 'fa-users-gear', c: ['#334155', '#64748b'], show: admin, act: 'users', menus: [act('المستخدمين', 'users'), run('المستخدمين والشركات', x => x.openCoUsers(), x => x.companies.length > 1), run('سجل التعديلات', x => x.openAudit()), run('دعوة موظف (QR)', x => x.showInvite(), x => x.isCloud)] },
     { id: 'settings', name: 'الإعدادات', icon: 'fa-gear', c: ['#64748b', '#cbd5e1'], go: 'settings', menus: [{ l: 'الإعدادات العامة', go: 'settings' }, act('المستخدمين', 'users', null, admin), act('المخازن', 'warehouses', null, admin), { l: 'الشركات', go: 'companies' }] }
   ];
   const all2 = list => (list || []).flatMap(m => m.items ? m.items.map(z => Object.assign({ up: m }, z)) : [m]);
@@ -190,7 +190,7 @@ window.DaftryParts.push(() => ({
     if (id === 'companies' || id === 'group') this.coScreen(id);
     this.closeForms();
     this.nav = []; this.scr = id; this.launcher = false; this.currentTab = id;
-    if (!(this.curApp.go === id || DO.menuLeaves(this.curApp.menus).some(m => m.go === id))) this.curAppId = (DO.apps.find(a => a.go === id) || DO.apps[0]).id;
+    if (!(this.curApp.go === id || DO.menuLeaves(this.curApp.menus).some(m => m.go === id))) this.curAppId = (DO.apps.find(a => a.go === id) || DO.apps.find(a => DO.menuLeaves(a.menus).some(m => m.go === id)) || DO.apps[0]).id;
     if (['parties', 'cash', 'exp'].includes(id)) this.accTab = id;
     this.sideOpen = false; this.newMenu = false; this.plusOpen = false; this.navOpen = ''; this.vwMenu = ''; this.rowPop.show = false;
     this.vwTop();
