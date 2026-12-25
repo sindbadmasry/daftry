@@ -62,7 +62,7 @@ await app(x=>x.go('reports'));await p.waitForTimeout(200);
 await p.click('.rp-grid button:has-text("التسعير الذكي")');await p.waitForTimeout(200);
 eq('from reports',await app(x=>x.pricing.show),true);
 await app(x=>{x.pricing.show=false;x.go('stock');});await p.waitForTimeout(200);
-await p.click('.toolbar .mob > button');await p.click('.rm-menu button:visible:has-text("التسعير الذكي")');await p.waitForTimeout(200);
+await require('./helpers/view')(p).gear('التسعير الذكي');await p.waitForTimeout(200);
 eq('from stock menu',await app(x=>x.pricing.show),true);
 await app(x=>{x.pricing.show=false;});
 // المراقب: يشوف القائمة و«ليه؟» من غير تطبيق ولا تغيير الهامش

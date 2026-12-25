@@ -47,8 +47,7 @@ await app(x=>{x.dsc.show=false;});
 // ===== الفرز =====
 await app(async (x,ids)=>{await x.callApi('saveInvoice',{Type:'شراء',Warehouse_ID:'WH-MAIN',Party:'تاجر',Paid:0,lines:[{Material_ID:ids.mix,Qty:1000,Unit_Price:20}]});await x.fetchData();},ids);
 await app(x=>x.go('stock'));await p.waitForTimeout(200);
-await p.locator('.bg-white.border-2:has-text("خلطة") .rm-btn').first().click();await p.waitForTimeout(150);
-await p.locator('.rm-menu:visible button:has-text("فرز الصنف")').click();await p.waitForTimeout(200);
+await require('./helpers/view')(p).act('خلطة','فرز الصنف');await p.waitForTimeout(200);
 eq('sort open',await app((x,id)=>[x.sortF.show,x.sortF.Source_ID===id,x.sortF.Warehouse_ID],ids.mix),[true,true,'WH-MAIN']);
 await app((x,id)=>{const o=x.sortF.outputs[0];o.Material_ID=id;o.Qty=200;o.Price=40;const n=x.newSortOut();n.isNew=true;n.newName='نحاس أحمر';n.Qty=100;n.Price=50;x.sortF.outputs.push(n);x.sortF.Waste_Qty=50;},ids.al);await p.waitForTimeout(150);
 eq('preview',await app(x=>{const v=x.sortPrev;return [v.consumed,v.remQty,x.round(v.remAvg),v.bad||''];}),[350,650,9.23,'']);
@@ -141,9 +140,9 @@ const addId=await app(async (x,z)=>{const r=await x.callApi('saveStockMove',{Typ
 eq('legacy add exists',await app(x=>x.data.StockMoves.filter(m=>m.Type==='إضافة').length),1);
 eq('alert to add source',await app(x=>x.revAlertsAll.filter(a=>a.key.startsWith('addsrc:')).map(a=>a.t)),['إضافة مخزون من غير مصدر: 0.05 طن زهر']);
 eq('edit other move into add blocked',await app(async (x,z)=>{const r=await x.callApi('saveStockMove',{Type:'هالك',Material_ID:z.zh,From_Warehouse:'WH-MAIN',Waste_Qty:1});const r2=await x.callApi('saveStockMove',{ID:r.id,Type:'إضافة',Material_ID:z.zh,From_Warehouse:'WH-MAIN',Qty_Received:5});await x.callApi('deleteStockMove',{id:r.id});await x.fetchData();return r2.success;},z),false);
-await app(x=>{x.go('moves');x.txFilter='stock';});await p.waitForTimeout(250);
-eq('moves card warns',await p.locator('.mv-nosrc:visible').count(),1);
-await p.locator('.mv-nosrc:visible button').click();await p.waitForTimeout(250);
+await app(x=>{x.txFilter='stock';x.go('moves');});await p.waitForTimeout(250);
+eq('moves card warns',await p.locator('.o-card:visible').filter({hasText:'من غير مصدر'}).count(),1);
+await require('./helpers/view')(p).act('من غير مصدر','حدد المصدر');await p.waitForTimeout(250);
 eq('from-add form',await app((x,id)=>[x.sortF.show,x.sortF.fromAdd===id,x.num(x.sortF.outputs[0].Qty),x.sortF.Source_ID],addId),[true,true,0.05,'']);
 await p.selectOption('.srt-src',z.k2);await p.click('.srt-save');await p.waitForTimeout(500);
 eq('converted to sort',await app((x,z)=>[x.data.StockMoves.filter(m=>m.Type==='إضافة').length,x.revAlertsAll.some(a=>a.key.startsWith('addsrc:')),x.stockIn(z.zh,'WH-MAIN'),x.stockIn(z.k2,'WH-MAIN'),x.sortBatches.filter(b=>b.raw.Material_Name==='كسر2').length,x.round(x.capital.diff)],z),[0,false,1950,1650,2,0]);

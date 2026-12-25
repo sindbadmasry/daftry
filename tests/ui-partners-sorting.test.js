@@ -19,7 +19,7 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  await p.fill('input[placeholder="اسم المستخدم"] >> visible=true','admin');await p.fill('input[placeholder="كلمة المرور"] >> visible=true','admin');await p.click('button:text-is("دخول")');await p.waitForTimeout(700);
  const app=(fn,...a)=>p.evaluate(([f,a])=>{const x=document.body._x_dataStack[0];return new Function('x','a','return ('+f+')(x,...a)')(x,a)},[fn.toString(),a]);
  await app(x=>{x.priceTon=false;}); // بأسعار الكيلو (الافتراضي بقى طن)
- const M=s=>p.locator(`div[x-show="${s}.show"]`);
+ const M=s=>p.locator(`div[x-show="${s}.show"]`),V=require('./helpers/view')(p);
  // partners via UI
  await p.click('nav.bottombar >> text=الحسابات');await p.click('.acc-hub >> text=خزائن وشركاء');await p.waitForTimeout(200);
  const pm=M('partnerModal');
@@ -39,7 +39,8 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  await im.locator('select[x-model="invForm.Source"]').selectOption('PRT:'+A);
  await im.locator('button:has-text("حفظ وقفل")').click();await p.waitForTimeout(500);
  eq('invoice partner id',rows('Transactions')[0].Partner_ID,A);
- eq('card shows partner',await p.locator('div.tx-buy').first().textContent().then(t=>t.includes('الشريك أحمد')),true);
+ await p.click('nav.bottombar >> text=الحركات');await p.waitForTimeout(200);
+ eq('card shows partner',await V.rec('مورد خردة').textContent().then(t=>t.includes('الشريك أحمد')),true);
  // extraction price list via the prices board
  await app(x=>x.openPriceBoard());await p.waitForTimeout(200);
  const pb=M('priceBoard');
@@ -58,17 +59,17 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  await xm.locator('button:has-text("حفظ الاستخلاص")').click();await p.waitForTimeout(500);
  eq('extract saved',rows('Extracts').map(r=>[r.Material_Name,r.Qty,r.Value]),[['نحاس',100,25000],['حديد',500,7500]]);
  eq('stock (mix untouched)',await app((x,a,b,c)=>[x.stockIn(a,'WH-MAIN'),x.stockIn(b,'WH-MAIN'),x.stockIn(c,'WH-MAIN')],mix,cu,fe),[1000,100,500]);
- await p.click('nav.bottombar >> text=الحركات');await p.click('button.chip:text-is("فرز")');await p.waitForTimeout(200);
- const card=p.locator(`div[x-show="currentTab === 'moves'"] div.border-teal-500`).first();
- eq('extract card',await card.textContent().then(t=>['من خردة مخلوطة','نحاس 0.1 طن','32,500','مكسب: 12,500'].every(s=>t.includes(s))),true);
+ await p.click('.o-apps-b');await p.click('.o-app[data-app="sorting"]');await p.waitForTimeout(200);
+ const card=V.rec('خردة مخلوطة');
+ eq('extract card',await card.innerText().then(t=>t.replace(/\s+/g,' ')).then(t=>['استخلاص','نحاس 0.1 طن','قيمة الناتج 32,500','ربح 12,500'].filter(s=>!t.includes(s))),[]);
  await p.screenshot({path:require('os').tmpdir()+'/extract_list.png',fullPage:true});
  // edit via UI
- await card.locator('button:has-text("تعديل")').click();await p.waitForTimeout(200);
+ await V.act('خردة مخلوطة','تعديل');await p.waitForTimeout(200);
  eq('edit form loaded',await app(x=>[x.exForm.outputs.length,x.exForm.outputs[0].Qty,x.exForm.outputs[0].Price]),[2,100,250]);
  await out(0).locator('input').nth(0).fill('120');await xm.locator('button:has-text("حفظ التعديل")').click();await p.waitForTimeout(500);
  eq('edited',[await app((x,a)=>x.stockIn(a,'WH-MAIN'),cu),rows('Extracts').reduce((a,r)=>a+r.Gain,0)],[120,17500]);
  // settlement from the sorting report
- await p.click('button.mini:has-text("كشف الفرز")');await p.waitForTimeout(200);
+ await V.gear('كشف الفرز');await p.waitForTimeout(200);
  const rp=M('srep');
  eq('report before settlement',await app(x=>[x.sortReport.exValue,x.sortReport.remQty,x.sortReport.pending.qty,x.sortReport.stQty]),[37500,1000,620,0]);
  await rp.locator('button:has-text("تصفية")').click();await p.waitForTimeout(200);
@@ -83,7 +84,7 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  eq('report row',await rp.locator('tbody tr',{hasText:'77.5%'}).count(),1);
  await p.screenshot({path:require('os').tmpdir()+'/sort_report.png',fullPage:true});
  await rp.locator('button:has(i.fa-xmark)').click();
- eq('settled card locked',await card.locator('button:has-text("تعديل")').isVisible(),false);
+ eq('settled card locked',[(await card.innerText()).includes('اتصفى'),(await V.items('خردة مخلوطة')).filter(t=>/تعديل|حذف/.test(t))],[true,[]]);
  // expense paid by partner Mahmoud, sale collected by Ahmed
  c('saveInvoice',{Type:'بيع',Party:'مصنع',Partner_ID:A,lines:[{Material_ID:cu,Qty:50,Unit_Price:350}]});
  await app(x=>x.fetchData());await p.waitForTimeout(300);

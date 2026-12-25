@@ -28,7 +28,8 @@
 <body x-data="daftryApp()" x-init="init(); watchDesk(); histInit()" x-effect="document.title = docTitle" @keydown.window="onKey($event)" @scroll.window.passive="rowPop.show = false" @resize.window.debounce.200ms="vwTick()" class="text-slate-900 min-h-screen">
 
 <!-- جاري التنفيذ: الشاشة بتقف لحد ما الحفظ يخلص -->
-<div x-show="loading" x-cloak class="o-loading" :class="loadingText ? 'big' : ''" role="status"><span><i class="fa-solid fa-circle-notch fa-spin"></i> <b x-text="loadingText || 'لحظة...'"></b></span></div>
+<!-- بالكلاس مش x-show: لو عمليتين ورا بعض خلصوا في نفس الفريم x-show ممكن يسيبها ظاهرة فوق الشاشة -->
+<div class="o-loading" :class="{ on: loading, big: loading && loadingText }" role="status"><span><i class="fa-solid fa-circle-notch fa-spin"></i> <b x-text="loadingText || 'لحظة...'"></b></span></div>
 
 <!-- الإشعارات -->
 <div x-show="toast.show" x-cloak x-transition.opacity class="o-toast" :class="{ error: 'err', info: 'inf' }[toast.type] || 'ok'" role="status">

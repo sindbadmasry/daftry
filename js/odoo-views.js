@@ -265,7 +265,7 @@ window.DaftryParts.push(() => ({
       const deco = M.deco ? M.deco(x.r, x.c) : '';
       return '<tr class="r' + (deco ? ' d-' + deco : '') + (v.sel[x.k] ? ' sel' : '') + '" data-k="' + e(x.k) + '" tabindex="0"><td class="o-chk"><input type="checkbox" data-chk ' + (v.sel[x.k] ? 'checked' : '') + ' aria-label="اختيار"></td>'
         + fs.map(({ F }) => '<td class="' + (isN(F) ? 'n ' : '') + (F.cls ? (typeof F.cls === 'function' ? F.cls(x.r, x.c) : F.cls) : '') + '">' + this.vwCell(F, x) + '</td>').join('')
-        + '<td class="o-ra">' + (any ? quick.filter(a => !a.show || a.show(x.r, x.c)).map(a => '<button type="button" class="ib" data-act="' + a.id + '" title="' + e(a.l) + '">' + DO.ic(a.i, a.ic || '') + '</button>').join('') + '<button type="button" class="ib ib-k" data-keb title="اختيارات تانية">' + DO.ic('fa-ellipsis-vertical') + '</button>' : '') + '</td></tr>';
+        + '<td class="o-ra">' + (any ? quick.filter(a => !a.show || a.show(x.r, x.c)).map(a => '<button type="button" class="ib" data-act="' + a.id + '" title="' + e(a.l) + '">' + DO.ic(a.i, a.ic || '') + '</button>').join('') + (this.vwHasActs(x, M) ? '<button type="button" class="ib ib-k" data-keb title="اختيارات تانية">' + DO.ic('fa-ellipsis-vertical') + '</button>' : '') : '') + '</td></tr>';
     };
     const firstN = Math.max(1, fs.findIndex(({ F }) => F.sum)), hasSum = fs.some(({ F }) => F.sum);
     const sums = rs => fs.slice(firstN).map(({ F }) => '<td class="' + (isN(F) ? 'n' : '') + '">' + (F.sum ? e(this.vwSum(F, rs)) : '') + '</td>').join('');
@@ -307,7 +307,7 @@ window.DaftryParts.push(() => ({
     return '<div class="o-card' + (deco ? ' d-' + deco : '') + (v.sel[x.k] ? ' sel' : '') + '" data-k="' + e(x.k) + '" tabindex="0"' + (k.bar ? ' style="border-inline-start:3px solid ' + k.bar + '"' : '') + '>'
       + '<div class="o-card-h">' + (k.av ? '<span class="o-av" style="--cc:' + (k.avc || DO.hue(k.t)) + '">' + (k.avi ? DO.ic(k.avi) : e(k.av)) + '</span>' : '')
       + '<div class="min-w-0 flex-1"><b class="o-card-t">' + e(k.t) + '</b>' + (k.s ? '<small>' + e(k.s) + '</small>' : '') + '</div>'
-      + ((M.acts || []).length ? '<button type="button" class="ib ib-k rm-btn" data-keb title="اختيارات تانية">' + DO.ic('fa-ellipsis-vertical') + '</button>' : '') + '</div>'
+      + (this.vwHasActs(x, M) ? '<button type="button" class="ib ib-k rm-btn" data-keb title="اختيارات تانية">' + DO.ic('fa-ellipsis-vertical') + '</button>' : '') + '</div>'
       + (k.lines && k.lines.length ? '<div class="o-card-l">' + k.lines.filter(Boolean).map(l => Array.isArray(l) ? '<p><span>' + e(l[0]) + '</span><b class="' + (l[2] || '') + '">' + e(l[1]) + '</b></p>' : '<p>' + e(l) + '</p>').join('') + '</div>' : '')
       + (k.html || '')
       + '<div class="o-card-f">' + (multi ? '<span class="co-tag"><i style="background:' + this.coColor(x.c.company) + '"></i>' + e(x.c.company.name) + '</span>' : '') + (k.b || []).filter(b => b && b[0]).map(b => DO.badge(b[0], b[1])).join('') + '<span class="flex-1"></span>' + (k.v !== undefined && k.v !== '' ? '<b class="o-card-v ' + (k.vc || '') + '">' + e(k.v) + '</b>' : '') + '</div>'
@@ -449,6 +449,7 @@ window.DaftryParts.push(() => ({
   },
   vwKey(ev) { if (ev.key !== 'Enter' && ev.key !== ' ') return; const t = ev.target; if (/^(TR|DIV|G|RECT)$/i.test(t.tagName) && t.hasAttribute('tabindex')) { ev.preventDefault(); this.vwClick({ target: t, stopPropagation() {} }); } },
   vwSort(k) { const v = this.vw, s = v.sort || DO.last.so || {}; v.sort = s.k === k ? { k, d: -s.d } : { k, d: (['money', 'num', 'qty', 'pct', 'price', 'date', 'datetime'].includes((DO.last.M.fields[k] || {}).t) ? -1 : 1) }; v.page = 0; },
+  vwHasActs(X, M) { return (M.acts || []).some(a => !a.show || a.show(X.r, X.c)); },
   vwActsOf(X, M) { M = M || this.vwM; return (M.acts || []).filter(a => !a.show || a.show(X.r, X.c)); },
   vwAct(X, id, M) { M = M || this.vwM; const a = M.acts.find(z => z.id === id); this.rowPop.show = false; if (a) return this.coRun(X, a.run, M); },
   vwKebab(X, el) { this.popAt(el, this.vwActsOf(X).map(a => ({ l: a.l, i: a.i, ic: a.ic || '', del: !!a.del, run: () => this.vwAct(X, a.id) })), X.k); },
@@ -472,11 +473,13 @@ window.DaftryParts.push(() => ({
     if (v.rec) { const x = DO.last && this.vwFind(v.act, v.rec); return x ? this.vwActsOf(x).map(a => ({ l: a.l, i: a.i, del: a.del, run: () => this.vwAct(x, a.id) })) : []; }
     const out = (A.gear || []).filter(b => !b.show || b.show(this)).map(b => ({ l: b.l, i: b.i, run: () => b.run(this) }));
     out.push({ l: 'Excel', i: 'fa-file-excel', run: () => this.vwExport() }, { l: 'طباعة القايمة', i: 'fa-print', run: () => this.vwPrint() }, { l: 'PDF', i: 'fa-file-pdf', run: () => this.asPdf(() => this.vwPrint()) });
+    if (this.vwM.wa) out.push({ l: 'إرسال القايمة واتساب', i: 'fa-brands fa-whatsapp', run: () => this.vwWa() });
     return out;
   },
   get vwSelActs() {
     const A = this.vwA, M = this.vwM; if (!A) return [];
     const out = [{ l: 'تصدير المحدد Excel', i: 'fa-file-excel', run: () => this.vwExport(true) }, { l: 'طباعة المحدد', i: 'fa-print', run: () => this.vwPrint(true) }];
+    if (M.wa) out.push({ l: 'واتساب', i: 'fa-brands fa-whatsapp', run: () => this.vwWa(true) });
     if (M.del && this.isAdmin) out.push({ l: 'حذف المحدد', i: 'fa-trash', del: true, run: () => this.vwBulkDel() });
     return out;
   },
@@ -504,16 +507,31 @@ window.DaftryParts.push(() => ({
     return { D, M, cols, rows };
   },
   vwRangeText() { const f = this.filter, A = this.vwA, M = this.vwM; return M.date && !A.noPeriod ? (f.from ? ' من ' + this.fmtDate(f.from) : '') + (f.to ? ' إلى ' + this.fmtDate(f.to) : '') : ''; },
+  /* Excel للي ظاهر في القايمة بالظبط (نفس الفلاتر والبحث): الأعمدة الظاهرة + أعمدة M.xl، وشيتات تفاصيل من M.xls */
   vwExport(selOnly) {
     const v = this.vw, A = this.vwA;
     if (!selOnly && v.type === 'pivot') return this.vwPivotExport();
-    if (!selOnly && A.xls) return A.xls(this);
-    const { cols, rows } = this.vwTable(selOnly);
+    const { M, cols, rows } = this.vwTable(selOnly);
     if (!rows.length) return this.notify('لا توجد بيانات للتصدير', 'error');
+    (M.xl || []).forEach(k => { const F = M.fields[k]; if (F && !cols.some(c => c.k === k) && !(A.hide || []).includes(k) && (!F.show || F.show(this))) cols.push({ k, F }); });
     const cell = ({ F }, x) => { const z = F.v(x.r, x.c); if (F.t === 'money' || F.t === 'num' || F.t === 'pct') return z === '' || z === undefined ? '' : this.xn(z); if (F.t === 'qty') return this.xq((z || {}).v, (z || {}).u); if (F.t === 'price') return this.xp((z || {}).v, (z || {}).u); return String(this.vwText(F, x)); };
     const head = [], pick = [];
     cols.forEach(c => { head.push(c.F.l); pick.push(x => cell(c, x)); if (c.F.t === 'qty') { head.push('الوحدة'); pick.push(x => this.unitT((c.F.v(x.r, x.c) || {}).u)); } });
-    return this.exportExcel(v.act, [{ name: A.name, head, rows: rows.map(x => pick.map(f => f(x))) }], A.name + this.vwRangeText());
+    return this.exportExcel(v.act, [{ name: A.name, head, rows: rows.map(x => pick.map(f => f(x))) }].concat(M.xls ? M.xls(this, rows).filter(Boolean) : []), A.name + this.vwRangeText());
+  },
+  /* نفس القايمة كرسالة واتساب: سطر لكل سجل تحت يومه، والإجمالي في الآخر */
+  vwWa(selOnly) {
+    const { D, M, rows } = this.vwTable(selOnly), d = v => this.fmtDate(v), MAX = 60, tot = {}, L = ['*' + (D.multi ? this.viewCos.map(c => c.shopName).join(' + ') : this.shopName) + ' — ' + this.vwA.name + '*'];
+    if (!rows.length) return this.notify('لا توجد حركات لإرسالها', 'error');
+    const range = this.vwRangeText().trim(); if (range) L.push(range);
+    if (this.vwWhOn && this.vwWh) L.push('المخزن: ' + this.whName(this.vwWh));
+    const items = rows.map(x => { const w = M.wa(x.r, x.c); if (w.k && w.v) tot[w.k] = (tot[w.k] || 0) + this.num(w.v); return { d: M.date ? M.date(x.r) : '', t: w.t + (D.multi ? ' (' + x.c.company.name + ')' : '') }; }).sort((a, b) => new Date(b.d) - new Date(a.d));
+    let day = ''; L.push('');
+    items.slice(0, MAX).forEach(it => { const k = d(it.d); if (k !== day) { day = k; L.push('📅 ' + k); } L.push(it.t); });
+    if (items.length > MAX) L.push('… و ' + (items.length - MAX) + ' حركة أخرى');
+    const sums = Object.keys(tot).map(k => k + ': ' + this.fmt(tot[k]) + ' ج');
+    if (sums.length) L.push('', '*الإجمالي* (' + items.length + ' حركة)', ...sums);
+    this.waOpen('', L.join('\n'));
   },
   vwPivotExport() {
     const v = Alpine.raw(this.rawApp().nav[this.nav.length - 1]), D = DO.last, C = this.vwPivotCfg(v, D), M = D.M, raw = this.rawApp();

@@ -30,6 +30,8 @@
   const notes = F('text', 'ملاحظات', r => r.Notes || '', { cls: 'o-muted' });
   const date = (l, t) => F(t || 'datetime', l || 'التاريخ', r => r.Date, { g: 1 });
   const M = DO.models;
+  /* شيتات تفاصيل الإكسل: عمود الشركة بيظهر لما يكون معروض أكتر من شركة */
+  const xh = (x, head) => x.multiCo ? ['الشركة'].concat(head) : head, xr = (x, c, row) => x.multiCo ? [c.company.name].concat(row) : row;
 
   /* ===================== الفواتير ===================== */
   const PAY_ST = { paid: ['مدفوعة', 'g'], part: ['مدفوع جزء', 'o'], due: ['آجل', 'r'], zero: ['بسعر صفر', 'n'] };
@@ -57,7 +59,9 @@
       Vehicle: F('text', 'العربية', (r, c) => c.vehicleName((r.lines[0] || {}).Vehicle_ID), { g: 1, show: c => c.vehiclesOn }),
       Notes: notes, User: user
     },
-    list: ['Date', 'Type', 'Party', 'Items', 'Qty', 'Wh', 'Total', 'Paid', 'Rest', 'User'],
+    list: ['Date', 'Type', 'Party', 'Items', 'Qty', 'Wh', 'Total', 'Paid', 'Rest', 'User'], xl: ['Type', 'Src', 'Truck', 'Driver', 'Notes', 'User'],
+    xls: (x, rows) => [{ name: 'أصناف الفواتير', head: xh(x, ['التاريخ', 'النوع', 'العميل / المورد', 'الصنف', 'الكمية', 'الوحدة', 'السعر', 'القيمة']), rows: rows.flatMap(({ c, r }) => r.lines.map(l => { const u = c.unitOf(l.Material_ID); return xr(x, c, [c.xd(r.Date), r.Type, r.Party, l.Material_Name, c.xq(l.Qty, u), c.unitT(u), c.xp(l.Unit_Price, u), c.xn(l.Total)]); })) }],
+    wa: (r, c) => ({ t: (r.Type === BUY ? '🟢 شراء' : '🟠 بيع') + ' — ' + r.Party + ': ' + c.invSummary(r) + ' = ' + egp(c, r.Total) + (r.Total - r.Paid > 0.009 ? ' (باقي ' + c.fmt(r.Total - r.Paid) + ')' : ''), k: r.Type, v: r.Total }),
     filters: [
       [{ id: 'buy', l: 'شراء', f: r => r.Type === BUY }, { id: 'sell', l: 'بيع', f: r => r.Type === SELL }],
       [{ id: 'paid', l: 'مدفوعة', f: r => paySt(r) === 'paid' }, { id: 'part', l: 'مدفوع جزء', f: r => paySt(r) === 'part' }, { id: 'due', l: 'عليها باقي', f: r => r.Total - r.Paid > 0.009 }],
@@ -67,7 +71,7 @@
     cal: (r, c) => ({ t: r.Party || r.Type, v: c.fmt(r.Total), c: r.Type === BUY ? 'g' : 'b' }),
     card: (r, c) => ({
       t: r.Party || '-', s: c.fmtDate(r.Date, true) + ' · ' + c.whName(c.txWh(r)) + ' · ' + r.User + (r.Truck_No ? ' · عربية ' + r.Truck_No : ''), av: r.Type, avi: r.Type === BUY ? 'fa-truck-ramp-box' : 'fa-file-invoice-dollar', avc: r.Type === BUY ? '#15803d' : '#1d63c4',
-      lines: r.lines.slice(0, 4).map(l => [l.Material_Name, c.txQtyText(l) + ' × ' + c.fmt(c.txPrice(l))]).concat(r.lines.length > 4 ? ['+' + (r.lines.length - 4) + ' أصناف كمان'] : []).concat(r.Notes ? [r.Notes] : []),
+      lines: r.lines.slice(0, 4).map(l => [l.Material_Name + (l.Gross ? ' (قائم ' + c.qtyT(l.Gross, c.unitOf(l.Material_ID)) + ' − فارغ ' + c.qtyT(l.Tare, c.unitOf(l.Material_ID)) + ')' : ''), c.txQtyText(l) + ' × ' + c.fmt(c.txPrice(l))]).concat(r.lines.length > 4 ? ['+' + (r.lines.length - 4) + ' أصناف كمان'] : [], r.Paid > 0 ? [[r.Type === BUY ? 'دُفع من' : 'استُلم في', src(r, c)]] : [], paySt(r) === 'part' ? [['المتبقي', c.fmt(r.Total - r.Paid), 'o-red']] : [], r.Notes ? [r.Notes] : []),
       b: [TYPES[r.Type], PAY_ST[paySt(r)], r.Edited_By ? ['معدّل', 'n'] : 0], v: egp(c, r.Total)
     }),
     acts: [
@@ -255,6 +259,7 @@
       Sent: F('qty', 'المرسل', (r, c) => ({ v: r.Type === 'نقل' ? c.num(r.Qty_Sent) : '', u: c.unitOf(r.Material_ID) }), { sum: 1, nolist: 1 }), Waste: F('qty', 'هالك / فرق', (r, c) => ({ v: c.num(r.Waste_Qty) || '', u: c.unitOf(r.Material_ID) }), { sum: 1, cls: (r, c) => c.num(r.Waste_Qty) > 0 ? 'o-red' : c.num(r.Waste_Qty) < 0 ? 'o-green' : '' }),
       Value: F('money', 'القيمة', (r, c) => c.num(r.Cost_Value), { sum: 1, show: seeAll }), Notes: notes, User: user
     },
+    xl: ['Notes', 'User'], wa: (r, c) => ({ t: '⚪ ' + r.Type + ' ' + r.Material_Name + ' ' + mvQty(r, c) + (r.Type === 'نقل' ? ' من ' + c.whName(r.From_Warehouse) + ' إلى ' + c.whName(r.To_Warehouse) : ' — ' + c.whName(r.From_Warehouse)) }),
     list: ['Date', 'Type', 'Material', 'From', 'To', 'QtyT', 'Waste', 'Value', 'User'], filters: [['نقل', 'هالك', 'جرد', 'إضافة'].map(t => ({ id: 't:' + t, l: t, f: r => r.Type === t })), [{ id: 'waste', l: 'فيها هالك أو عجز', f: (r, c) => c.num(r.Waste_Qty) > 0 }, { id: 'edited', l: 'معدّلة', f: r => !!r.Edited_By }]],
     pivot: { r: ['Material'], c: ['Type'], m: ['Waste', 'Value'] }, cal: (r, c) => ({ t: r.Material_Name, v: r.Type, c: r.Type === 'هالك' ? 'r' : 'p' }),
     card: (r, c) => ({ t: r.Material_Name, av: r.Type, avi: r.Type === 'نقل' ? 'fa-dolly' : r.Type === 'هالك' ? 'fa-dumpster-fire' : r.Type === 'جرد' ? 'fa-clipboard-check' : 'fa-square-plus', avc: r.Type === 'نقل' ? '#6d28d9' : r.Type === 'هالك' ? '#be123c' : '#475569', s: c.fmtDate(r.Date, true) + ' · ' + r.User, lines: [r.Type === 'نقل' ? c.whName(r.From_Warehouse) + ' ← ' + c.whName(r.To_Warehouse) : c.whName(r.From_Warehouse), ['الكمية', mvQty(r, c)], c.num(r.Waste_Qty) ? [c.num(r.Waste_Qty) > 0 ? 'هالك / عجز' : 'زيادة', c.moveQtyText(r, Math.abs(r.Waste_Qty)), c.num(r.Waste_Qty) > 0 ? 'o-red' : 'o-green'] : 0, r.Notes || 0], b: [MV[r.Type], r.Edited_By ? ['معدّل', 'n'] : 0, r.Type === 'إضافة' ? ['من غير مصدر', 'o'] : 0], v: c.seeAll && c.num(r.Cost_Value) ? egp(c, r.Cost_Value) : '' }),
@@ -280,8 +285,17 @@
       Outs: F('many', 'طلع منه', (r, c) => r.outs.map(o => o.Material_Name + ' ' + c.qtyT(o.Qty, c.unitOf(o.Material_ID))), { cls: 'o-muted' }), Waste: F('qty', 'الهالك', (r, c) => ({ v: r.waste, u: c.unitOf(r.srcId) }), { sum: 1, cls: 'o-red' }), Yield: F('pct', 'نسبة الاستخراج', r => r.yield),
       Value: F('money', 'قيمة الناتج', (r, c) => c.round(r.value), { sum: 1, show: seeAll }), Gain: F('money', 'المكسب', (r, c) => c.round(r.gain), { sum: 1, show: seeAll, cls: r => r.gain < -0.009 ? 'o-red' : 'o-green' }), Wh: F('text', 'المخزن', (r, c) => c.whName(r.wh), { g: 1 }), Notes: notes, User: user
     },
+    xl: ['Value', 'Notes', 'User'],
+    xls: (x, rows) => {
+      const money = rows.every(z => z.c.seeAll), src = new Set(rows.map(z => z.co + '|' + z.r.srcId));
+      const st = money ? x.viewCos.flatMap(c => (c.data.Settlements || []).filter(s => src.has(c.company.id + '|' + s.Source_ID) && c.inRange(s.Date) && c.inWh(s.Warehouse_ID)).sort(c.byDateDesc).map(s => xr(x, c, c.settleRow(s)))) : [];
+      return [{ name: 'الأصناف المستخلصة', head: xh(x, ['التاريخ', 'المخزن', 'العملية', 'الخلطة', 'الصنف', 'الكمية', 'الوحدة'].concat(money ? ['السعر', 'القيمة', 'مكسب مبكر'] : [], ['الحالة', 'ملاحظات', 'المستخدم'])),
+        rows: rows.flatMap(({ c, r }) => r.outs.map(o => { const u = c.unitOf(o.Material_ID), q = c.num(o.Qty); return xr(x, c, [c.xd(r.Date), c.whName(r.wh), r.kind, r.src, o.Material_Name, c.xq(q, u), c.unitT(u)].concat(money ? [c.xp(q ? c.num(o.Value) / q : 0, u), c.xn(o.Value), r.kind === 'استخلاص' ? c.xn(o.Gain) : ''] : [], [r.kind === 'فرز' ? '' : r.settled ? 'اتصفى' : 'مفتوح', r.Notes || '', r.User || ''])); })) },
+        st.length ? { name: 'التصفيات', head: xh(x, x.settleHead()), rows: st } : null];
+    },
+    wa: (r, c) => { const o = r.outs.map(l => l.Material_Name + ' ' + c.qtyT(l.Qty, c.unitOf(l.Material_ID))).join('، '), v = c.seeAll ? r.value : 0; return { t: '🔵 ' + (r.kind === 'فرز' ? 'فرز ' + r.src + ' ' + c.qtyT(r.qty, c.unitOf(r.srcId)) + ': ' + o + (c.num(r.waste) ? '، هالك ' + c.qtyT(r.waste, c.unitOf(r.srcId)) : '') : 'استخلاص من ' + r.src + ': ' + o) + (v ? ' = ' + egp(c, v) : ''), k: r.kind, v }; },
     list: ['Date', 'Kind', 'Src', 'Qty', 'Outs', 'Waste', 'Yield', 'Gain', 'Wh', 'User'], filters: [[{ id: 'k1', l: 'فرز', f: r => r.kind === 'فرز' }, { id: 'k2', l: 'استخلاص', f: r => r.kind === 'استخلاص' }], [{ id: 'loss', l: 'بخسارة', show: seeAll, f: r => r.gain < -0.009 }, { id: 'open', l: 'استخلاص ما اتصفاش', f: r => r.kind === 'استخلاص' && !r.settled }]], pivot: { r: ['Src'], c: ['Date:month'], m: ['Qty', 'Gain'] },
-    card: (r, c) => ({ t: r.src + (r.qty ? ' ' + c.qtyT(r.qty, c.unitOf(r.srcId)) : ''), av: 'ف', avi: 'fa-filter', avc: '#0e7490', s: c.fmtDate(r.Date, true) + ' · ' + c.whName(r.wh) + ' · ' + r.User, lines: r.outs.map(o => [o.Material_Name, c.qtyT(o.Qty, c.unitOf(o.Material_ID)) + (c.seeAll ? ' · ' + c.fmt(o.Value) + ' ج' : '')]).concat(r.kind === 'فرز' ? [['هالك ' + c.qtyT(r.waste, c.unitOf(r.srcId)), 'استخراج ' + r.yield + '%', 'o-red']] : []).concat(r.Notes ? [r.Notes] : []), b: [SK[r.kind], r.settled ? ['اتصفى', 'n'] : 0], v: c.seeAll && Math.abs(r.gain) > 0.009 ? (r.gain >= 0 ? 'ربح ' : 'خسارة ') + c.fmt(Math.abs(r.gain)) : '', vc: r.gain < 0 ? 'o-red' : 'o-green' }),
+    card: (r, c) => ({ t: r.src + (r.qty ? ' ' + c.qtyT(r.qty, c.unitOf(r.srcId)) : ''), av: 'ف', avi: 'fa-filter', avc: '#0e7490', s: c.fmtDate(r.Date, true) + ' · ' + c.whName(r.wh) + ' · ' + r.User, lines: r.outs.map(o => [o.Material_Name, c.qtyT(o.Qty, c.unitOf(o.Material_ID)) + (c.seeAll ? ' · ' + c.fmt(o.Value) + ' ج' : '')]).concat(c.seeAll && r.outs.length > 1 ? [['قيمة الناتج', egp(c, r.value)]] : []).concat(r.kind === 'فرز' ? [['هالك ' + c.qtyT(r.waste, c.unitOf(r.srcId)), 'استخراج ' + r.yield + '%', 'o-red']] : []).concat(r.Notes ? [r.Notes] : []), b: [SK[r.kind], r.settled ? ['اتصفى', 'n'] : 0], v: c.seeAll && Math.abs(r.gain) > 0.009 ? (r.gain >= 0 ? 'ربح ' : 'خسارة ') + c.fmt(Math.abs(r.gain)) : '', vc: r.gain < 0 ? 'o-red' : 'o-green' }),
     acts: [
       { id: 'edit', l: 'تعديل', i: 'fa-pen', q: 1, show: (r, c) => c.isAdmin && !r.settled, run: (r, x) => r.kind === 'فرز' ? x.openSort(null, r.b) : x.openEdit({ type: 'ex', rec: r.b }) },
       { id: 'del', l: 'حذف', i: 'fa-trash', del: 1, show: (r, c) => c.isAdmin && !r.settled, run: (r, x) => r.kind === 'فرز' ? x.confirmDelete('deleteSort', r.b.ID, 'حذف عملية الفرز؟ الكميات والقيمة هترجع للأصل.') : x.confirmDelete('deleteExtract', r.b.ID, 'حذف الاستخلاص؟ الأصناف هتتشال من المخزون.') }
@@ -307,7 +321,7 @@
       Buy: F('money', 'مشترياتنا منه', (r, c) => c.round(pl(r, c).buy), { sum: 1, show: full }), Sell: F('money', 'مبيعاتنا له', (r, c) => c.round(pl(r, c).sell), { sum: 1, show: full }), Last: F('date', 'آخر تعامل', (r, c) => pl(r, c).last),
       Limit: F('money', 'حد الائتمان', (r, c) => c.num(r.Credit_Limit), { show: full }), Tax: F('text', 'الرقم الضريبي', r => r.Tax_No || '', { show: c => c.taxOn }), Notes: notes
     },
-    list: ['Name', 'Kind', 'Phone', 'Bal', 'State', 'Last'], deco: (r, c) => c.partyLimit(r.Name) && r.balance > c.partyLimit(r.Name) + 0.5 ? 'warn' : '',
+    xl: ['In', 'Out', 'Buy', 'Sell', 'Limit', 'Tax', 'Notes'], list: ['Name', 'Kind', 'Phone', 'Bal', 'State', 'Last'], deco: (r, c) => c.partyLimit(r.Name) && r.balance > c.partyLimit(r.Name) + 0.5 ? 'warn' : '',
     filters: [
       [{ id: 'sup', l: 'موردين', f: r => String(r.Kind).includes('مورد') }, { id: 'cus', l: 'عملاء', f: r => String(r.Kind).includes('عميل') }, { id: 'co', l: 'شركات شقيقة', show: c => (c.data.Parties || []).some(p => p.Company_ID), f: r => !!r.Company_ID }],
       [{ id: 'debt', l: 'عليهم رصيد', show: full, f: r => r.balance > 0.001 }, { id: 'credit', l: 'لهم رصيد', show: full, f: r => r.balance < -0.001 }, { id: 'zero', l: 'خالصين', show: full, f: r => Math.abs(r.balance) <= 0.001 }],
@@ -357,6 +371,7 @@
       Date: date(), Type: F('text', 'السند', r => r.Type, { g: 1, map: PT, h: r => flag(PT, r.Type, r) }), Party: F('text', 'العميل / المورد', r => r.Party, { g: 1, cls: 'o-b' }), Src: F('text', 'الخزنة / العهدة', src, { g: 1 }),
       In: F('money', 'قبض', (r, c) => r.Type === 'قبض' ? c.num(r.Amount) : 0, { sum: 1, cls: 'o-green' }), Out: F('money', 'صرف', (r, c) => r.Type === 'صرف' ? c.num(r.Amount) : 0, { sum: 1, cls: 'o-red' }), Amount: F('money', 'المبلغ', r => r.Amount, { nolist: 1, sum: 1 }), Notes: notes, User: user
     },
+    xl: ['Notes', 'User'], wa: (r, c) => ({ t: (r.Type === 'قبض' ? '⬇️ قبض من ' : '⬆️ صرف إلى ') + r.Party + ': ' + egp(c, r.Amount), k: r.Type, v: r.Amount }),
     list: ['Date', 'Type', 'Party', 'Src', 'In', 'Out', 'Notes', 'User'], filters: [[{ id: 'in', l: 'قبض', f: r => r.Type === 'قبض' }, { id: 'out', l: 'صرف', f: r => r.Type === 'صرف' }], [{ id: 'edited', l: 'معدّلة', f: r => !!r.Edited_By }]], pivot: { r: ['Party'], c: ['Date:month'], m: ['In', 'Out'] }, cal: (r, c) => ({ t: r.Party, v: c.fmt(r.Amount), c: r.Type === 'قبض' ? 'g' : 'r' }),
     card: (r, c) => ({ t: r.Party, av: r.Type, avi: r.Type === 'قبض' ? 'fa-arrow-down' : 'fa-arrow-up', avc: r.Type === 'قبض' ? '#15803d' : '#be123c', s: c.fmtDate(r.Date, true) + ' · ' + src(r, c) + ' · ' + r.User, lines: r.Notes ? [r.Notes] : [], b: [PT[r.Type], r.Edited_By ? ['معدّل', 'n'] : 0], v: egp(c, r.Amount), vc: r.Type === 'قبض' ? 'o-green' : 'o-red' }),
     acts: [edit('pay'), { id: 'led', l: 'كشف حساب الطرف', i: 'fa-file-lines', show: (r, c) => !c.limited, run: (r, x) => x.openLedger('party', nm(r.Party)) }, del('deletePayment', 'حذف السند؟')], del: 'deletePayment', canDel: (r, c) => !icOf(c, r.ID),
@@ -369,6 +384,7 @@
       Date: date('التاريخ', 'date'), Cat: F('text', 'البند', lbl, { g: 1, h: (r, c) => B(lbl(r, c), 'n') + edited(r) }), Desc: F('text', 'البيان', r => r.Description !== r.Category ? r.Description || '' : '', { cls: 'o-b' }), Src: F('text', 'اتدفع من', src, { g: 1 }), Wh: F('text', 'المخزن', (r, c) => r.Warehouse_ID ? c.whName(r.Warehouse_ID) : '', { g: 1 }),
       Amount: F('money', 'المبلغ', r => r.Amount, { sum: 1, cls: 'o-b' }), Vehicle: F('text', 'العربية', (r, c) => c.vehicleName(r.Vehicle_ID), { g: 1, show: c => c.vehiclesOn }), InCost: F('bool', 'محمّل على التكلفة', r => yes(r.In_Cost), { g: 1 }), Credit: F('bool', 'آجل', r => yes(r.Credit), { g: 1 }), Party: F('text', 'الطرف', r => r.Party || '', { g: 1 }), Notes: notes, User: user
     },
+    xl: ['Notes', 'User'], wa: (r, c) => ({ t: '🔴 مصروف ' + (r.Category || '') + (r.Description && r.Description !== r.Category ? ' — ' + r.Description : '') + ': ' + egp(c, r.Amount), k: 'مصروفات', v: r.Amount }),
     list: ['Date', 'Cat', 'Desc', 'Src', 'Wh', 'Amount', 'Notes', 'User'], filters: [[{ id: 'pl', l: 'مصروفات بس (من غير المحمّل على التكلفة)', f: r => !yes(r.In_Cost) }, { id: 'ship', l: 'نقل فواتير', f: r => !!r.Ref_ID }], [{ id: 'credit', l: 'آجل', f: r => yes(r.Credit) }, { id: 'edited', l: 'معدّلة', f: r => !!r.Edited_By }]], pivot: { r: ['Cat'], c: ['Date:month'], m: ['Amount'] }, cal: (r, c) => ({ t: lbl(r), v: c.fmt(r.Amount), c: 'r' }),
     card: (r, c) => ({ t: r.Description || r.Category || '', av: 'م', avi: 'fa-receipt', avc: '#b45309', s: c.fmtDate(r.Date) + ' · ' + src(r, c) + ' · ' + r.User, lines: [r.Warehouse_ID ? c.whName(r.Warehouse_ID) : 0, r.Notes || 0], b: [[lbl(r), 'r'], yes(r.In_Cost) ? ['على تكلفة البضاعة', 'n'] : 0, r.Edited_By ? ['معدّل', 'n'] : 0], v: egp(c, r.Amount), vc: 'o-red' }),
     acts: [edit('exp'), del('deleteExpense', 'حذف المصروف؟', r => !r.Ref_ID)], del: 'deleteExpense', canDel: r => !r.Ref_ID,

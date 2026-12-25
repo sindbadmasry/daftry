@@ -136,8 +136,8 @@ window.DaftryParts.push(() => ({
         if (Array.isArray(o) || Array.isArray(n)) return ['قبل: ' + desc(o), 'بعد: ' + desc(n)];
         const skip = ['Edited_By', 'Edited_At', 'User', 'ID'];
         const keys = [...new Set([...Object.keys(o || {}), ...Object.keys(n || {})])].filter(k => !skip.includes(k) && String((o || {})[k] ?? '') !== String((n || {})[k] ?? ''));
-        const val = (k, v) => v === undefined || v === '' ? '—' : (k === 'Date' ? this.fmtDate(v, true) : k === 'Cashbox_ID' ? this.cbName(v) : String(v));
-        return keys.length ? keys.slice(0, 8).map(k => k + ': ' + val(k, (o || {})[k]) + ' ← ' + val(k, (n || {})[k])) : ['بدون تغيير في القيم'];
+        const val = (k, v) => k === 'Date' && v ? this.fmtDate(v, true) : this.aprVal(k, v);
+        return keys.length ? keys.slice(0, 8).map(k => (FIELD_AR[k] || k) + ': ' + val(k, (o || {})[k]) + ' ← ' + val(k, (n || {})[k])) : ['بدون تغيير في القيم'];
       }
       return [desc(n) || JSON.stringify(n || {})];
     },

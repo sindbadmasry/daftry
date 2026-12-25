@@ -20,7 +20,7 @@ const ids=await app(async x=>{const A=(a,d)=>x.callApi(a,d);
  await A('saveInvoice',{Type:'شراء',Warehouse_ID:'WH-MAIN',Party:'ابو زياد',Date:d5,lines:[{Material_ID:ra,Qty:5000,Unit_Price:9}]});
  await A('saveInvoice',{Type:'بيع',Warehouse_ID:'WH-MAIN',Party:'الصيني',Date:d5,lines:[{Material_ID:fe,Qty:5000,Unit_Price:21}]});
  await A('saveExpense',{Category:'بنزين',Description:'',Amount:200,Date:d1});
- await x.fetchData();x.currentTab='home';
+ await x.fetchData();x.go('home');
  return {fe,ra,cu,d5,d1,today:x.today(),cb:x.whCashbox('WH-MAIN')};});
 await wait(500);
 

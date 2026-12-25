@@ -26,12 +26,12 @@
     sign && all(x, seeAll) ? kp(x, 'مجمل الربح', S('Profit'), { c: S('Profit') < 0 ? 'o-red' : 'o-green' }) : null
   ];
   A('sales', { name: 'فواتير البيع', model: 'inv', app: 'sales', icon: 'fa-file-invoice-dollar', tab: 'moves', dom: r => r.Type === SELL, hide: ['Type', 'buy', 'sell'], list: ['Date', 'Party', 'Items', 'Qty', 'Wh', 'Total', 'Paid', 'Rest', 'State', 'User'], graph: ['Date:month'], pivot: { r: ['Party'], c: ['Date:month'], m: ['Total', 'Profit'] }, create: newInv(SELL), kpis: invKpis(SELL, true),
-    empty: 'مفيش فواتير بيع', hint: 'سجّل أول فاتورة بيع، والمخزون وحساب العميل هيتحدثوا لوحدهم', gear: [N('إرسال واتساب', 'fa-brands fa-whatsapp', x => { x.txFilter = SELL; x.waMoves(); })] });
+    empty: 'مفيش فواتير بيع', hint: 'سجّل أول فاتورة بيع، والمخزون وحساب العميل هيتحدثوا لوحدهم' });
   A('purchases', { name: 'فواتير الشراء', model: 'inv', app: 'purchase', icon: 'fa-truck-ramp-box', tab: 'moves', dom: r => r.Type === BUY, hide: ['Type', 'buy', 'sell', 'Cost', 'Profit', 'Margin'], list: ['Date', 'Party', 'Items', 'Qty', 'Wh', 'Total', 'Paid', 'Rest', 'State', 'User'], graph: ['Date:month'], create: newInv(BUY), kpis: invKpis(BUY),
-    empty: 'مفيش فواتير شراء', hint: 'سجّل أول توريد بالميزان أو بالوزن الصافي', btns: [N('من الدفتر', 'fa-book-open', x => x.openBook(BUY), write)], gear: [N('إرسال واتساب', 'fa-brands fa-whatsapp', x => { x.txFilter = BUY; x.waMoves(); })] });
+    empty: 'مفيش فواتير شراء', hint: 'سجّل أول توريد بالميزان أو بالوزن الصافي', btns: [N('من الدفتر', 'fa-book-open', x => x.openBook(BUY), write)] });
   A('invoices', { name: 'كل الفواتير', model: 'inv', app: 'sales', icon: 'fa-right-left', tab: 'moves', graph: ['Date:month', 'Type'], pivot: { r: ['Party'], c: ['Type'], m: ['Total'] }, create: [N('فاتورة شراء', 'fa-truck-ramp-box', x => newInv(BUY)(x, x.vw)), N('فاتورة بيع', 'fa-file-invoice-dollar', x => newInv(SELL)(x, x.vw)), N('من الدفتر', 'fa-book-open', x => x.openBook())],
     kpis: x => [kp(x, 'مشتريات', S('Total', r => r.Type === BUY), { c: 'o-green', run: flt(x, 'buy') }), kp(x, 'مبيعات', S('Total', r => r.Type === SELL), { c: 'o-blue', run: flt(x, 'sell') }), kp(x, 'لسه باقي', S('Rest'), { c: 'o-red', run: flt(x, 'due') })],
-    xls: x => { x.txFilter = 'all'; return x.exportMoves(); }, gear: [N('إرسال الحركات واتساب', 'fa-brands fa-whatsapp', x => { x.txFilter = 'all'; x.waMoves(); }), N('كشف الفرز', 'fa-scale-unbalanced', x => x.openSortReport(), x => x.seeAll && x.sortSources.length)] });
+    gear: [N('كل الحركات Excel (فواتير، مخزون، سندات، فرز)', 'fa-file-excel', x => { x.txFilter = 'all'; x.exportMoves(); }), N('كشف الفرز', 'fa-scale-unbalanced', x => x.openSortReport(), x => x.seeAll && x.sortSources.length)] });
   A('salesan', { name: 'تحليل المبيعات', model: 'line', app: 'sales', icon: 'fa-chart-column', tab: 'moves', dom: r => r.Type === SELL, hide: ['Type', 'buy', 'sell'], graph: ['Material'], pivot: { r: ['Material', 'Party'], c: ['Date:month'], m: ['Qty', 'Total', 'Profit'] }, ms: 'Total' });
   A('purchan', { name: 'تحليل المشتريات', model: 'line', app: 'purchase', icon: 'fa-chart-column', tab: 'moves', dom: r => r.Type === BUY, hide: ['Type', 'buy', 'sell', 'Cost', 'Profit'], graph: ['Material'], pivot: { r: ['Material', 'Party'], c: ['Date:month'], m: ['Qty', 'Total'] }, ms: 'Total' });
 
@@ -51,7 +51,7 @@
 
   A('parties', { name: 'العملاء والموردين', model: 'party', app: 'contacts', icon: 'fa-address-book', tab: 'parties', graph: ['Kind'], ms: 'In', create: x => x.openPartyModal(), empty: 'مفيش عملاء أو موردين', hint: 'بيتضافوا لوحدهم من الفواتير، أو ضيفهم من هنا بأرقامهم',
     kpis: x => all(x, full) ? [kp(x, 'مستحق لنا (عليهم)', S('In'), { c: 'o-green', run: flt(x, 'debt') }), kp(x, 'مستحق علينا (لهم)', S('Out'), { c: 'o-red', run: flt(x, 'credit') })] : [],
-    btns: [N('تحويل بين حسابين', 'fa-right-left', x => x.openPartyTransfer(), write)], xls: x => x.multiCo ? null : x.exportParties() });
+    btns: [N('تحويل بين حسابين', 'fa-right-left', x => x.openPartyTransfer(), write)] });
   A('payments', { name: 'سندات القبض والصرف', model: 'pay', app: 'cash', icon: 'fa-money-bill-transfer', tab: 'moves', graph: ['Date:month', 'Type'], ms: 'Amount', create: [N('سند قبض', 'fa-arrow-down', pay('قبض')), N('سند صرف', 'fa-arrow-up', pay('صرف'))], kpis: x => [kp(x, 'قبض', S('In'), { c: 'o-green', run: flt(x, 'in') }), kp(x, 'صرف', S('Out'), { c: 'o-red', run: flt(x, 'out') })], empty: 'مفيش سندات' });
   A('expenses', { name: 'المصروفات', model: 'exp', app: 'expenses', icon: 'fa-receipt', tab: 'moves', graph: ['Cat'], create: x => x.openExpenseModal(), empty: 'مفيش مصروفات',
     kpis: x => [kp(x, 'إجمالي المصروفات', S('Amount'), { c: 'o-red' }), all(x, seeAll) ? kp(x, 'رواتب وأجور الفترة', x.sumCos(c => c.stats.salaries), { run: () => x.pushAct('workertx') }) : null],

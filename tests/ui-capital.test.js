@@ -94,7 +94,7 @@ c=await cap();eq('still balanced after adjustments',Math.abs(c.diff)<1,true);
 
 // التقرير
 await app(x=>x.go('cash'));await p.waitForTimeout(200);
-await p.locator('button:has-text("رأس المال")').first().click();await p.waitForTimeout(300);
+await require('./helpers/view')(p).top('المحاسبة','رأس المال');await p.waitForTimeout(300);
 const R=p.locator('div[x-show="capReport"]');
 eq('report shows match',await R.locator('text=الحسابات متطابقة').count(),1);
 // اعتماد بداية جديدة

@@ -36,7 +36,7 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line); bo
 .o-dd > button.del, .o-dd > button.del > i { color: #b3261e; } .o-dd > button.del:hover { background: #fbe9e7; }
 .o-dd hr { border: 0; border-top: 1px solid var(--line-l); margin: 6px 0; }
 .o-dd > p { padding: 4px 16px 6px; font-size: 12px; font-weight: 600; color: var(--mut); }
-.o-rowpop { position: fixed; top: auto; right: auto; z-index: 470; width: 224px; }
+.o-rowpop { position: fixed; top: auto; right: auto; bottom: auto; max-height: calc(100vh - 16px); overflow-y: auto; z-index: 470; width: 224px; }
 .o-gear .o-dd, .o-cols, .o-user .o-dd, .o-cosw .o-dd { right: auto; left: 0; }
 
 /* ---------- الشريط العلوي ---------- */
@@ -222,8 +222,8 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--line); bo
 .o-keys { display: grid; gap: 2px; } .o-keys div { display: flex; gap: 14px; align-items: center; padding: 6px 0; border-bottom: 1px solid #eef0f2; } .o-keys dt { width: 118px; } .o-keys dd { margin: 0; font-size: 14px; }
 
 /* ---------- التحميل والإشعارات ---------- */
-.o-loading { position: fixed; inset: 0; z-index: 5000; cursor: progress; } .o-loading span { position: fixed; bottom: calc(14px + env(safe-area-inset-bottom)); left: 14px; display: inline-flex; align-items: center; gap: 9px; padding: 8px 16px; border-radius: 4px; background: var(--o); color: #fff; box-shadow: 0 4px 14px rgba(31,41,55,.28); font-size: 14px; } .o-loading b { font-weight: 500; }
-.o-loading.big { background: rgba(31,41,55,.42); display: flex; align-items: center; justify-content: center; } .o-loading.big span { position: static; padding: 16px 26px; font-size: 15px; }
+.o-loading { display: none; position: fixed; inset: 0; z-index: 5000; cursor: progress; } .o-loading.on { display: block; } .o-loading span { position: fixed; bottom: calc(14px + env(safe-area-inset-bottom)); left: 14px; display: inline-flex; align-items: center; gap: 9px; padding: 8px 16px; border-radius: 4px; background: var(--o); color: #fff; box-shadow: 0 4px 14px rgba(31,41,55,.28); font-size: 14px; } .o-loading b { font-weight: 500; }
+.o-loading.on.big { background: rgba(31,41,55,.42); display: flex; align-items: center; justify-content: center; } .o-loading.big span { position: static; padding: 16px 26px; font-size: 15px; }
 .o-toast { position: fixed; top: calc(var(--nav-h) + 12px + env(safe-area-inset-top)); left: 12px; right: 12px; z-index: 6000; display: flex; align-items: flex-start; gap: 10px; max-width: 380px; margin-right: auto; padding: 12px 14px; background: #fff; border: 1px solid var(--line); border-inline-start: 4px solid #1f8a4c; border-radius: 4px; box-shadow: 0 8px 24px rgba(31,41,55,.2); color: var(--ink-d); font-size: 14px; } .o-toast > i { margin-top: 4px; color: #1f8a4c; } .o-toast.err { border-inline-start-color: #d9381e; } .o-toast.err > i { color: #d9381e; } .o-toast.inf { border-inline-start-color: var(--o); } .o-toast.inf > i { color: var(--o); } .o-toast p { flex: 1; font-weight: 500; line-height: 1.6; } .o-toast button { color: var(--mut); padding: 2px 4px; }
 
 /* ---------- النوافذ والشاشات القديمة بنفس الأسلوب ---------- */

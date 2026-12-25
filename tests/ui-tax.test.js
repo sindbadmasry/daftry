@@ -41,7 +41,7 @@ await app(async x=>{await x.taxSave('EInvoice_On','نعم');await x.taxSave('Tax
 const doc=await app((x,id)=>x.eInvoiceDoc(x.invoices.find(i=>i.ID===id)),r.sale);
 eq('e-invoice doc',[doc.issuer.id,doc.receiver.name,doc.invoiceLines[0].unitType,doc.invoiceLines[0].quantity,doc.totalSalesAmount,doc.taxTotals[0].amount,doc.totalAmount],['123456789','الصيني','TNE',0.5,150000,21000,171000]);
 await app(x=>x.go('moves'));await W(300);
-eq('e-invoice button visible',await p.locator('button:has-text("إلكترونية"):visible').count()>0,true);
+eq('e-invoice button visible',(await require('./helpers/view')(p).items('الصيني')).includes('فاتورة إلكترونية'),true);
 // الصلاحيات
 await app(async x=>{await x.callApi('addUser',{username:'samy',password:'1111',role:'worker',Warehouse_ID:'WH-MAIN'});await x.fetchData();x.editPerms('samy');x.permEd.deny=['buy','exp'];x.permEd.noPrice=true;await x.savePerms();});
 eq('perm summary',await app(x=>x.permSummary('samy')),'ممنوع من 2 · من غير أسعار');

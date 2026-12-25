@@ -32,7 +32,7 @@ const keys=await app(x=>x.audAll.map(f=>f.key+':'+f.lvl));
 console.log('   '+keys.join(' | '));
 for(const k of ['p-under:r','p-lastbuy:r','p-losslines:a','p-noprice:a','s-dead:a','s-low:a','d-aging:a','d-owe:i','e-spike:a','e-uncat:i','w-adv:a','m-runway:r','x-cash:*:r','p-net:r'])eq('finding '+k,keys.includes(k),true);
 eq('important first',await app(x=>{const r={r:0,a:1,i:2};return x.audAll.every((f,i,a)=>!i||r[a[i-1].lvl]<=r[f.lvl]);}),true);
-eq('not in header, search back',await p.evaluate(()=>[document.querySelectorAll('header .tb-price').length,[...document.querySelectorAll('.topbar button[title="بحث"]')].some(e=>e.offsetParent)]),[0,true]);
+eq('not in header, search back',await p.evaluate(()=>[document.querySelectorAll('header .tb-price').length,!!document.querySelector('header .o-find').offsetParent]),[0,true]);
 await app(x=>x.go('reports'));await p.waitForTimeout(200);
 eq('reports card first with badge',await p.evaluate(()=>{const b=document.querySelector('.rp-grid button');return [b.querySelector('b').textContent,b.querySelector('em').textContent];}),['المراجع الذكي',await app(x=>String(x.audCounts.r))]);
 await p.click('.rp-grid .rp-aud');await p.waitForTimeout(300);

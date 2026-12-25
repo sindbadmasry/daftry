@@ -5,7 +5,11 @@ const APR_SHEETS = { Invoice: ['Transactions', 'Invoice_ID'], Transaction: ['Tra
   Warehouse: ['Warehouses'], Partner: ['Partners'], Asset: ['Assets'], InterCompany: ['InterCompany'] };
 const FIELD_AR = { Date: 'التاريخ', Party: 'الطرف', Amount: 'المبلغ', Description: 'البيان', Category: 'البند', Type: 'النوع', Cashbox_ID: 'الخزنة', Notes: 'ملاحظات', Holder: 'صاحب العهدة',
   Qty: 'الكمية', Unit_Price: 'السعر', Paid: 'المدفوع', Name: 'الاسم', Buy_Price: 'سعر الشراء', Sell_Price: 'سعر البيع', Material_ID: 'الصنف', Warehouse_ID: 'المخزن', Gross: 'الإجمالي',
-  Opening_Balance: 'رصيد سابق', Partner_ID: 'الشريك', Advance_Holder: 'العهدة', From_Cashbox: 'من خزنة', To_Cashbox: 'إلى خزنة', From_Party: 'من', To_Party: 'إلى', Total: 'الإجمالي', Cost_Value: 'التكلفة' };
+  Opening_Balance: 'رصيد سابق', Partner_ID: 'الشريك', Advance_Holder: 'العهدة', From_Cashbox: 'من خزنة', To_Cashbox: 'إلى خزنة', From_Party: 'من', To_Party: 'إلى', Total: 'الإجمالي', Cost_Value: 'التكلفة',
+  Material_Name: 'الصنف', Unit: 'الوحدة', Phone: 'التليفون', Kind: 'النوع', Min_Stock: 'حد التنبيه', Extract_Price: 'سعر الاستخلاص', For_Sorting: 'خلطة للفرز', Packages: 'العبوات', Credit_Limit: 'حد الائتمان', Tax_No: 'الرقم الضريبي', Number: 'رقم الشيك', Bank: 'البنك',
+  Due_Date: 'الاستحقاق', Settle_Date: 'تاريخ الصرف', Status: 'الحالة', Direction: 'الاتجاه', From_Warehouse: 'من مخزن', To_Warehouse: 'إلى مخزن', Qty_Sent: 'المبعوت', Qty_Received: 'المستلم', Waste_Qty: 'الهالك', Truck_No: 'رقم العربية', Driver: 'السواق', Vehicle_ID: 'العربية', Plate: 'اللوحة', Owner: 'المالك',
+  Job: 'الوظيفة', Pay_Type: 'نظام الأجر', Rate: 'الأجر', Active: 'نشط', Worker_ID: 'العامل', Period: 'الفترة', Days: 'الأيام', Share: 'النسبة', Location: 'المكان', Role: 'الدور', Username: 'المستخدم', Credit: 'آجل', Disc_Qty: 'خصم الوزن', Disc_Amount: 'خصم القيمة', Pack_Name: 'العبوة', Pack_Qty: 'عدد العبوات', Tare: 'الفارغ', Cost: 'التكلفة', Peer_Name: 'الشركة التانية', Life_Months: 'العمر بالشهور', Salvage: 'قيمة الخردة', Purchase_Date: 'تاريخ الشراء', Disposal_Date: 'تاريخ البيع', Disposal_Price: 'سعر البيع', Opening: 'قبل البرنامج' };
+const FIELD_TEXT = ['Phone', 'Number', 'Tax_No', 'Truck_No', 'Plate', 'Name', 'Username', 'Notes', 'Period', 'Bank', 'Driver'];
 
 window.DaftryParts.push(() => ({
   sec: { show: false, tab: 'alerts', note: '' },
@@ -46,9 +50,13 @@ window.DaftryParts.push(() => ({
   },
   aprVal(k, v) {
     if (v === undefined || v === null || v === '') return '—';
-    if (k === 'Date') return this.dateKey(v);
+    if (/Date$/.test(k)) return this.dateKey(v);
     if (/Cashbox/.test(k)) return this.cbName(v) || v;
-    if (k === 'Warehouse_ID') return this.whName(v) || v;
+    if (/Warehouse/.test(k)) return this.whName(v) || v;
+    if (k === 'Worker_ID') return this.workerName(v) || v;
+    if (k === 'Vehicle_ID') return this.vehicleName(v) || v;
+    if (k === 'Role') return this.roleName(v);
+    if (FIELD_TEXT.includes(k)) return String(v);
     if (k === 'Material_ID') { const m = this.materialById(v); return m ? m.Name : v; }
     if (k === 'Partner_ID') return this.partnerName(v);
     if (typeof v === 'number' || /^-?\d+(\.\d+)?$/.test(String(v))) return this.fmt(this.num(v));
