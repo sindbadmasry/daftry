@@ -459,8 +459,17 @@ function deleteById_(name, id, user) {
   return { success: true };
 }
 
+/* رقم سجل جديد: البادئة + الوقت + رقم عشوائي.
+   رقمين زي بعض معناهم سجل بيمسح التاني (الأونلاين بيحفظ كل صف باسم رقمه)، فاللي اتعمل في نفس الثانية على الجهاز ده
+   مابيتكررش أبداً (حضور كل العمال، نسخ أصناف...)، و6 أرقام عشوائية لجهازين بيسجلوا في نفس الثانية */
+let IDS_ = { at: '', used: {} };
 function newId_(prefix) {
-  return prefix + '-' + HOST.formatDate(new Date(), 'GMT', 'yyMMddHHmmss') + '-' + Math.floor(Math.random() * 9000 + 1000);
+  const at = HOST.formatDate(new Date(), 'GMT', 'yyMMddHHmmss');
+  if (IDS_.at !== at) IDS_ = { at: at, used: {} };
+  let n = Math.floor(Math.random() * 900000);
+  while (IDS_.used[prefix + n]) n = (n + 1) % 900000;
+  IDS_.used[prefix + n] = true;
+  return prefix + '-' + at + '-' + (100000 + n);
 }
 
 function num_(v) {

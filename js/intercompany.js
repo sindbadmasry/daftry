@@ -170,7 +170,7 @@ window.DaftryParts.push(() => ({
     Object.assign(inn, car, { Warehouse_ID: f.twh, Transport: T.by === 'to' ? tr : null });
     return { out, inn };
   },
-  icId() { const d = new Date(), p = n => String(n).padStart(2, '0'); return 'IC-' + String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate()) + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '-' + String(Math.floor(Math.random() * 9000) + 1000); },
+  icId() { const d = new Date(), p = n => String(n).padStart(2, '0'); return 'IC-' + String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate()) + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '-' + String(Math.floor(Math.random() * 900000) + 100000); },
   icOffline(ids) { return navigator.onLine === false && ids.some(id => (this.coById(id) || {}).mode === 'cloud'); },
   async saveIc() {
     const f = this.icF; if (f.busy) return;
