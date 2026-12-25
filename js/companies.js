@@ -285,7 +285,7 @@ window.DaftryParts.push(() => ({
       try {
         const e = DaftryLocal.engine(id);
         const ok = r => { if (!r || !r.success) throw new Error(r && r.error || 'خطأ'); return r; };
-        const hash = own ? await DaftryLocal.engine(this.company.id).userHash(u) : DaftryLocal.sha256Hex('scrap::' + w.pass);
+        const hash = own ? await DaftryLocal.engine(this.company.id).userHash(u) : DaftryLocal.sha256Hex('scrap::' + w.pass.trim());
         const T = ok(await e.request({ action: 'login', data: { username: 'admin', password: 'admin' } })).token;
         const req = (action, data, token) => e.request({ action, data, token: token || T }).then(ok);
         await req('saveSetting', { key: 'Shop_Name', value: name });

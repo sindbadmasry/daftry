@@ -535,7 +535,10 @@ function audit_(user, action, sheetName, recordId, oldObj, newObj) {
 
 function getAudit_(data) {
   const limit = Math.min(num_(data.limit) || 300, 2000);
-  return { success: true, rows: strip_(readSheet_('AuditLog').slice(-limit).reverse()) };
+  // ids: تاريخ سجل معين (صفحة السجل)
+  const ids = Array.isArray(data.ids) ? data.ids.map(String) : null;
+  const rows = readSheet_('AuditLog').filter(r => !ids || ids.indexOf(String(r.Record_ID)) >= 0);
+  return { success: true, rows: strip_(rows.slice(-limit).reverse()) };
 }
 
 /* ====================== التهيئة والترحيل ====================== */

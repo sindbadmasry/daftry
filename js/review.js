@@ -17,7 +17,7 @@ const REV_SKIP = ['ID', 'User', 'Edited_By', 'Edited_At', 'Cost_Total', 'Cost_Va
 const REV_NUM = ['Amount', 'Total', 'Paid', 'Qty', 'Unit_Price', 'Qty_Sent', 'Qty_Received', 'Waste_Qty', 'Gross', 'Days', 'Opening_Balance', 'Buy_Price', 'Sell_Price', 'Price', 'Value', 'Actual', 'Book', 'Rate', 'Cost', 'Salvage', 'Min_Stock', 'Share', 'Tare'];
 const REV_SHEET = { Transactions: 'فاتورة', StockMoves: 'حركة مخزن', Payments: 'سند', Expenses: 'مصروف', Advances: 'سلفة', CashTransfers: 'تحويل نقدية', PartyTransfers: 'تحويل بين حسابين',
   WorkerTx: 'حركة عامل', Extracts: 'استخلاص', Settlements: 'تصفية فرز', PartnerTx: 'حركة شريك', CashCounts: 'جرد خزنة', WriteOffs: 'شطب / خصم', AssetTx: 'أصل ثابت', Assets: 'أصل ثابت',
-  Materials: 'الصنف', Parties: 'الحساب', Workers: 'العامل', Warehouses: 'المخزن', Cashboxes: 'الخزنة', Partners: 'الشريك', Users: 'المستخدم', Attendance: 'الحضور', Sorts: 'فرز قديم' };
+  Materials: 'الصنف', Parties: 'الحساب', Workers: 'العامل', Warehouses: 'المخزن', Cashboxes: 'الخزنة', Partners: 'الشريك', Users: 'المستخدم', Attendance: 'الحضور', Sorts: 'فرز قديم', InterCompany: 'تحويل بين الشركات', Cheques: 'شيك', Vehicles: 'العربية' };
 const REV_CACHE = new Map();
 let REV_AUDIT_FOR = null, REV_PENDING = 0, REV_CHAIN = Promise.resolve();
 function revMemo(key, deps, fn) {

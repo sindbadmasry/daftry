@@ -7,9 +7,11 @@ window.DaftryParts.push(() => ({
     coSwitch: { show: false, q: '' },
 
     rootApp() { return document.body._x_dataStack[0]; },
+    /* نفس التطبيق من غير تتبع تفاعلي (للحسابات الكبيرة في العروض) */
+    rawApp() { return Alpine.raw(this.rootApp()); },
     coData(id) { return CO_DATA.get(id) || null; },
     setCoData(id, res) { CO_DATA.set(id, Object.assign(EMPTY_DATA(), Alpine.raw(res))); this.coTick++; },
-    dropCo(id) { CO_DATA.delete(id); CO_CTX.delete(id); if (this.activeCos.includes(id)) { this.activeCos = this.activeCos.filter(x => x !== id); this.saveActive(); } this.coTick++; },
+    dropCo(id) { CO_DATA.delete(id); CO_CTX.delete(id); CO_CTX.delete(id + '|raw'); if (this.activeCos.includes(id)) { this.activeCos = this.activeCos.filter(x => x !== id); this.saveActive(); } this.coTick++; },
 
     /* طلب على أي شركة (حتى لو مش هي المفتوحة). withData بيحدّث بياناتها المعروضة */
     async coRequest(id, action, data = {}, opts = {}) {
@@ -68,20 +70,20 @@ window.DaftryParts.push(() => ({
     onlyThisCo() { this.activeCos = []; this.saveActive(); },
 
     /* سياق شركة: نفس دوال التطبيق ببيانات الشركة دي. الكتابة عليه ما بتوصلش للتطبيق الأساسي */
-    coCtx(id) {
+    coCtx(id, plain) {
       void this.coTick;
-      const root = this.rootApp();
+      const root = plain ? this.rawApp() : this.rootApp(), key = id + (plain ? '|raw' : '');
       if (!root.company || root.company.id === id) return root;
       const data = CO_DATA.get(id), c = root.coById(id), s = root.sessionOf(id);
       if (!data || !c || !s) return null;
-      let x = CO_CTX.get(id);
+      let x = CO_CTX.get(key);
       if (!x || x.data !== data) {
         const o = Object.create(root);
         const own = { isCtx: true, data, company: { id: c.id, name: c.name, mode: c.mode, color: c.color }, user: s.user, token: s.token, defaultWh: '', stockWh: '', stockCat: '', queue: [], failedQueue: [], alertAudit: [], revAudit: [], readMode: { on: false } };
         Object.keys(own).forEach(k => Object.defineProperty(o, k, { value: own[k], writable: true, enumerable: true, configurable: true }));
         // الفترة نفسها، لكن فلتر المخزن خاص بالشركة الأساسية
         Object.defineProperty(o, 'filter', { get: () => ({ from: root.filter.from, to: root.filter.to, wh: '' }), configurable: true });
-        CO_CTX.set(id, x = { data, o });
+        CO_CTX.set(key, x = { data, o });
       }
       return x.o;
     },

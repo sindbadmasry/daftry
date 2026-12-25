@@ -2,7 +2,7 @@
 const APR_SHEETS = { Invoice: ['Transactions', 'Invoice_ID'], Transaction: ['Transactions', 'ID'], StockMove: ['StockMoves'], Sort: ['Sorts', 'Batch_ID'], Extract: ['Extracts', 'Batch_ID'],
   Settlement: ['Settlements'], PartnerTx: ['PartnerTx', 'Batch_ID'], Payment: ['Payments'], CashCount: ['CashCounts'], WriteOff: ['WriteOffs'], Expense: ['Expenses'], CashTransfer: ['CashTransfers'],
   PartyTransfer: ['PartyTransfers'], Advance: ['Advances'], WorkerTx: ['WorkerTx'], AssetTx: ['AssetTx'], Material: ['Materials'], Party: ['Parties'], Worker: ['Workers'], Cashbox: ['Cashboxes'],
-  Warehouse: ['Warehouses'], Partner: ['Partners'], Asset: ['Assets'] };
+  Warehouse: ['Warehouses'], Partner: ['Partners'], Asset: ['Assets'], InterCompany: ['InterCompany'] };
 const FIELD_AR = { Date: 'التاريخ', Party: 'الطرف', Amount: 'المبلغ', Description: 'البيان', Category: 'البند', Type: 'النوع', Cashbox_ID: 'الخزنة', Notes: 'ملاحظات', Holder: 'صاحب العهدة',
   Qty: 'الكمية', Unit_Price: 'السعر', Paid: 'المدفوع', Name: 'الاسم', Buy_Price: 'سعر الشراء', Sell_Price: 'سعر البيع', Material_ID: 'الصنف', Warehouse_ID: 'المخزن', Gross: 'الإجمالي',
   Opening_Balance: 'رصيد سابق', Partner_ID: 'الشريك', Advance_Holder: 'العهدة', From_Cashbox: 'من خزنة', To_Cashbox: 'إلى خزنة', From_Party: 'من', To_Party: 'إلى', Total: 'الإجمالي', Cost_Value: 'التكلفة' };

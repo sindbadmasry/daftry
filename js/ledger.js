@@ -44,9 +44,10 @@ window.DaftryParts.push(() => ({
     return memo('ledJournal:' + (cuts || []).join(','), this.data, () => {
       const J = [], r2 = v => Math.round(this.num(v) * 100) / 100, OPEN = '2000-01-01';
       // add(date, desc, ref, [[acc, مدين], ...]) — الموجب مدين والسالب دائن، والقيد لازم يتوازن
-      const add = (date, desc, ref, lines) => {
+      // by = السجل اللي عمل القيد (لصفحة السجل ودفتر اليومية)
+      const add = (date, desc, ref, lines, by) => {
         const ls = lines.map(([acc, v]) => [acc, r2(v)]).filter(([acc, v]) => acc && v);
-        if (ls.length) J.push({ date, desc, ref: ref || null, lines: ls });
+        if (ls.length) J.push({ date, desc, ref: ref || null, lines: ls, by: by || (ref && ref.rec) || null });
       };
       const D = this.data;
       // أرصدة افتتاحية
@@ -120,50 +121,50 @@ window.DaftryParts.push(() => ({
       });
       (D.Settlements || []).forEach(s => {
         const ov = this.num(s.Out_Value), e = this.num(s.Early_Gain), c = this.num(s.Cost);
-        add(s.Date, 'تصفية ' + s.Source_Name, null, [['pend', ov - e], ['inv', -c], ['sortgain', -(ov - e - c)]]);
+        add(s.Date, 'تصفية ' + s.Source_Name, null, [['pend', ov - e], ['inv', -c], ['sortgain', -(ov - e - c)]], s);
       });
       (D.CashCounts || []).forEach(c => {
         const v = this.num(c.Amount), cb = 'cash:' + c.Cashbox_ID;
-        if (c.Type === 'زيادة') add(c.Date, 'زيادة جرد خزنة', null, [[cb, v], ['cashover', -v]]);
-        else add(c.Date, 'عجز جرد خزنة', null, [['cashshort', v], [cb, -v]]);
+        if (c.Type === 'زيادة') add(c.Date, 'زيادة جرد خزنة', null, [[cb, v], ['cashover', -v]], c);
+        else add(c.Date, 'عجز جرد خزنة', null, [['cashshort', v], [cb, -v]], c);
       });
       (D.WriteOffs || []).forEach(w => {
         const v = this.num(w.Amount), party = 'party:' + String(w.Party).trim();
-        if (w.Type === 'خصم مكتسب') add(w.Date, 'خصم مكتسب من ' + w.Party, null, [[party, v], ['woearned', -v]]);
-        else add(w.Date, w.Type + ': ' + w.Party, null, [['wo', v], [party, -v]]);
+        if (w.Type === 'خصم مكتسب') add(w.Date, 'خصم مكتسب من ' + w.Party, null, [[party, v], ['woearned', -v]], w);
+        else add(w.Date, w.Type + ': ' + w.Party, null, [['wo', v], [party, -v]], w);
       });
       // الضريبة: بتتحمل على العميل/المورد وتتقيد لحساب مصلحة الضرائب، ولو اتدفعت مع الفاتورة بتعدّي على الخزنة
       (D.Taxes || []).forEach(t => {
         const party = 'party:' + String(t.Party).trim(), auth = 'party:' + this.TAX_PARTY, v = this.num(t.Amount), pd = this.num(t.Paid), cb = 'cash:' + (t.Cashbox_ID || this.generalCb), sale = t.Kind === 'مبيعات';
         const tag = 'ضريبة ' + t.Kind + ' - ' + t.Party;
-        add(t.Date, tag, null, sale ? [[party, v], [auth, -v]] : [[auth, v], [party, -v]]);
-        if (pd) add(t.Date, 'دفع ' + tag, null, sale ? [[cb, pd], [party, -pd]] : [[party, pd], [cb, -pd]]);
+        add(t.Date, tag, null, sale ? [[party, v], [auth, -v]] : [[auth, v], [party, -v]], t);
+        if (pd) add(t.Date, 'دفع ' + tag, null, sale ? [[cb, pd], [party, -pd]] : [[party, pd], [cb, -pd]], t);
       });
       // الشيكات: الوارد بيبقى أصل تحت التحصيل لحد ما يتصرف، والصادر التزام لحد ما يتصرف
       (D.Cheques || []).forEach(c => {
         const inn = c.Direction !== 'صادر', v = this.num(c.Amount), party = 'party:' + String(c.Party).trim(), cb = 'cash:' + (c.Cashbox_ID || this.generalCb);
         const tag = 'شيك ' + (inn ? 'وارد من ' : 'صادر لـ ') + c.Party + (c.Number ? ' رقم ' + c.Number : '');
-        if (inn) add(c.Date, tag, null, [['chqin', v], [party, -v]]); else add(c.Date, tag, null, [[party, v], ['chqout', -v]]);
-        if (c.Status === 'اتصرف') add(c.Settle_Date || c.Date, 'صرف ' + tag, null, inn ? [[cb, v], ['chqin', -v]] : [['chqout', v], [cb, -v]]);
-        if (c.Status === 'مرتجع') add(c.Settle_Date || c.Date, 'رجوع ' + tag, null, inn ? [[party, v], ['chqin', -v]] : [['chqout', v], [party, -v]]);
+        if (inn) add(c.Date, tag, null, [['chqin', v], [party, -v]], c); else add(c.Date, tag, null, [[party, v], ['chqout', -v]], c);
+        if (c.Status === 'اتصرف') add(c.Settle_Date || c.Date, 'صرف ' + tag, null, inn ? [[cb, v], ['chqin', -v]] : [['chqout', v], [cb, -v]], c);
+        if (c.Status === 'مرتجع') add(c.Settle_Date || c.Date, 'رجوع ' + tag, null, inn ? [[party, v], ['chqin', -v]] : [['chqout', v], [party, -v]], c);
       });
       // الأصول الثابتة
       this.assets.forEach(a => {
         const buy = (D.AssetTx || []).find(t => String(t.Asset_ID) === String(a.ID) && t.Type === 'شراء');
         const sell = (D.AssetTx || []).find(t => String(t.Asset_ID) === String(a.ID) && t.Type === 'بيع');
-        if (buy) add(buy.Date, 'شراء أصل: ' + a.Name, null, [['fa', buy.Amount], [this.ledSrc(buy), -this.num(buy.Amount)]]);
-        else add(a.Purchase_Date || OPEN, 'أصل موجود: ' + a.Name, null, [['fa', a.Cost], ['opening', -this.num(a.Cost)]]);
+        if (buy) add(buy.Date, 'شراء أصل: ' + a.Name, null, [['fa', buy.Amount], [this.ledSrc(buy), -this.num(buy.Amount)]], a);
+        else add(a.Purchase_Date || OPEN, 'أصل موجود: ' + a.Name, null, [['fa', a.Cost], ['opening', -this.num(a.Cost)]], a);
         let prev = 0;
         (cuts || []).filter(Boolean).forEach(day => {
           const acc = this.assetAccum(a, day), d = acc - prev;
-          if (d > 0.001) add(day + 'T23:59:59', 'إهلاك ' + a.Name + ' حتى ' + day, null, [['dep', d], ['accdep', -d]]);
+          if (d > 0.001) add(day + 'T23:59:59', 'إهلاك ' + a.Name + ' حتى ' + day, null, [['dep', d], ['accdep', -d]], a);
           prev = Math.max(prev, acc);
         });
         if (a.Status === 'مباع' && this.dateKey(a.Disposal_Date)) {
           const dd = this.dateKey(a.Disposal_Date), acc = this.assetAccum(a, dd), price = sell ? this.num(sell.Amount) : this.num(a.Disposal_Price);
           const cost = buy ? this.num(buy.Amount) : this.num(a.Cost);
           add(a.Disposal_Date, (price ? 'بيع أصل: ' : 'تكهين أصل: ') + a.Name, null,
-            [[sell ? this.ledSrc(sell) : '', sell ? price : 0], ['accdep', acc], ['fa', -cost], ['assetgain', cost - acc - (sell ? price : 0)]]);
+            [[sell ? this.ledSrc(sell) : '', sell ? price : 0], ['accdep', acc], ['fa', -cost], ['assetgain', cost - acc - (sell ? price : 0)]], a);
         }
       });
       J.forEach(j => { j.day = this.dateKey(j.date); });
