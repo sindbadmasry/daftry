@@ -217,14 +217,21 @@ window.DaftryParts.push(() => ({
     },
     /* نصيب الشريك من صافي قيمة المشروع = رصيده الجاري + نسبته من (رأس المال والأرباح غير الموزعة) */
     partnerWorth(p) { return this.partnerBalance(p.ID) + this.companyPosition.capital * this.num(p.Share) / 100; },
+    posLines(pos) {
+      return [['النقدية', pos.cash], ['البضاعة (بالتكلفة)', pos.stock], ['مستحقات على العملاء', pos.receivable], ['سلف وعهد وسلف عمال', pos.advances + pos.workerLoans], { k: 's', c: ['إجمالي الأصول', pos.assets] },
+        ['للموردين', pos.payable], ['القروض', pos.loans], ['مستحقات العمال', pos.workersDue], { k: 's', c: ['إجمالي الالتزامات', pos.liabilities] }, { k: 't', c: ['صافي قيمة المشروع', pos.net] }];
+    },
+    printPosition() {
+      const pos = this.companyPosition;
+      this.printHtml('مركز الشركة', this.docHtml({ title: 'مركز الشركة', info: [['حتى', this.today()]], tables: [{ head: ['البند', 'القيمة'], cls: ['r', 'n'], rows: this.posLines(pos) }] }));
+    },
     printPartnersReport() {
       const pos = this.companyPosition;
       this.printHtml('تقرير الشركاء', this.docHtml({
         title: 'تقرير الشركاء والقروض', info: [['حتى', this.today()]],
         tables: [{ head: ['الاسم', 'رصيد سابق', 'إيداعات', 'دفع عن الشركة', 'أرباح', 'سحب نقدي', 'تحصيل لحسابه', 'بضاعة', 'الرصيد'], cls: ['r', 'n', 'n', 'n', 'n', 'n', 'n', 'n', 'n'],
           rows: this.partners.map(p => { const s = this.partnerSummary(p.ID); return [p.Name + (p.Kind === 'شريك' ? ' (' + this.fmt(p.Share) + '%)' : ' (مُقرض)'), s.opening, s.deposits, s.paidFor, s.profits, s.withdrawals, s.collected, s.goods, this.partnerText(s.balance)]; }) },
-        { t: 'مركز الشركة', head: ['البند', 'القيمة'], cls: ['r', 'n'], rows: [['النقدية', pos.cash], ['البضاعة (بالتكلفة)', pos.stock], ['مستحقات على العملاء', pos.receivable], ['سلف وعهد وسلف عمال', pos.advances + pos.workerLoans], { k: 's', c: ['إجمالي الأصول', pos.assets] },
-          ['للموردين', pos.payable], ['القروض', pos.loans], ['مستحقات العمال', pos.workersDue], { k: 's', c: ['إجمالي الالتزامات', pos.liabilities] }, { k: 't', c: ['صافي قيمة المشروع', pos.net] }, ['أرباح لم توزع بعد (من ' + this.undistributedFrom + ')', this.undistributed]] },
+        { t: 'مركز الشركة', head: ['البند', 'القيمة'], cls: ['r', 'n'], rows: this.posLines(pos).concat([['أرباح لم توزع بعد (من ' + this.undistributedFrom + ')', this.undistributed]]) },
         { t: 'نصيب كل شريك', head: ['الشريك', 'النسبة', 'رصيده الجاري', 'نصيبه من صافي قيمة المشروع'], cls: ['r', 'n', 'n', 'n'], rows: this.partnersOnly.map(p => [p.Name, this.fmt(p.Share) + '%', this.partnerBalance(p.ID), this.round(this.partnerWorth(p))]) }]
       }));
     },

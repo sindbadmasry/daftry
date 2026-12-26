@@ -4,7 +4,7 @@ const CO_COLORS = ['#714b67', '#017e84', '#d9822b', '#2f7de1', '#c0392b', '#2e8b
 // رابط التطبيق على الويب (للدعوات وفحص التحديثات): من الإعدادات، أو الموقع المفتوح منه الآن، أو GitHub Pages
 const APP_URL = (window.DAFTRY_CONFIG && DAFTRY_CONFIG.appUrl) ||
   (location.protocol === 'https:' && !/^(localhost|127\.)/.test(location.hostname) ? location.origin + location.pathname.replace(/[^/]*$/, '') : 'https://sindbadmasry.github.io/daftry/');
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const SESSION_KEY = 'daftry_session';
 const XLSX_URL = 'vendor/xlsx.full.min.js';
 const SHEET_LABELS = {
@@ -113,7 +113,7 @@ function daftryApp() {
 
     invModal: { show: false }, invForm: { Source: '', lines: [], Photos: [], newPhotos: [], T: { on: false, Mode: 'fixed', Rate: '', Amount: '', Party: '', Pay: 'now', In_Cost: false, Source: '' } }, lineKey: 0,
     priceBoard: { show: false, q: '', rows: [], scalePacks: true }, priceHist: { show: false, id: '' },
-    attW: { show: false, day: '', rows: [] }, auditW: { show: false, rows: [], filter: '' },
+    attW: { show: false, day: '', rows: [] },
     userModal: { show: false }, queueModal: false, queue: [], failedQueue: [], online: true, flushing: false,
     showDailyTable: false,
     companies: [], company: null, boot: 'loading', activeCos: [], coTick: 0, sysMain: null, blockedCos: [], fbWhy: '', fgW: { show: false, mail: '', sent: false, busy: false }, mailW: { show: false, cur: null, mail: '', pass: '', busy: false }, unlockW: { show: false, id: '', username: '', password: '' }, isNative: false, updateInfo: null,
@@ -123,9 +123,9 @@ function daftryApp() {
     qrW: { show: false, svg: '', link: '' },
     localPhotos: {}, offlineSnaps: [], backupReminder: '', gdrive: { email: '', folderId: '', last: '', token: '', exp: 0 },
     moveModal: { show: false }, moveForm: { Pack_Name: '', T: { on: false, Mode: 'fixed', Rate: '', Amount: '', Party: '', Pay: 'now', In_Cost: false, Source: '' } },
-    exModal: { show: false }, exForm: { outputs: [] }, stModal: { show: false }, stForm: {}, srep: { show: false, id: '' },
+    exModal: { show: false }, exForm: { outputs: [] }, stModal: { show: false }, stForm: {},
     partnerModal: { show: false }, partnerForm: {}, ptxModal: { show: false }, ptxForm: {},
-    distW: { show: false, from: '', to: '', notes: '' }, partnersReport: false, distReport: false, capReport: false, ccModal: { show: false }, ccForm: {}, woModal: { show: false }, woForm: {}, faModal: { show: false }, faForm: {}, faSell: { show: false },
+    distW: { show: false, from: '', to: '', notes: '' }, ccModal: { show: false }, ccForm: {}, woModal: { show: false }, woForm: {}, faModal: { show: false }, faForm: {}, faSell: { show: false },
     matModal: { show: false }, matForm: { Packages: [] },
     whModal: { show: false }, whForm: {},
     cbModal: { show: false }, cbForm: {},
@@ -140,7 +140,6 @@ function daftryApp() {
     salModal: { show: false }, salForm: { Source: '' },
     payroll: { show: false, Period: '', Source: '', Date: '', rows: [] },
     ledger: { show: false, kind: '', key: '' },
-    periodView: null,
     closeW: { show: false, step: 1, cutoff: '', hash: '', verified: false, where: '', verifyError: '', code: '', input: '', result: null },
     restoreW: { show: false, backup: null, counts: [], error: '', code: '', input: '' },
     backupDirName: '', lastBackup: '',

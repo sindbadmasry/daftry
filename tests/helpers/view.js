@@ -13,6 +13,8 @@ module.exports=p=>{
   // قايمة الأدوات (الترس) وأزرار الشاشة اللي فوق السجلات
   gear:async label=>{await p.locator('.o-gear > button').click();await p.locator('.o-gear .o-dd button:visible').filter({hasText:label}).first().click();},
   btn:label=>p.locator('.o-bar button:visible').filter({hasText:label}).first(),
+  // شاشة «التقارير» من شاشة التطبيقات، وبعدها كارت (أو سطر) التقرير باسمه
+  reports:async name=>{await p.evaluate(()=>document.body._x_dataStack[0].openLauncher());await p.locator('.o-app:visible').filter({hasText:'التقارير'}).click();await p.locator('.o-view .o-card:visible, .o-view .o-list tr.r:visible').first().waitFor();if(name){await p.locator('.o-view .o-card:visible, .o-view .o-list tr.r:visible').filter({has:p.locator('b',{hasText:new RegExp('^'+name+'$')})}).first().click();await p.waitForTimeout(250);}},
   // قوايم التطبيق في الشريط اللي فوق (على الكمبيوتر): القايمة ثم الأمر
   top:async(menu,item)=>{const m=p.locator('nav.o-menus .o-mi').filter({has:p.locator('> button',{hasText:menu})}).first();await m.locator('> button').click();if(item)await m.locator('.o-dd button:visible').filter({hasText:item}).first().click();},
   // نفّذ أمر من قايمة ⋮

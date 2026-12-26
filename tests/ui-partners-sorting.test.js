@@ -69,10 +69,11 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  await out(0).locator('input').nth(0).fill('120');await xm.locator('button:has-text("حفظ التعديل")').click();await p.waitForTimeout(500);
  eq('edited',[await app((x,a)=>x.stockIn(a,'WH-MAIN'),cu),rows('Extracts').reduce((a,r)=>a+r.Gain,0)],[120,17500]);
  // settlement from the sorting report
- await V.gear('كشف الفرز');await p.waitForTimeout(200);
- const rp=M('srep');
- eq('report before settlement',await app(x=>[x.sortReport.exValue,x.sortReport.remQty,x.sortReport.pending.qty,x.sortReport.stQty]),[37500,1000,620,0]);
- await rp.locator('button:has-text("تصفية")').click();await p.waitForTimeout(200);
+ await V.gear('كشف الخلطات');await p.waitForTimeout(250);
+ const rp=p.locator('.o-view .o-card:visible',{hasText:'خردة مخلوطة'}),SR=()=>app(x=>x.sortReportOf(x.sortSources[0].ID));
+ eq('report before settlement',await SR().then(r=>[r.exValue,r.remQty,r.pending.qty,r.stQty]),[37500,1000,620,0]);
+ eq('report card before settlement',(await rp.innerText()).split('\n').filter(Boolean).slice(0,7),['خردة مخلوطة','1 عملية استخلاص','اتشرى 1 طن','20,000','المستخلص','37,500','لسه ما اتصفاش']);
+ await rp.locator('[data-act="st"]').click();await p.waitForTimeout(200);
  const sm=M('stModal');
  eq('settle default = all unsettled',await app(x=>x.stForm.Qty),1000);
  await sm.locator('input[x-model="stForm.Qty"]').fill('800');
@@ -80,10 +81,12 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  await p.screenshot({path:require('os').tmpdir()+'/settle_modal.png'});
  await sm.locator('button:has-text("تأكيد التصفية")').click();await p.waitForTimeout(500);
  eq('settlement saved',rows('Settlements').map(r=>[r.Qty,r.Out_Qty,r.Gain]),[[800,620,4000]]);
- eq('report after',await app(x=>[x.sortReport.pct,x.sortReport.wastePct,x.sortReport.gain,x.sortReport.remQty]),[77.5,22.5,21500,200]);
- eq('report row',await rp.locator('tbody tr',{hasText:'77.5%'}).count(),1);
+ eq('report after',await SR().then(r=>[r.pct,r.wastePct,r.gain,r.remQty]),[77.5,22.5,21500,200]);
+ eq('report card shows it',await rp.innerText().then(t=>['77.5%','(22.5%)','مكسب الفرز','21,500 ج'].every(s=>t.includes(s))),true);
+ await rp.locator('.o-card-t').click();await p.waitForTimeout(250);await p.locator('.o-tabs button:has-text("التصفيات")').click();await p.waitForTimeout(150);
+ eq('report row',await p.locator('.o-tabp tbody tr',{hasText:'77.5%'}).count(),1);
  await p.screenshot({path:require('os').tmpdir()+'/sort_report.png',fullPage:true});
- await rp.locator('.o-back').click();
+ await p.goBack();await p.waitForTimeout(250);await p.goBack();await p.waitForTimeout(250);
  eq('settled card locked',[(await card.innerText()).includes('اتصفى'),(await V.items('خردة مخلوطة')).filter(t=>/تعديل|حذف/.test(t))],[true,[]]);
  // expense paid by partner Mahmoud, sale collected by Ahmed
  c('saveInvoice',{Type:'بيع',Party:'مصنع',Partner_ID:A,lines:[{Material_ID:cu,Qty:50,Unit_Price:350}]});
@@ -119,15 +122,18 @@ c('saveMaterial',{ID:mix,Name:'خردة مخلوطة',Unit:'كجم',Buy_Price:20
  eq('undistributed now 0',await app(x=>x.undistributed),0);
  // report
  await p.click('button:has-text("تقرير الشركاء")');await p.waitForTimeout(300);
- const rep=await p.locator('div[x-show="partnersReport"]').textContent();
- eq('report shows sections',['أحمد','الحاج علي','صافي قيمة المشروع','نصيب كل شريك'].every(s=>rep.includes(s)),true);
+ eq('partners report opens as cards on the phone',await app(x=>[x.vw.act,x.vw.type]),['partnersrep','kanban']);
+ const rep=await p.locator('.o-view').textContent();
+ eq('report cards',['أحمد','محمود','الحاج علي','صافي قيمة المشروع','نصيبه من قيمة المشروع'].filter(s=>!rep.includes(s)),[]);
+ await app(x=>x.vwType('sheet'));await p.waitForTimeout(250);const sh=await p.locator('.o-view .o-paper').textContent();
+ eq('report shows sections',['أحمد','الحاج علي','صافي قيمة المشروع','نصيب كل شريك'].filter(s=>!sh.includes(s)),[]);
  await p.screenshot({path:require('os').tmpdir()+'/partners_report.png',fullPage:false});
  const pos=await app(x=>x.companyPosition);
  eq('position: loans & net consistent',[pos.loans,Math.round(pos.assets-pos.liabilities)],[50000,Math.round(pos.net)]);
- await p.locator('div[x-show="partnersReport"] button:has(i.fa-print)').click();
+ await p.locator('.o-repb button[title="طباعة"]').click();
  const ph=await p.evaluate(()=>window.__opened.pop().document._h);
  eq('print report',ph.includes('تقرير الشركاء والقروض')&&ph.includes('مركز الشركة'),true);
- await p.locator('div[x-show="partnersReport"] .o-back').click();
+ await p.goBack();await p.waitForTimeout(200);eq('back to the cash screen',await app(x=>[x.scr,x.nav.length]),['cash',0]);
  // staff does not see partners
  eq('staff money options no partner',await app(x=>{x.user.role='worker';const r=x.moneyOptions(true,'pay').some(o=>o.v.startsWith('PRT:'));x.user.role='admin';return r}),false);
  console.log('   page errors:',JSON.stringify(errors));

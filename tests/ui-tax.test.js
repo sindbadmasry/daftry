@@ -30,8 +30,9 @@ eq('supplier owed incl tax',r.sup,-228000);
 eq('authority: out 21000 - in 28000',r.auth,7000);
 eq('ledger still balanced + reconciled',await app(x=>{const L=x.ledgerTB||x.ledTB;return [x.ledReconBad?x.ledReconBad.length:0];}),[0]);
 eq('profit not touched by tax',await app(x=>x.round(x.invoices.find(i=>i.Type==='بيع').Total)),150000);
-const rep=await app(x=>{x.openTaxReport();x.taxR.from='';const R=x.taxReport;x.taxR.show=false;return [R.out,R.inp,R.net,R.bal];});
-eq('VAT return',rep,[21000,28000,-7000,-7000]);
+const rep=await app(x=>{x.openTaxReport();x.setAll();const R=x.taxReport;return [R.out,R.inp,R.net,R.bal];});
+eq('VAT return',rep,[21000,28000,-7000,-7000]);await W(250);
+eq('VAT screen: same numbers on top, a card per invoice',[await p.locator('.o-view .o-kpi').evaluateAll(l=>l.slice(0,2).map(e=>e.querySelector('b').textContent)),await app(x=>[x.vw.act,DO.last.rows.length])],[['21,000','28,000'],['taxes',2]]);
 // تعديل الفاتورة بيحتفظ بالضريبة، وشيلها بيمسح السطر
 eq('edit keeps tax rate',await app((x,id)=>{const inv=x.invoices.find(i=>i.ID===id);x.openInvoice(inv.Type,null,inv);const v=x.invForm.Tax_Rate;x.invModal.show=false;return v;},r.buy),14);
 await app(async(x,id)=>{const inv=x.invoices.find(i=>i.ID===id);x.openInvoice(inv.Type,null,inv);x.invForm.Tax_Rate='';await x.saveInvoice();await x.fetchData();},r.buy);await W(300);

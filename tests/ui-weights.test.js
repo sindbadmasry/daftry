@@ -64,7 +64,7 @@ eq('الفاتورة: القائم والفارغ والكمية والسعر و
 eq('الكمية × السعر = القيمة المكتوبة',Math.round(parseFloat(inv[4])*80000),221760);
 eq('تذكرة الميزان: القائم − الفارغ = الصافي',(await doc(x=>x.printTicket(x.invoices.find(i=>i.Party==='المعلم حمدي')))).find(r=>r.includes('ألومنيوم')),['ألومنيوم','4.275','1.503','2.772 طن']);
 eq('إذن النقل',(await doc(x=>x.printMove(x.data.StockMoves.find(m=>m.Type==='نقل')))).find(r=>r.includes('ألومنيوم')),['ألومنيوم','0.5 طن','0.495 طن','0.005 طن']);
-eq('تقييم الموردين بالأطنان',(await doc(x=>{x.openProfit();Object.assign(x.prof,{tab:'s',from:'',to:''});x.printProfit();})).find(r=>r[0]==='المعلم حمدي').slice(0,3),['المعلم حمدي','2.772','221,760']);
+eq('تقييم الموردين بالأطنان',(await doc(x=>{x.setAll();x.printProfit('s',x.profitList('s'));})).find(r=>r[0]==='المعلم حمدي').slice(0,3),['المعلم حمدي','2.772','221,760']);
 // نفس المستند Excel: الرقم كامل
 eq('Excel: الكمية رقم كامل',await p.evaluate(()=>{const x=document.body._x_dataStack[0];let out;const old=x.exportExcel;x.exportExcel=(f,s)=>{out=s;};try{x.asXls(()=>x.printInvoice(x.invoices.find(i=>i.Party==='المعلم حمدي')));}finally{x.exportExcel=old;}const r=out[0].rows.find(r=>r.includes('ألومنيوم'));return r.slice(2,5).map(c=>c.v);}),[4.275,1.503,2.772]);
 

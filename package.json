@@ -1,7 +1,7 @@
 {
   "name": "daftry",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "دفتري — إدارة مخازن الخردة لأكتر من شركة بواجهة أودو (ويب + أندرويد)",
   "scripts": {
     "build:css": "tailwindcss -c tailwind.config.js -i tools/tailwind.css -o app.css --minify",

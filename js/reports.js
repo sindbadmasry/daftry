@@ -39,10 +39,11 @@ window.DaftryParts.push(() => ({
       (this.data.Expenses || []).filter(e => this.inRange(e.Date)).forEach(e => { row(e.Warehouse_ID || '').expenses += this.plExp(e); });
       (this.data.WorkerTx || []).filter(t => this.inRange(t.Date)).forEach(t => { row(t.Warehouse_ID || '').salaries += this.salaryCost(t); });
       (this.data.StockMoves || []).filter(m => this.inRange(m.Date)).forEach(m => { row(m.Type === 'نقل' ? m.To_Warehouse : m.From_Warehouse).waste += this.num(m.Cost_Value); });
-      return Object.entries(rows).filter(([id, r]) => id || r.expenses || r.salaries).map(([, r]) => ({ ...r, net: this.round(r.gross - r.expenses - r.salaries - r.waste) }));
+      return Object.entries(rows).filter(([id, r]) => id || r.expenses || r.salaries).map(([id, r]) => ({ id, ...r, net: this.round(r.gross - r.expenses - r.salaries - r.waste) }));
     },
     /* أعمار الديون: المدفوعات تُخصم من أقدم الفواتير أولاً */
-    get aging() {
+    get aging() { return memo('aging:' + this.today(), this.data, () => this.agingCalc()); },
+    agingCalc() {
       const now = new Date();
       return this.allParties.filter(p => p.balance > 0.001).map(p => {
         const debits = [];
@@ -58,33 +59,25 @@ window.DaftryParts.push(() => ({
         return { name: p.Name, b: b.map(v => this.round(v)), total: this.round(b.reduce((s, v) => s + v, 0)) };
       }).filter(r => r.total > 0.001).sort((a, b) => b.b[3] - a.b[3] || b.total - a.total);
     },
-    printAging() {
-      const T = this.agingTot();
+    printAging(rows) {
+      const R = rows || this.aging, T = this.agingTot(R);
       this.printHtml('أعمار الديون', this.docHtml({
-        title: 'أعمار الديون المستحقة لنا', info: [['حتى', this.today()], ['عدد العملاء', this.aging.length]],
-        tables: [{ head: ['العميل', 'حتى 30 يوم', '31-60', '61-90', 'أكثر من 90', 'الإجمالي'], cls: ['r', 'n', 'n', 'n', 'n', 'n'], rows: this.aging.map(r => [r.name].concat(r.b.map(v => v || '—'), { html: '<b>' + this.fmt(r.total) + '</b>' })).concat([{ k: 't', c: ['الإجمالي'].concat(T) }]) }]
+        title: 'أعمار الديون المستحقة لنا', info: [['حتى', this.today()], ['عدد العملاء', R.length]],
+        tables: [{ head: ['العميل', 'حتى 30 يوم', '31-60', '61-90', 'أكثر من 90', 'الإجمالي'], cls: ['r', 'n', 'n', 'n', 'n', 'n'], rows: R.map(r => [r.name].concat(r.b.map(v => v || '—'), { html: '<b>' + this.fmt(r.total) + '</b>' })).concat([{ k: 't', c: ['الإجمالي'].concat(T) }]) }]
       }));
     },
 
     /* ---------- سجل التعديلات ---------- */
-    async openAudit() {
-      this.auditW = { show: true, rows: [], filter: '' };
-      this.loading = true;
-      const res = await this.callApi('getAudit', { limit: 500 });
-      this.loading = false;
-      if (res && res.success) this.auditW.rows = res.rows; else this.notify(res && res.error || 'تعذر تحميل السجل', 'error');
-    },
-    get auditShown() { const f = this.auditW.filter; return this.auditW.rows.filter(r => !f || r.Action === f); },
-    printAudit() {
-      const R = this.auditShown;
+    openAudit() { this.openRep('auditlog'); return this.loadAudit(); },
+    printAudit(rows) {
       this.printHtml('سجل التعديلات والحذف', this.docHtml({
-        title: 'سجل التعديلات والحذف', info: [['العملية', this.auditW.filter || 'الكل'], ['عدد السجلات', R.length], ['حتى', this.today()]],
+        title: 'سجل التعديلات والحذف', info: [['عدد السجلات', rows.length], ['حتى', this.today()]],
         tables: [{ none: 'لا توجد سجلات', head: ['التاريخ', 'المستخدم', 'العملية', 'السجل', 'التفاصيل'], cls: ['r', 'r', 'r', 'r', 'r'],
-          rows: R.map(r => [this.fmtDate(r.Date, true), r.User, r.Action, SHEET_AR[r.Sheet] || r.Sheet, this.docLines(this.auditLines(r))]) }]
+          rows: rows.map(r => [this.fmtDate(r.Date, true), r.User, r.Action, SHEET_AR[r.Sheet] || r.Sheet, this.docLines(this.auditLines(r))]) }]
       }));
     },
-    exportAudit() {
-      const rows = this.auditShown.map(r => [this.fmtDate(r.Date, true), r.User, r.Action, SHEET_AR[r.Sheet] || r.Sheet, this.auditLines(r).join(' / ')]);
+    exportAudit(list) {
+      const rows = list.map(r => [this.fmtDate(r.Date, true), r.User, r.Action, SHEET_AR[r.Sheet] || r.Sheet, this.auditLines(r).join(' / ')]);
       return rows.length ? this.exportExcel('audit', [{ name: 'سجل التعديلات', head: ['التاريخ', 'المستخدم', 'العملية', 'السجل', 'التفاصيل'], rows }], 'سجل التعديلات والحذف') : this.notify('لا توجد سجلات للتصدير', 'error');
     },
     /* وصف سجل واحد (أو سطور عملية كاملة) بجملة مفهومة */

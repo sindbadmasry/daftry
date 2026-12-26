@@ -6,7 +6,7 @@
   const A = (id, o) => { DO.actions[id] = Object.assign({ id }, o); };
   const admin = x => x.isAdmin, seeAll = x => x.seeAll, write = x => x.canWrite, full = x => !x.limited;
   /* الشاشة مفتوحة من صفحة عميل أو صنف: «جديد» يبدأ بيه */
-  const face = (v, f) => { const z = v && v.fv.find(t => t.f === f); return z ? z.v : ''; };
+  const face = DO.face = (v, f) => { const z = v && v.fv.find(t => t.f === f); return z ? z.v : ''; };
   const all = (x, f) => x.vwCos().every(f);
   /* مجموع حقل على السجلات المعروضة */
   const S = (k, f) => { const L = DO.last; return DO.sum(L.M.fields[k], f ? L.rows.filter(z => f(z.r, z.c)) : L.rows); };
@@ -31,7 +31,7 @@
     empty: 'مفيش فواتير شراء', hint: 'سجّل أول توريد بالميزان أو بالوزن الصافي', btns: [N('من الدفتر', 'fa-book-open', x => x.openBook(BUY), write)] });
   A('invoices', { name: 'كل الفواتير', model: 'inv', app: 'sales', icon: 'fa-right-left', tab: 'moves', graph: ['Date:month', 'Type'], pivot: { r: ['Party'], c: ['Type'], m: ['Total'] }, create: [N('فاتورة شراء', 'fa-truck-ramp-box', x => newInv(BUY)(x, x.vw)), N('فاتورة بيع', 'fa-file-invoice-dollar', x => newInv(SELL)(x, x.vw)), N('من الدفتر', 'fa-book-open', x => x.openBook())],
     kpis: x => [kp(x, 'مشتريات', S('Total', r => r.Type === BUY), { c: 'o-green', run: flt(x, 'buy') }), kp(x, 'مبيعات', S('Total', r => r.Type === SELL), { c: 'o-blue', run: flt(x, 'sell') }), kp(x, 'لسه باقي', S('Rest'), { c: 'o-red', run: flt(x, 'due') })],
-    gear: [N('كل الحركات Excel (فواتير، مخزون، سندات، فرز)', 'fa-file-excel', x => { x.txFilter = 'all'; x.exportMoves(); }), N('كشف الفرز', 'fa-scale-unbalanced', x => x.openSortReport(), x => x.seeAll && x.sortSources.length)] });
+    gear: [N('كل الحركات Excel (فواتير، مخزون، سندات، فرز)', 'fa-file-excel', x => { x.txFilter = 'all'; x.exportMoves(); }), N('كشف الخلطات', 'fa-scale-unbalanced', x => x.openSortReport(), x => x.seeAll && x.sortSources.length > 0)] });
   A('salesan', { name: 'تحليل المبيعات', model: 'line', app: 'sales', icon: 'fa-chart-column', tab: 'moves', dom: r => r.Type === SELL, hide: ['Type', 'buy', 'sell'], graph: ['Material'], pivot: { r: ['Material', 'Party'], c: ['Date:month'], m: ['Qty', 'Total', 'Profit'] }, ms: 'Total' });
   A('purchan', { name: 'تحليل المشتريات', model: 'line', app: 'purchase', icon: 'fa-chart-column', tab: 'moves', dom: r => r.Type === BUY, hide: ['Type', 'buy', 'sell', 'Cost', 'Profit'], graph: ['Material'], pivot: { r: ['Material', 'Party'], c: ['Date:month'], m: ['Qty', 'Total'] }, ms: 'Total' });
 
@@ -47,7 +47,7 @@
   A('prices', { name: 'سجل الأسعار', model: 'price', app: 'stock', icon: 'fa-tags', tab: 'stock', btns: [N('أسعار اليوم', 'fa-tags', x => x.openPriceBoard(), admin)] });
   A('sorts', { name: 'الفرز والاستخلاص', model: 'sort', app: 'sorting', icon: 'fa-filter', tab: 'moves', graph: ['Src'], create: [N('فرز', 'fa-filter', x => x.openSort(), admin), N('استخلاص (خلطة قديمة)', 'fa-flask', x => x.openExtractModal(), x => x.sortSources.length > 0)], canNew: x => x.isAdmin || x.sortSources.length > 0,
     kpis: x => [kp(x, 'عمليات', String(DO.last.rows.length)), all(x, seeAll) ? kp(x, 'مكسب الفرز', S('Gain'), { c: S('Gain') < 0 ? 'o-red' : 'o-green' }) : null], empty: 'مفيش عمليات فرز', hint: 'الفرز بيحوّل الخلطة لأصناف نضيفة وبيحسب المكسب والهالك',
-    btns: [N('تصفية خلطة', 'fa-broom', x => x.openSettleModal(), x => x.isAdmin && x.sortSources.length > 0)], gear: [N('تقرير الفرز', 'fa-chart-simple', x => x.openSortRep(), seeAll), N('كشف الفرز', 'fa-scale-unbalanced', x => x.openSortReport(), x => x.sortSources.length > 0)] });
+    btns: [N('تصفية خلطة', 'fa-broom', x => x.openSettleModal(), x => x.isAdmin && x.sortSources.length > 0)], gear: [N('الفرز ونواتجه', 'fa-chart-simple', x => x.openSortRep(), seeAll), N('كشف الخلطات', 'fa-scale-unbalanced', x => x.openSortReport(), x => x.seeAll && x.sortSources.length > 0)] });
 
   A('parties', { name: 'العملاء والموردين', model: 'party', app: 'contacts', icon: 'fa-address-book', tab: 'parties', graph: ['Kind'], ms: 'In', create: x => x.openPartyModal(), empty: 'مفيش عملاء أو موردين', hint: 'بيتضافوا لوحدهم من الفواتير، أو ضيفهم من هنا بأرقامهم',
     kpis: x => all(x, full) ? [kp(x, 'مستحق لنا (عليهم)', S('In'), { c: 'o-green', run: flt(x, 'debt') }), kp(x, 'مستحق علينا (لهم)', S('Out'), { c: 'o-red', run: flt(x, 'credit') })] : [],
@@ -63,8 +63,7 @@
   A('partytransfers', { name: 'تحويلات بين حسابين', model: 'pt', app: 'contacts', icon: 'fa-right-left', tab: 'parties', create: x => x.openPartyTransfer(), empty: 'مفيش تحويلات بين الحسابات' });
   A('writeoffs', { name: 'الشطب والخصومات', model: 'wo', app: 'contacts', icon: 'fa-eraser', tab: 'parties', empty: 'مفيش شطب أو خصومات', hint: 'من صفحة العميل: شطب / خصم' });
   A('cashcounts', { name: 'جرد الخزن', model: 'cc', app: 'cash', icon: 'fa-calculator', tab: 'cash', create: x => x.openCashCount((x.generalCb || x.cashboxes[0] || {}).ID), canNew: admin, empty: 'مفيش فروق جرد', hint: 'عِدّ اللي في الخزنة وسجّله، والبرنامج يحسب الفرق' });
-  A('cheques', { name: 'الشيكات', model: 'chq', app: 'cash', icon: 'fa-money-check', tab: 'cash', noPeriod: true, def: ['pend'], create: [N('شيك وارد (من عميل)', 'fa-arrow-down', x => { x.openCheques(); x.newCheque('وارد', face(x.vw, 'Party')); }), N('شيك صادر (لمورد)', 'fa-arrow-up', x => { x.openCheques(); x.newCheque('صادر', face(x.vw, 'Party')); })],
-    kpis: x => [kp(x, 'وارد معلق', x.sumCos(c => c.chequeTotals.in), { c: 'o-green', run: flt(x, 'in') }), kp(x, 'صادر معلق', x.sumCos(c => c.chequeTotals.out), { c: 'o-red', run: flt(x, 'out') })], empty: 'مفيش شيكات' });
+  A('cheques', { name: 'الشيكات', model: 'chq', app: 'cash', icon: 'fa-money-check', tab: 'cash', noPeriod: true, def: ['pend'],     kpis: x => [kp(x, 'وارد معلق', x.sumCos(c => c.chequeTotals.in), { c: 'o-green', run: flt(x, 'in') }), kp(x, 'صادر معلق', x.sumCos(c => c.chequeTotals.out), { c: 'o-red', run: flt(x, 'out') })], empty: 'مفيش شيكات' });
   A('taxes', { name: 'ضريبة القيمة المضافة', model: 'tax', app: 'cash', icon: 'fa-receipt', tab: 'cash', btns: [N('الإقرار', 'fa-file-lines', x => x.openTaxReport(), seeAll)], kpis: x => { const o = S('Amount', r => r.Kind === 'مبيعات'), i = S('Amount', r => r.Kind !== 'مبيعات'); return [kp(x, 'ضريبة مبيعات', o), kp(x, 'ضريبة مشتريات', i), kp(x, o >= i ? 'المستحق للضرايب' : 'رصيد لينا', Math.abs(o - i), { c: 'o-b' })]; }, empty: 'مفيش ضرايب مسجلة' });
   A('journal', { name: 'دفتر اليومية', model: 'je', app: 'cash', icon: 'fa-book', tab: 'cash', btns: [N('الميزان', 'fa-scale-balanced', x => x.openLedgerReport(), seeAll)] });
   A('trial', { name: 'ميزان المراجعة', model: 'jl', app: 'cash', icon: 'fa-scale-balanced', tab: 'cash', all: true });
@@ -74,10 +73,10 @@
   A('workertx', { name: 'السلف والرواتب', model: 'wtx', app: 'hr', icon: 'fa-money-bills', tab: 'exp', graph: ['Date:month', 'Type'], ms: 'Amount', create: [N('سلفة عامل', 'fa-hand-holding-dollar', x => x.openWtxModal(null, 'سلفة')), N('حافز / خصم', 'fa-award', x => x.openWtxModal(null, 'حافز'), admin), N('كشف الرواتب', 'fa-money-check-dollar', x => x.openPayroll(), admin)], empty: 'مفيش حركات عمال' });
   A('attendance', { name: 'سجل الحضور', model: 'att', app: 'hr', icon: 'fa-calendar-check', tab: 'exp', create: x => x.openAttendance(), graph: ['Worker', 'Status'], ms: 'Days', empty: 'مفيش حضور متسجل' });
   A('partners', { name: 'الشركاء والقروض', model: 'partner', app: 'partners', icon: 'fa-handshake', tab: 'cash', create: [N('شريك', 'fa-user-group', x => x.openPartnerModal(null, 'شريك')), N('مُقرض', 'fa-hand-holding-dollar', x => x.openPartnerModal(null, 'مُقرض'))], canNew: admin, btns: [N('توزيع الأرباح', 'fa-hand-holding-dollar', x => x.openDistribute(), admin)],
-    kpis: x => [x.partnersOnly.length ? kp(x, 'أرباح لم توزع بعد (من ' + x.undistributedFrom + ')', x.undistributed) : null], gear: [N('رأس المال', 'fa-building-columns', x => { x.capReport = true; }), N('تقرير التوزيع', 'fa-scale-balanced', x => { x.distReport = true; }), N('تقرير الشركاء', 'fa-chart-pie', x => { x.partnersReport = true; })], empty: 'لا يوجد شركاء أو قروض مسجلة' });
+    kpis: x => [x.partnersOnly.length ? kp(x, 'أرباح لم توزع بعد (من ' + x.undistributedFrom + ')', x.undistributed) : null], gear: [N('تقرير الشركاء', 'fa-chart-pie', x => x.openRep('partnersrep')), N('مركز الشركة', 'fa-scale-unbalanced-flip', x => x.openRep('position')), N('تقرير التوزيع', 'fa-scale-balanced', x => x.openRep('distrep')), N('رأس المال', 'fa-building-columns', x => x.openRep('capital'))], empty: 'لا يوجد شركاء أو قروض مسجلة' });
   A('partnertx', { name: 'حركات الشركاء', model: 'ptx', app: 'partners', icon: 'fa-list', tab: 'cash', graph: ['Partner', 'Type'], create: [N('إيداع شريك', 'fa-circle-arrow-down', x => x.openPtxModal(null, 'إيداع')), N('سحب شريك', 'fa-circle-arrow-up', x => x.openPtxModal(null, 'سحب'))], canNew: admin, empty: 'مفيش حركات شركاء' });
   A('assets', { name: 'الأصول الثابتة', model: 'asset', app: 'assets', icon: 'fa-truck-pickup', tab: 'cash', noPeriod: true, create: x => x.openAssetModal(null), canNew: admin, kpis: x => [kp(x, 'التكلفة', x.sumCos(c => c.assetTotals.cost)), kp(x, 'الإهلاك المتراكم', x.sumCos(c => c.assetTotals.accum), { c: 'o-red' }), kp(x, 'القيمة الدفترية', x.sumCos(c => c.assetTotals.book)), kp(x, 'إهلاك الشهر', x.sumCos(c => c.assetTotals.monthly))], empty: 'لا توجد أصول مسجلة', hint: 'موازين، عربيات، ونش، مكابس… قيمتها بتقل كل شهر بالإهلاك، والإهلاك بيتخصم من الربح' });
-  A('vehicles', { name: 'العربيات', model: 'veh', app: 'fleet', icon: 'fa-truck', create: x => { x.openVehicles('list'); x.newVehicle(); }, canNew: admin, btns: [N('تقرير النقل', 'fa-chart-simple', x => x.openVehicles('report'), seeAll)], empty: 'مفيش عربيات' });
+  A('vehicles', { name: 'العربيات', model: 'veh', app: 'fleet', icon: 'fa-truck', create: x => x.newVehicle(), canNew: admin, btns: [N('تقرير النقل', 'fa-chart-simple', x => x.openVehicles('report'), seeAll)], empty: 'مفيش عربيات' });
   A('users', { name: 'المستخدمين', model: 'user', app: 'users', icon: 'fa-users', create: x => x.openUserModal(), canNew: admin, btns: [N('دعوة موظف (QR)', 'fa-qrcode', x => x.showInvite(), x => x.isAdmin && x.isCloud)] });
   A('approvals', { name: 'الموافقات', model: 'apr', app: 'approvals', icon: 'fa-user-check', def: ['pend'], noPeriod: true, empty: 'مفيش طلبات', hint: 'لما الموافقة تبقى شغالة، أي تعديل أو حذف من مدير تاني بيستنى موافقة صاحب الشركة' });
   A('intercompany', { name: 'تحويلات بين الشركات', model: 'ic', app: 'companies', icon: 'fa-building-circle-arrow-right', graph: ['Peer', 'Kind'], create: [N('بضاعة لشركة تانية', 'fa-dolly', x => x.openIc(null, 'goods')), N('فلوس لشركة تانية', 'fa-money-bill-transfer', x => x.openIc(null, 'cash'))], canNew: x => x.isAdmin && x.companies.length > 1, btns: [N('المطابقة', 'fa-scale-balanced', x => x.openIcMatch(), seeAll)], empty: 'مفيش تحويلات بين الشركات', hint: 'بضاعة أو فلوس من شركة لشركة: بتتسجل في الاتنين مرة واحدة وحساباتهم بتفضل متطابقة' });
@@ -88,54 +87,54 @@
   const tax = x => x.seeAll && (x.taxOn || (x.data.Taxes || []).length > 0);
   DO.apps = [
     { id: 'board', name: 'المتابعة', icon: 'fa-gauge-high', c: ['#714b67', '#a3698f'], go: 'home', badge: x => x.seeAll && !x.limited ? x.alertCount : 0, menus: [
-      { l: 'الرئيسية', go: 'home' }, run('التنبيهات', x => x.openAlerts(), x => x.seeAll && !x.limited), run('المراجع الذكي', x => x.openAuditor(), seeAll), run('تجهيز الشركة', x => x.openSetup(), admin)] },
+      { l: 'الرئيسية', go: 'home' }, run('التنبيهات', x => x.openAlerts(), x => x.seeAll && !x.limited), act('المراجع الذكي', 'auditor', null, seeAll), run('تجهيز الشركة', x => x.openSetup(), admin)] },
     { id: 'book', name: 'الدفتر', icon: 'fa-book-open', c: ['#0b7285', '#22b8cf'], show: write, run: x => x.openBook(), badge: x => x.bookPendingAll, hint: 'سطر ورا سطر — شراء وبيع ومصروفات' },
     { id: 'sales', name: 'المبيعات', icon: 'fa-file-invoice-dollar', c: ['#c2410c', '#fb923c'], act: 'sales', menus: [
       grp('الفواتير', [act('فواتير البيع', 'sales'), act('كل الفواتير', 'invoices'), act('سندات القبض', 'payments', { flt: { in: true } }), act('ضريبة المبيعات', 'taxes', { flt: { out: true } }, tax)]),
       act('العملاء', 'parties', { flt: { cus: true } }),
-      grp('الأصناف والأسعار', [act('الأصناف', 'materials'), run('أسعار اليوم', x => x.openPriceBoard(), admin), run('التسعير الذكي', x => x.openPricing(), seeAll), act('سجل الأسعار', 'prices', null, seeAll)]),
-      grp('التقارير', [act('تحليل المبيعات', 'salesan'), run('مين بيكسّبك', x => x.openProfit(), seeAll), run('الخصومات', x => x.openDiscounts(), full)])] },
+      grp('الأصناف والأسعار', [act('الأصناف', 'materials'), run('أسعار اليوم', x => x.openPriceBoard(), admin), act('التسعير الذكي', 'pricing', null, seeAll), act('سجل الأسعار', 'prices', null, seeAll)]),
+      grp('التقارير', [act('تحليل المبيعات', 'salesan'), act('ربحية العملاء', 'custprofit', null, seeAll), act('الخصومات', 'discounts', null, full)])] },
     { id: 'purchase', name: 'المشتريات', icon: 'fa-truck-ramp-box', c: ['#15803d', '#4ade80'], act: 'purchases', menus: [
       grp('التوريد', [act('فواتير الشراء', 'purchases'), act('سندات الصرف', 'payments', { flt: { out: true } }), run('سجّل من الدفتر', x => x.openBook('شراء'), write)]),
       act('الموردين', 'parties', { flt: { sup: true } }), act('الأصناف', 'materials'),
-      grp('التقارير', [act('تحليل المشتريات', 'purchan'), run('تقييم الموردين', x => { x.openProfit(); x.prof.tab = 's'; }, seeAll), run('الخصومات', x => x.openDiscounts(), full)])] },
+      grp('التقارير', [act('تحليل المشتريات', 'purchan'), act('تقييم الموردين', 'supeval', null, seeAll), act('الخصومات', 'discounts', null, full)])] },
     { id: 'stock', name: 'المخزون', icon: 'fa-boxes-stacked', c: ['#6d28d9', '#a78bfa'], act: 'materials', menus: [
       act('الأصناف', 'materials'),
       grp('العمليات', [act('كل حركات المخزون', 'stockmoves'), run('نقل بين مخزنين', x => x.openMoveModal('نقل'), write), run('هالك', x => x.openMoveModal('هالك'), write), run('جرد', x => x.openMoveModal('جرد'), admin), run('إضافة من غير توريد', x => x.openSortInto(), admin), act('الفرز', 'sorts')]),
       act('المخازن', 'warehouses'),
-      grp('التقارير', [act('المخزون بالمخزن', 'stocklines'), act('حركة الأصناف', 'itemmoves'), run('كشف جرد للطباعة', x => x.printStockCount()), run('المخزون Excel', x => x.exportStock()), act('سجل الأسعار', 'prices', null, seeAll)])] },
+      grp('التقارير', [act('المخزون بالمخزن', 'stocklines'), act('حركة الأصناف', 'itemmoves'), act('شراء وبيع كل صنف', 'matsum', null, seeAll), run('كشف جرد للطباعة', x => x.printStockCount()), run('المخزون Excel', x => x.exportStock()), act('سجل الأسعار', 'prices', null, seeAll)])] },
     { id: 'sorting', name: 'الفرز', icon: 'fa-filter', c: ['#0f766e', '#2dd4bf'], act: 'sorts', menus: [
       act('عمليات الفرز', 'sorts'), run('فرز جديد', x => x.openSort(), admin), run('استخلاص', x => x.openExtractModal(), x => x.canWrite && x.sortSources.length > 0), run('تصفية خلطة', x => x.openSettleModal(), x => x.isAdmin && x.sortSources.length > 0),
-      grp('التقارير', [run('اللي اتفرز وطلع منه إيه', x => x.openSortRep(), seeAll), run('كشف الفرز', x => x.openSortReport(), x => x.sortSources.length > 0)])] },
+      grp('التقارير', [act('الفرز ونواتجه', 'sortrep', null, seeAll), act('كشف الخلطات', 'srcrep', null, seeAll), act('التصفيات', 'settles', null, seeAll)])] },
     { id: 'cash', name: 'الخزنة والحسابات', icon: 'fa-vault', c: ['#a16207', '#facc15'], go: 'cash', menus: [
       { l: 'لوحة الحسابات', go: 'cash' },
       grp('الخزن', [act('الخزن', 'cashboxes'), act('تحويلات الخزن', 'transfers'), act('جرد الخزن', 'cashcounts', null, seeAll)]),
       act('السندات', 'payments'), grp('العُهد', [act('أصحاب العُهد', 'holders'), act('حركات العُهد', 'advances')]), act('الشيكات', 'cheques'),
-      grp('المحاسبة', [act('دفتر اليومية', 'journal', null, seeAll), act('ميزان المراجعة', 'trial', { all: 1 }, seeAll), run('الميزان', x => x.openLedgerReport(), seeAll), act('الضرايب', 'taxes', null, tax), run('إقرار القيمة المضافة', x => x.openTaxReport(), x => x.seeAll && x.taxOn), run('رأس المال', x => { x.capReport = true; }, seeAll)], seeAll)] },
+      grp('المحاسبة', [act('دفتر اليومية', 'journal', null, seeAll), act('ميزان المراجعة', 'ledtb', null, seeAll), act('قائمة الدخل', 'ledpl', null, seeAll), act('سطور القيود', 'trial', null, seeAll), act('إقرار القيمة المضافة', 'taxes', null, tax), act('رأس المال', 'capital', null, seeAll)], seeAll)] },
     { id: 'contacts', name: 'جهات الاتصال', icon: 'fa-address-book', c: ['#1d4ed8', '#60a5fa'], act: 'parties', menus: [
       act('الكل', 'parties'), act('العملاء', 'parties', { flt: { cus: true } }), act('الموردين', 'parties', { flt: { sup: true } }), act('تحويلات بين حسابين', 'partytransfers'), act('الشطب والخصومات', 'writeoffs', null, full)] },
     { id: 'expenses', name: 'المصروفات', icon: 'fa-receipt', c: ['#be123c', '#fb7185'], act: 'expenses', menus: [
-      act('المصروفات', 'expenses'), act('حسب البند', 'expenses', { type: 'graph' }), run('الميزانية', x => x.openBudgets(), seeAll), run('كشف المصروفات', x => x.printExpenses())] },
+      act('المصروفات', 'expenses'), act('حسب البند', 'expenses', { type: 'graph' }), act('الميزانية', 'budget', null, seeAll), run('كشف المصروفات', x => x.printExpenses())] },
     { id: 'hr', name: 'العمال', icon: 'fa-helmet-safety', c: ['#0369a1', '#38bdf8'], act: 'workers', menus: [
       act('العمال', 'workers'), grp('الحضور', [run('تسجيل الحضور', x => x.openAttendance(), write), act('سجل الحضور', 'attendance')]), act('السلف والرواتب', 'workertx'), run('كشف الرواتب', x => x.openPayroll(), admin)] },
     { id: 'partners', name: 'الشركاء', icon: 'fa-handshake', c: ['#4338ca', '#818cf8'], show: seeAll, act: 'partners', menus: [
       act('الشركاء والقروض', 'partners'), act('الحركات', 'partnertx'), run('توزيع الأرباح', x => x.openDistribute(), admin),
-      grp('التقارير', [run('رأس المال', x => { x.capReport = true; }), run('تقرير الشركاء', x => { x.partnersReport = true; }), run('تقرير التوزيع', x => { x.distReport = true; })])] },
+      grp('التقارير', [act('تقرير الشركاء', 'partnersrep'), act('مركز الشركة', 'position'), act('تقرير التوزيع', 'distrep'), act('رأس المال', 'capital')])] },
     { id: 'assets', name: 'الأصول', icon: 'fa-truck-pickup', c: ['#475569', '#94a3b8'], show: seeAll, act: 'assets', menus: [act('الأصول الثابتة', 'assets'), run('أصل جديد', x => x.openAssetModal(null), admin)] },
-    { id: 'fleet', name: 'العربيات', icon: 'fa-truck', c: ['#0e7490', '#67e8f9'], show: x => x.vehiclesOn, act: 'vehicles', menus: [act('العربيات', 'vehicles'), run('تقرير النقل', x => x.openVehicles('report'), seeAll), act('مصاريف العربيات', 'expenses', { grp: ['Vehicle'] })] },
-    { id: 'reports', name: 'التقارير', icon: 'fa-chart-column', c: ['#7c2d12', '#f97316'], show: seeAll, go: 'reports', menus: [
-      { l: 'لوحة التقارير', go: 'reports' },
-      grp('التحليل', [act('المبيعات', 'salesan'), act('المشتريات', 'purchan'), act('المصروفات', 'expenses', { type: 'graph' }), act('حركة الأصناف', 'itemmoves'), run('مين بيكسّبك', x => x.openProfit()), run('الخصومات', x => x.openDiscounts())]),
-      grp('المحاسبة', [run('الميزان', x => x.openLedgerReport()), act('دفتر اليومية', 'journal'), act('ميزان المراجعة', 'trial', { all: 1 }), run('رأس المال', x => { x.capReport = true; }), run('ميزانية المصروفات', x => x.openBudgets()), run('إقرار الضريبة', x => x.openTaxReport(), x => x.taxOn), run('طباعة أعمار الديون', x => x.printAging())]),
-      grp('المتابعة', [run('سجل التعديلات', x => x.openAudit()), run('المراجع الذكي', x => x.openAuditor()), run('كل البيانات Excel', x => x.exportAllExcel())])] },
-    { id: 'auditor', name: 'المراجع الذكي', icon: 'fa-user-shield', c: ['#7e22ce', '#e879f9'], show: seeAll, run: x => x.openAuditor(), badge: x => x.audCounts.r },
+    { id: 'fleet', name: 'العربيات', icon: 'fa-truck', c: ['#0e7490', '#67e8f9'], show: x => x.vehiclesOn, act: 'vehicles', menus: [act('العربيات', 'vehicles'), act('تقرير النقل', 'fleetrep', null, seeAll), act('مصاريف العربيات', 'expenses', { grp: ['Vehicle'] })] },
+    { id: 'reports', name: 'التقارير', icon: 'fa-chart-column', c: ['#7c2d12', '#f97316'], show: seeAll, act: 'reports', menus: [
+      act('كل التقارير', 'reports'), { l: 'لوحة الأرقام', go: 'reports' },
+      grp('التحليل', [act('المبيعات', 'salesan'), act('المشتريات', 'purchan'), act('المصروفات', 'expenses', { type: 'graph' }), act('شراء وبيع كل صنف', 'matsum'), act('حركة الأصناف', 'itemmoves'), act('ربحية العملاء', 'custprofit'), act('تقييم الموردين', 'supeval'), act('الخصومات', 'discounts', null, full), act('الربح حسب المخزن', 'whprofit'), act('أعمار الديون', 'aging')]),
+      grp('المحاسبة', [act('ميزان المراجعة', 'ledtb'), act('قائمة الدخل', 'ledpl'), act('التدفقات النقدية', 'ledcf'), act('الميزانية العمومية', 'ledbs'), act('دفتر اليومية', 'journal'), act('سطور القيود', 'trial'), act('رأس المال', 'capital'), act('ميزانية المصروفات', 'budget'), act('إقرار القيمة المضافة', 'taxes', null, tax), act('الفترات المقفلة', 'periods', null, x => x.periods.length > 0)]),
+      grp('المتابعة', [act('المراجع الذكي', 'auditor'), act('سجل التعديلات', 'auditlog'), run('كل البيانات Excel', x => x.exportAllExcel())])] },
+    { id: 'auditor', name: 'المراجع الذكي', icon: 'fa-user-shield', c: ['#7e22ce', '#e879f9'], show: seeAll, act: 'auditor', badge: x => x.audCounts.r },
     { id: 'approvals', name: 'الموافقات', icon: 'fa-user-check', c: ['#b45309', '#fbbf24'], show: x => x.seeAll && (x.approvalOn || x.approvals.length > 0), act: 'approvals', badge: x => x.pendingApprovals.length, menus: [act('المستنية', 'approvals'), act('كل الطلبات', 'approvals', { flt: {} })] },
     { id: 'companies', name: 'الشركات', icon: 'fa-building', c: ['#017e84', '#2dd4bf'], show: x => x.seeAll || x.companies.length > 1 || x.canAddCompany, go: 'companies', badge: x => x.icPending ? x.icPending.length : 0, menus: [
       { l: 'شركاتي', go: 'companies' }, { l: 'لوحة المجموعة', go: 'group', show: x => x.seeAll && x.companies.length > 1 },
       grp('التحويلات', [act('تحويلات بين الشركات', 'intercompany'), run('بضاعة لشركة تانية', x => x.openIc(null, 'goods'), x => x.isAdmin && x.companies.length > 1), run('فلوس لشركة تانية', x => x.openIc(null, 'cash'), x => x.isAdmin && x.companies.length > 1), run('المطابقة', x => x.openIcMatch())], x => x.seeAll && x.companies.length > 1),
       grp('الإعداد', [run('المستخدمين والشركات', x => x.openCoUsers(), admin), run('بيانات الشركة واللوجو', x => x.openCoEd(x.company), admin), run('نسخ أصناف وأسعار', x => x.openCoCopy(''), x => x.isAdmin && x.companies.length > 1), run('شركة جديدة', x => x.newCompany(), x => x.canAddCompany)])] },
     { id: 'owner', name: 'لوحة المالك', icon: 'fa-crown', c: ['#92400e', '#f59e0b'], show: x => x.isSystemOwner, run: x => x.openOwner(), hint: 'كل شركات العملاء: إيقاف وتشغيل وكلمات المرور' },
-    { id: 'users', name: 'المستخدمين', icon: 'fa-users-gear', c: ['#334155', '#64748b'], show: admin, act: 'users', menus: [act('المستخدمين', 'users'), run('المستخدمين والشركات', x => x.openCoUsers(), x => x.companies.length > 1), run('سجل التعديلات', x => x.openAudit()), run('دعوة موظف (QR)', x => x.showInvite(), x => x.isCloud)] },
+    { id: 'users', name: 'المستخدمين', icon: 'fa-users-gear', c: ['#334155', '#64748b'], show: admin, act: 'users', menus: [act('المستخدمين', 'users'), run('المستخدمين والشركات', x => x.openCoUsers(), x => x.companies.length > 1), act('سجل التعديلات', 'auditlog'), run('دعوة موظف (QR)', x => x.showInvite(), x => x.isCloud)] },
     { id: 'settings', name: 'الإعدادات', icon: 'fa-gear', c: ['#64748b', '#cbd5e1'], go: 'settings', menus: [{ l: 'الإعدادات العامة', go: 'settings' }, act('المستخدمين', 'users', null, admin), act('المخازن', 'warehouses', null, admin), { l: 'الشركات', go: 'companies' }] }
   ];
   const all2 = list => (list || []).flatMap(m => m.items ? m.items.map(z => Object.assign({ up: m }, z)) : [m]);
@@ -151,7 +150,7 @@ window.DaftryParts.push(() => ({
   get appsFound() { const q = this.apQ.trim(); return q ? this.apps.filter(a => a.name.includes(q) || DO.menuLeaves(a.menus).some(m => m.l.includes(q) && (!m.show || m.show(this)))) : this.apps; },
   get curApp() { return DO.apps.find(a => a.id === this.curAppId) || DO.apps[0]; },
   appBadge(a) { try { return a.badge ? Number(a.badge(this)) || 0 : 0; } catch (e) { return 0; } },
-  menuOk(m) { return (!m.show || m.show(this)) && (!m.up || !m.up.show || m.up.show(this)) && (!m.act || !DO.models[DO.actions[m.act].model].show || this.vwCos().some(c => DO.models[DO.actions[m.act].model].show(c))); },
+  menuOk(m) { return (!m.show || m.show(this)) && (!m.act || !DO.actions[m.act].may || DO.actions[m.act].may(this)) && (!m.up || !m.up.show || m.up.show(this)) && (!m.act || !DO.models[DO.actions[m.act].model].show || this.vwCos().some(c => DO.models[DO.actions[m.act].model].show(c))); },
   get appMenus() { return (this.curApp.menus || []).filter(m => this.menuOk(m)).map(m => m.items ? Object.assign({}, m, { items: m.items.filter(z => this.menuOk(z)) }) : m).filter(m => !m.items || m.items.length); },
   menuOn(m) {
     if (m.items) return m.items.some(z => this.menuOn(z));
@@ -207,7 +206,7 @@ window.DaftryParts.push(() => ({
   savePrefs() { this.storageSet('daftry_home_action', this.prefW.home); this.prefW.show = false; this.notify('اتحفظت تفضيلاتك على الجهاز ده'); },
   get inApp() { return this.isLoggedIn && !!this.company; },
   /* صفحة كاملة مفتوحة (فاتورة، تقرير…): الشريط العلوي يفضل بلون التطبيق حتى لو اتفتحت من شاشة التطبيقات */
-  get pageOn() { return !!(this.capReport || this.distReport || this.partnersReport || this.periodView) || ['aud', 'auditW', 'book', 'bud', 'chq', 'dsc', 'invModal', 'jrd', 'led', 'ledger', 'matModal', 'moveModal', 'payroll', 'priceBoard', 'priceHist', 'pricing', 'prof', 'readW', 'sec', 'setupW', 'sortF', 'sortR', 'srep', 'taxR', 'veh', 'wm'].some(k => this[k] && this[k].show); },
+  get pageOn() { return ['book', 'invModal', 'jrd', 'ledger', 'matModal', 'moveModal', 'payroll', 'priceBoard', 'priceHist', 'readW', 'sec', 'setupW', 'sortF', 'wm'].some(k => this[k] && this[k].show); },
   get atHome() { return this.launcher && !this.pageOn; },
   /* اسم الشاشة اللي تحت الصفحة المفتوحة: أول خطوة في المسار */
   get backTitle() { if (this.launcher) return 'التطبيقات'; const c = this.scr === 'view' ? this.vwCrumbs : []; return c.length ? c[c.length - 1].l : this.pageTitle || this.curApp.name; },
@@ -244,7 +243,7 @@ window.DaftryParts.push(() => ({
   },
 
   /* ---------- اختصارات لوحة المفاتيح ---------- */
-  shortcuts: [['Ctrl + K', 'بحث سريع وأوامر'], ['Alt + H', 'شاشة التطبيقات'], ['Alt + N', 'سجل جديد في الشاشة المفتوحة'], ['Alt + S', 'حفظ النافذة المفتوحة'], ['Alt + Q', 'خانة البحث والفلاتر'], ['Alt + → / ←', 'السجل اللي قبله / اللي بعده'], ['Alt + 1…5', 'تغيير شكل العرض (قايمة، كروت، رسم…)'], ['Alt + C', 'تبديل الشركة'], ['Esc', 'قفل الشاشة المفتوحة أو الرجوع']],
+  shortcuts: [['Ctrl + K', 'بحث سريع وأوامر'], ['Alt + H', 'شاشة التطبيقات'], ['Alt + N', 'سجل جديد في الشاشة المفتوحة'], ['Alt + S', 'حفظ النافذة المفتوحة'], ['Alt + Q', 'خانة البحث والفلاتر'], ['Alt + → / ←', 'السجل اللي قبله / اللي بعده'], ['Alt + 1…6', 'تغيير شكل العرض (قايمة، كروت، رسم…)'], ['Alt + C', 'تبديل الشركة'], ['Esc', 'قفل الشاشة المفتوحة أو الرجوع']],
   /* نافذة اتفتحت: المؤشر في أول خانة (كمبيوتر). ولما تتقفل يرجع مكانه */
   dlgFx(el, on) {
     if (!!on === !!el._on) return;
@@ -271,7 +270,7 @@ window.DaftryParts.push(() => ({
   },
   onKey(ev) {
     if (!this.inApp) { if (ev.key === 'Escape') this.escTop(); return; }
-    const k = ev.key, c = ev.code, busy = !!(this.openForms.length || this.queueModal || this.confirmBox.show || this.capReport || this.distReport || this.partnersReport || this.periodView);
+    const k = ev.key, c = ev.code, busy = !!(this.openForms.length || this.queueModal || this.confirmBox.show);
     if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && c === 'KeyK') { ev.preventDefault(); if (this.gOpen) this.gOpen = false; else if (!busy) this.openPal(); return; }
     if (k === 'Escape') {
       if (this.confirmBox.show) { this.cancelConfirm(); return; }
@@ -291,7 +290,7 @@ window.DaftryParts.push(() => ({
     else if (c === 'KeyN') on(() => { if (this.vwOn && this.vwCanNew) this.vwNew(); else if (this.canWrite) this.plusOpen = true; });
     else if (!this.vwOn) return;
     else if (c === 'KeyQ') on(() => { const el = document.getElementById('vwq'); if (el) el.focus(); });
-    else if (/^Digit[1-5]$/.test(c)) on(() => { const t = this.vwTypesOf(this.vwA)[+c.slice(5) - 1]; if (t && !this.vw.rec) this.vwType(t); });
+    else if (/^Digit[1-7]$/.test(c)) on(() => { const t = this.vwTypesOf(this.vwA)[+c.slice(5) - 1]; if (t && !this.vw.rec) this.vwType(t); });
     else if (k === 'ArrowRight') on(() => this.vwPage(-1));
     else if (k === 'ArrowLeft') on(() => this.vwPage(1));
   },
@@ -318,12 +317,12 @@ window.DaftryParts.push(() => ({
     h.list = h.list.slice(0, h.i + 1); h.list.push({ key, snap }); h.i = h.list.length - 1;
     try { history.pushState({ d: h.off + h.i + 1 }, ''); } catch (e) { /* */ }
   },
-  get overlayOn() { return !!(this.gOpen || this.plusOpen || this.navOpen || this.sideOpen || this.vwMenu || this.rowPop.show || this.queueModal || this.confirmBox.show || this.openForms.length || this.capReport || this.distReport || this.partnersReport || this.periodView || this.permEd); },
+  get overlayOn() { return !!(this.gOpen || this.plusOpen || this.navOpen || this.sideOpen || this.vwMenu || this.rowPop.show || this.queueModal || this.confirmBox.show || this.openForms.length || this.permEd); },
   /* يقفل اللي مفتوح فوق الشاشة: القوايم الأول، وبعدها النوافذ */
   closeOverlay() {
     if (this.confirmBox.show) return this.cancelConfirm();
     if (this.gOpen || this.navOpen || this.sideOpen || this.vwMenu || this.rowPop.show || this.plusOpen) { this.gOpen = false; this.navOpen = ''; this.sideOpen = false; this.vwMenu = ''; this.rowPop.show = false; this.plusOpen = false; return; }
-    this.capReport = false; this.distReport = false; this.partnersReport = false; this.periodView = null; this.closeForms();
+    this.closeForms();
   },
   histBack(ev) {
     const h = HIST, d = ev.state && typeof ev.state.d === 'number' ? ev.state.d : 0, i = d - 1 - h.off, back = i < h.i;

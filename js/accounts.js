@@ -4,38 +4,29 @@ const r3 = v => Math.round(v * 1000) / 1000;
 window.DaftryParts.push(() => ({
   jrd: { show: false, name: '', from: '', to: '', preset: 'all', det: false, unit: 'طن' },
   wm: { show: false, id: '', period: '' },
-  dsc: { show: false, from: '', to: '', type: '', q: '' },
 
   /* ===================== تقرير الخصومات ===================== */
-  openDiscounts() {
-    if (this.limited) return;
-    this.dsc = { show: true, from: this.today().slice(0, 7) + '-01', to: this.today(), type: '', q: '' };
-  },
-  get discRows() {
-    const { from, to, type, q } = this.dsc;
-    if (!this.dsc.show) return [];
-    const s = String(q || '').trim().toLowerCase();
-    return this.transactions.filter(t => (this.num(t.Disc_Qty) || this.num(t.Disc_Amount)) && (!type || t.Type === type)).filter(t => {
-      const k = this.dateKey(t.Date);
-      return (!from || k >= from) && (!to || k <= to) && (!s || String(t.Party).toLowerCase().includes(s) || String(t.Material_Name).toLowerCase().includes(s));
-    }).map(t => {
+  /* كل سطر فاتورة عليه خصم وزن أو خصم مبلغ، وقيمة الوزن المخصوم بسعر السطر */
+  get discList() {
+    return memo('discList', this.data, () => this.transactions.filter(t => this.num(t.Disc_Qty) || this.num(t.Disc_Amount)).map(t => {
       const f = this.num(t.Pack_Factor) || 1, base = this.num(t.Unit_Price) / f, dq = this.num(t.Disc_Qty), da = this.num(t.Disc_Amount);
       return { t, date: this.dateKey(t.Date), type: t.Type, party: t.Party, mat: t.Material_Name, unit: this.unitOf(t.Material_ID), dq, dqv: this.round(dq * base), da, all: this.round(dq * base + da) };
-    }).sort((a, b) => b.date.localeCompare(a.date));
+    }).sort((a, b) => b.date.localeCompare(a.date)));
   },
-  get discSum() {
+  get discRows() { return this.discList.filter(r => this.inRange(r.date)); },
+  discTotals(rows) {
     const out = { 'شراء': { dq: 0, dqv: 0, da: 0, all: 0, n: 0 }, 'بيع': { dq: 0, dqv: 0, da: 0, all: 0, n: 0 } };
-    this.discRows.forEach(r => { const o = out[r.type]; if (!o) return; o.dq += r.dq; o.dqv += r.dqv; o.da += r.da; o.all += r.all; o.n++; });
+    rows.forEach(r => { const o = out[r.type]; if (!o) return; o.dq += r.dq; o.dqv += r.dqv; o.da += r.da; o.all += r.all; o.n++; });
     Object.values(out).forEach(o => ['dq', 'dqv', 'da', 'all'].forEach(k => { o[k] = this.round(o[k]); }));
     return out;
   },
-  printDiscounts() {
-    const S = this.discSum, d = this.dsc, line = (l, o) => [l, o.n, o.dq, o.dqv, o.da, o.all];
+  printDiscounts(rows) {
+    const R = rows || this.discRows, S = this.discTotals(R), line = (l, o) => [l, o.n, o.dq, o.dqv, o.da, o.all];
     this.printHtml('تقرير الخصومات', this.docHtml({
-      title: 'تقرير الخصومات', info: [['الفترة', this.docRange(d.from, d.to)], ['النوع', d.type], ['البحث', d.q]],
+      title: 'تقرير الخصومات', info: [['الفترة', this.docRange(this.filter.from, this.filter.to)]],
       tables: [{ head: ['', 'عدد', 'خصم وزن', 'قيمته', 'خصم مبلغ', 'الإجمالي'], cls: ['r', 'n', 'n', 'n', 'n', 'n'], rows: [line('خصومات الشراء (لينا)', S['شراء']), line('خصومات البيع (علينا)', S['بيع'])] },
         { t: 'التفاصيل', none: 'مفيش خصومات', head: ['التاريخ', 'النوع', 'الطرف', 'الصنف', 'خصم وزن', 'قيمته', 'خصم مبلغ', 'الإجمالي'], cls: ['r', 'r', 'r', 'r', 'n', 'n', 'n', 'n'],
-          rows: this.discRows.map(r => [this.fmtDate(r.date), r.type, r.party, r.mat, r.dq ? this.fmt(r.dq) + ' ' + r.unit : '—', r.dq ? r.dqv : '—', r.da || '—', r.all]) }]
+          rows: R.map(r => [this.fmtDate(r.date), r.type, r.party, r.mat, r.dq ? this.fmt(r.dq) + ' ' + r.unit : '—', r.dq ? r.dqv : '—', r.da || '—', r.all]) }]
     }));
   },
 

@@ -224,7 +224,7 @@ window.DaftryParts.push(() => ({
         return !!(d && d.value && typeof d.value === 'object' && d.value.show === true);
       });
     },
-    closeForms() { this.openForms.forEach(k => { this[k].show = false; }); this.queueModal = false; this.plusOpen = false; this.permEd = null; this.capReport = false; this.distReport = false; this.partnersReport = false; this.periodView = null; },
+    closeForms() { this.openForms.forEach(k => { this[k].show = false; }); this.queueModal = false; this.plusOpen = false; this.permEd = null; },
     /* سؤال بنعم/لا كـ Promise */
     ask(message, ok) {
       return new Promise(r => {

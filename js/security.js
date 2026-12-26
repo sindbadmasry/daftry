@@ -114,7 +114,7 @@ window.DaftryParts.push(() => ({
     if (neg.length) A.push({ k: 'neg', lvl: 'warn', icon: 'fa-boxes-stacked', t: neg.length + ' صنف رصيده بالسالب', s: neg.slice(0, 3).map(m => m.Name + ' ' + this.qtyT(this.matQty(m), m.Unit)).join(' · '), go: () => { this.sec.show = false; this.go('stock'); } });
     try {
       const bad = this.ledReconBad;
-      if (bad.length) A.push({ k: 'led', lvl: 'bad', icon: 'fa-scale-unbalanced', t: 'الميزان فيه فرق في ' + bad.length + ' حساب', s: bad.slice(0, 2).map(r => r.name + ' ' + this.fmt(r.diff)).join(' · '), go: () => { this.sec.show = false; this.openLedgerReport(); this.led.tab = 'rc'; } });
+      if (bad.length) A.push({ k: 'led', lvl: 'bad', icon: 'fa-scale-unbalanced', t: 'الميزان فيه فرق في ' + bad.length + ' حساب', s: bad.slice(0, 2).map(r => r.name + ' ' + this.fmt(r.diff)).join(' · '), go: () => { this.sec.show = false; this.openLedgerReport('rc'); } });
     } catch (e) { /* */ }
     const nc = this.newChanges;
     if (nc.length) A.push({ k: 'chg', lvl: 'warn', icon: 'fa-pen-to-square', t: nc.length + ' تعديل/حذف من غيرك في آخر أسبوع', s: this.uniq(nc.map(r => r.User)).join('، '), go: () => { this.sec.tab = 'chg'; } });

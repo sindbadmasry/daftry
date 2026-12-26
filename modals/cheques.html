@@ -1,55 +1,8 @@
-<!-- ===================== الشيكات (صفحة) ===================== -->
-<div x-show="chq.show" x-cloak class="o-page" role="region" aria-label="الشيكات">
-  <div class="o-cp">
-    <div class="o-cp-1"><button type="button" data-x @click="chq.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="chq.show = false" x-text="backTitle"></button></span><span class="last"><b>الشيكات</b></span></nav></div>
-    <div class="o-cp-2"><div class="o-flt">
-      <button type="button" x-show="canWrite" @click="newCheque('وارد')" class="o-btn o-pri">شيك وارد</button>
-      <button type="button" x-show="isAdmin" @click="newCheque('صادر')" class="o-btn">شيك صادر</button>
-      <div class="o-sw chq-tabs" role="group" aria-label="حالة الشيكات"><template x-for="[k, n] in [['pending', 'معلق'], ['in', 'وارد'], ['out', 'صادر'], ['done', 'اتقفل']]" :key="k"><button type="button" @click="chq.filter = k" :aria-pressed="chq.filter === k" :class="chq.filter === k ? 'on' : ''" x-text="n"></button></template></div>
-    </div></div>
-    <div class="o-cp-3">
-      <button type="button" @click="printCheques()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
-      <button type="button" @click="asPdf(() => printCheques())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
-      <button type="button" @click="asXls(() => printCheques())" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
-    </div>
-  </div>
-  <div class="o-page-b">
-    <div class="o-rep">
-      <div class="o-kpis">
-        <div class="o-kpi"><small>وارد معلق</small><b class="o-green" x-text="fmt(chequeTotals.in)"></b></div>
-        <div class="o-kpi"><small>صادر معلق</small><b class="o-red" x-text="fmt(chequeTotals.out)"></b></div>
-      </div>
-      <table class="o-rt stk">
-        <thead><tr><th>الاسم</th><th>النوع</th><th>رقم الشيك</th><th>البنك</th><th>الاستحقاق</th><th class="n">المبلغ</th><th>الحالة</th><th x-show="isAdmin" class="w1"></th></tr></thead>
-        <tbody>
-          <template x-for="c in chequeList" :key="c.ID">
-            <tr class="chq-row" :class="chequeCls(c)">
-              <td class="hd1"><b x-text="c.Party"></b></td>
-              <td><span class="o-badge" :class="c.Direction === 'صادر' ? 'ob-r' : 'ob-g'" x-text="c.Direction"></span></td>
-              <td :class="c.Number ? '' : 'e'" data-l="رقم" x-text="c.Number || ''"></td><td :class="c.Bank ? '' : 'e'" x-text="c.Bank || ''"></td>
-              <td data-l="مستحق" x-text="dateKey(c.Due_Date)"></td>
-              <td class="n"><b x-text="fmt(c.Amount)"></b></td>
-              <td x-text="chequeDueText(c)"></td>
-              <td x-show="isAdmin" class="w1 ac"><span class="o-acts">
-                <template x-if="c.Status === 'معلق'"><button type="button" @click="settleCheque(c, 'اتصرف')" class="o-btn o-sml">اتصرف</button></template>
-                <template x-if="c.Status === 'معلق'"><button type="button" @click="settleCheque(c, 'مرتجع')" class="o-btn o-sml">مرتجع</button></template>
-                <template x-if="c.Status === 'معلق'"><button type="button" @click="editCheque(c)" class="o-ico" title="تعديل" aria-label="تعديل"><i class="fa-solid fa-pen"></i></button></template>
-                <template x-if="c.Status !== 'معلق'"><button type="button" @click="settleCheque(c, 'معلق')" class="o-btn o-sml">رجّعه معلق</button></template>
-                <button type="button" @click="confirmDelete('deleteCheque', c.ID, 'حذف شيك ' + c.Party + ' بـ ' + fmt(c.Amount) + '؟')" class="o-ico" title="حذف" aria-label="حذف"><i class="fa-solid fa-trash"></i></button>
-              </span></td>
-            </tr>
-          </template>
-          <tr x-show="!chequeList.length"><td colspan="8" class="o-none">مفيش شيكات هنا</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-</div>
-
+<!-- ===================== الشيكات: القايمة نفسها في js/odoo-models.js و js/odoo-analysis.js ===================== -->
 <!-- تسجيل / تعديل شيك -->
 <template x-if="chq.show && !!chq.form"><div class="o-dlg-bg" x-init="dlgFx($el, true)">
   <div class="o-dlg chq-form" role="dialog" aria-modal="true" :aria-label="(chq.form.ID ? 'تعديل شيك ' : 'شيك ') + chq.form.Direction">
-    <header><h3 x-text="(chq.form.ID ? 'تعديل شيك ' : 'شيك ') + chq.form.Direction"></h3><button type="button" data-x @click="chq.form = null" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <header><h3 x-text="(chq.form.ID ? 'تعديل شيك ' : 'شيك ') + chq.form.Direction"></h3><button type="button" data-x @click="chqOff()" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
     <div class="o-dlg-b">
       <div class="o-g">
         <div class="o-fl"><span class="lbl">النوع</span><div class="o-rd" role="radiogroup" aria-label="نوع الشيك"><button type="button" role="radio" :aria-checked="chq.form.Direction === 'وارد'" @click="chq.form.Direction = 'وارد'" :class="chq.form.Direction === 'وارد' ? 'on' : ''">وارد (من عميل)</button><button type="button" role="radio" x-show="isAdmin" :aria-checked="chq.form.Direction === 'صادر'" @click="chq.form.Direction = 'صادر'" :class="chq.form.Direction === 'صادر' ? 'on' : ''">صادر (لمورد)</button></div></div>
@@ -66,7 +19,7 @@
     </div>
     <footer>
       <button type="button" @click="saveCheque()" class="o-btn o-pri chq-save">حفظ</button>
-      <button type="button" @click="chq.form = null" class="o-btn">إلغاء</button>
+      <button type="button" @click="chqOff()" class="o-btn">إلغاء</button>
     </footer>
   </div>
 </div></template>
@@ -74,7 +27,7 @@
 <!-- صرف شيك -->
 <template x-if="chq.show && !chq.form && !!chq.settle"><div class="o-dlg-bg" x-init="dlgFx($el, true)">
   <div class="o-dlg o-dlg-s" role="dialog" aria-modal="true" :aria-label="'صرف شيك ' + chq.settle.c.Party">
-    <header><h3 x-text="'صرف شيك ' + chq.settle.c.Party"></h3><button type="button" data-x @click="chq.settle = null" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <header><h3 x-text="'صرف شيك ' + chq.settle.c.Party"></h3><button type="button" data-x @click="chqOff()" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
     <div class="o-dlg-b">
       <div class="o-g">
         <div class="o-fl"><span class="lbl">المبلغ</span><p class="o-val" x-text="fmt(chq.settle.c.Amount) + ' ج'"></p></div>
@@ -84,7 +37,7 @@
     </div>
     <footer>
       <button type="button" @click="confirmSettle()" class="o-btn o-pri chq-ok">اتصرف</button>
-      <button type="button" @click="chq.settle = null" class="o-btn">إلغاء</button>
+      <button type="button" @click="chqOff()" class="o-btn">إلغاء</button>
     </footer>
   </div>
 </div></template>

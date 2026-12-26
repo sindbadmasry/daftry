@@ -1,7 +1,6 @@
 /* الضرايب والفاتورة الإلكترونية (بيتفتحوا ويتقفلوا من الإعدادات) + صلاحيات الموظف بالتفصيل */
 window.DaftryParts.push(() => ({
   TAX_PARTY: 'مصلحة الضرائب',
-  taxR: { show: false, from: '', to: '' },
   permEd: null,
 
   get taxOn() { return this.setting('Tax_On', '') === 'نعم'; },
@@ -25,32 +24,31 @@ window.DaftryParts.push(() => ({
   },
   async taxSave(key, val, msg) { return this.secSave(key, val, msg); },
 
-  /* ---------- إقرار القيمة المضافة ---------- */
-  openTaxReport() { const m = this.thisMonth(); this.taxR = { show: true, from: m + '-01', to: '' }; },
+  /* ---------- إقرار القيمة المضافة للفترة المختارة ---------- */
+  openTaxReport() { this.openRep('taxes'); },
   get taxReport() {
-    const { from, to } = this.taxR, inR = d => { const k = this.dateKey(d); return (!from || k >= from) && (!to || k <= to); };
-    const T = (this.data.Taxes || []).filter(t => inR(t.Date));
+    const inR = d => this.inRange(d), T = (this.data.Taxes || []).filter(t => inR(t.Date));
     const sum = (k, f) => this.round(T.filter(t => t.Kind === k).reduce((s, t) => s + this.num(t[f]), 0));
     const out = sum('مبيعات', 'Amount'), inp = sum('مشتريات', 'Amount');
     const paidAuth = this.round((this.data.Payments || []).filter(p => String(p.Party).trim() === this.TAX_PARTY && inR(p.Date)).reduce((s, p) => s + (p.Type === 'صرف' ? 1 : -1) * this.num(p.Amount), 0));
     return { out, outBase: sum('مبيعات', 'Base'), inp, inpBase: sum('مشتريات', 'Base'), net: this.round(out - inp), paidAuth, bal: this.round(-this.partyBalance(this.TAX_PARTY)) || 0,
       rows: T.slice().sort((a, b) => this.dateKey(a.Date).localeCompare(this.dateKey(b.Date))) };
   },
-  printTaxReport() {
-    const R = this.taxReport;
+  printTaxReport(rows) {
+    const R = this.taxReport, L = rows || R.rows;
     this.printHtml('إقرار القيمة المضافة', this.docHtml({
-      title: 'إقرار القيمة المضافة', info: [['الفترة', this.docRange(this.taxR.from, this.taxR.to)], ['عدد الفواتير', R.rows.length]],
+      title: 'إقرار القيمة المضافة', info: [['الفترة', this.docRange(this.filter.from, this.filter.to)], ['عدد الفواتير', L.length]],
       tables: [{ head: ['البيان', 'القيمة', 'الضريبة'], cls: ['r', 'n', 'n'], rows: [['ضريبة المبيعات', R.outBase, R.out], ['(−) ضريبة المشتريات', R.inpBase, R.inp], { k: 't', c: [{ t: R.net >= 0 ? 'المطلوب توريده عن الفترة' : 'رصيد دائن لصالح الشركة', s: 2 }, Math.abs(R.net)] },
         [{ t: 'اللي اتورد للمصلحة في الفترة', s: 2 }, R.paidAuth], [{ t: 'على الشركة للمصلحة دلوقتي (كل الفترات)', s: 2 }, R.bal]] },
-        { t: 'الفواتير', none: 'مفيش فواتير ضريبية في الفترة دي', head: ['التاريخ', 'النوع', 'الطرف', 'رقم التسجيل', 'القيمة', 'الضريبة'], cls: ['r', 'r', 'r', 'r', 'n', 'n'], rows: R.rows.map(t => [this.dateKey(t.Date), t.Kind, t.Party, this.partyTaxNo(t.Party) || '—', this.num(t.Base), this.num(t.Amount)]) }],
+        { t: 'الفواتير', none: 'مفيش فواتير ضريبية في الفترة دي', head: ['التاريخ', 'النوع', 'الطرف', 'رقم التسجيل', 'القيمة', 'الضريبة'], cls: ['r', 'r', 'r', 'r', 'n', 'n'], rows: L.map(t => [this.dateKey(t.Date), t.Kind, t.Party, this.partyTaxNo(t.Party) || '—', this.num(t.Base), this.num(t.Amount)]) }],
       notes: ['الأرقام دي للمراجعة؛ الإقرار الرسمي بيتقدم على بوابة مصلحة الضرائب.']
     }));
   },
-  exportTaxReport() {
-    const R = this.taxReport;
+  exportTaxReport(list) {
+    const R = this.taxReport, L = list || R.rows;
     this.exportExcel('vat', [{ name: 'الإقرار', head: ['البند', 'قيمة المبيعات/المشتريات', 'الضريبة'], rows: [['ضريبة المبيعات (مستحقة)', R.outBase, R.out], ['ضريبة المشتريات (تخصم)', R.inpBase, R.inp], ['الصافي المطلوب توريده', '', R.net], ['اللي اتورد للمصلحة في الفترة', '', R.paidAuth]] },
-      { name: 'الفواتير', head: ['التاريخ', 'النوع', 'الطرف', 'رقم التسجيل', 'الفاتورة', 'القيمة', 'النسبة %', 'الضريبة'], rows: R.rows.map(t => [this.dateKey(t.Date), t.Kind, t.Party, this.partyTaxNo(t.Party), t.Ref_ID, this.num(t.Base), this.num(t.Rate), this.num(t.Amount)]) }],
-      'إقرار القيمة المضافة ' + (this.taxR.from || '') + ' — ' + (this.taxR.to || this.today()));
+      { name: 'الفواتير', head: ['التاريخ', 'النوع', 'الطرف', 'رقم التسجيل', 'الفاتورة', 'القيمة', 'النسبة %', 'الضريبة'], rows: L.map(t => [this.dateKey(t.Date), t.Kind, t.Party, this.partyTaxNo(t.Party), t.Ref_ID, this.num(t.Base), this.num(t.Rate), this.num(t.Amount)]) }],
+      'إقرار القيمة المضافة ' + (this.filter.from || '') + ' — ' + (this.filter.to || this.today()));
   },
   partyTaxNo(n) { const p = (this.data.Parties || []).find(x => String(x.Name).trim() === String(n).trim()); return p ? p.Tax_No || '' : ''; },
 

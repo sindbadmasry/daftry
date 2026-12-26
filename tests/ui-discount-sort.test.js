@@ -39,10 +39,10 @@ eq('wa disc',await app(x=>{let s='';const o=x.waOpen;x.waOpen=(a,t)=>{s=t;};cons
 eq('bad disc',await app(async (x,id)=>(await x.callApi('saveInvoice',{Type:'بيع',Warehouse_ID:'WH-MAIN',Party:'مصنع',Paid:0,lines:[{Material_ID:id,Qty:10,Unit_Price:5,Disc_Qty:10}]})).success,ids.cu),false);
 
 // ===== تقرير الخصومات =====
-await app(x=>x.go('reports'));await p.waitForTimeout(200);
-await p.click('.rp-dsc');await p.waitForTimeout(200);
-eq('disc report',await app(x=>[x.dsc.show,x.discRows.length,x.discSum['شراء'].dq,x.discSum['شراء'].dqv,x.discSum['بيع'].dq,x.discSum['بيع'].dqv,x.discSum['بيع'].all]),[true,2,50,500,20,240,240]);
-await app(x=>{x.dsc.show=false;});
+const V=require('./helpers/view')(p);
+await V.reports('الخصومات');
+eq('disc report',await app(x=>{const t=x.discTotals(x.discRows);return [x.vw.act,x.discRows.length,t['شراء'].dq,t['شراء'].dqv,t['بيع'].dq,t['بيع'].dqv,t['بيع'].all];}),['discounts',2,50,500,20,240,240]);
+eq('disc report shows them',await app(x=>[DO.last.rows.length,DO.last.rows.map(z=>z.r.all).sort()]),[2,[240,500]]);
 
 // ===== الفرز =====
 await app(async (x,ids)=>{await x.callApi('saveInvoice',{Type:'شراء',Warehouse_ID:'WH-MAIN',Party:'تاجر',Paid:0,lines:[{Material_ID:ids.mix,Qty:1000,Unit_Price:20}]});await x.fetchData();},ids);
@@ -61,9 +61,9 @@ eq('too much value',await app(async (x,ids)=>(await x.callApi('saveSort',{Source
 eq('too much qty',await app(async (x,ids)=>(await x.callApi('saveSort',{Source_ID:ids.mix,Warehouse_ID:'WH-MAIN',outputs:[{Material_ID:ids.al,Qty:900,Price:1}]})).success,ids),false);
 
 // تقرير الفرز
-await app(x=>x.go('reports'));await p.waitForTimeout(200);await p.click('.rp-srt');await p.waitForTimeout(200);
-eq('sort report',await app(x=>{const s=x.sortRepSum[0];return [x.sortRepBatches.length,s.name,s.qty,s.waste,s.wastePct,s.outs.length];}),[1,'خلطة',350,50,14.3,2]);
-await app(x=>{x.sortR.show=false;});
+await V.reports('الفرز ونواتجه');
+eq('sort report',await app(x=>{const s=x.sortRepOf(x.sortRepBatches)[0];return [x.sortRepBatches.length,s.name,s.qty,s.waste,s.wastePct,s.outs.length];}),[1,'خلطة',350,50,14.3,2]);
+eq('sort report card: source, its outputs and the waste',await p.locator('.o-view .o-card:visible').evaluateAll(l=>l.map(c=>[c.querySelector('.o-card-t').textContent,[...c.querySelectorAll('.o-card-l p')].map(e=>e.innerText.replace(/\s+/g,' '))])),[['خلطة',['الكمية 0.35 طن','ألومنيوم 0.2 طن (57.1%)','نحاس أحمر 0.1 طن (28.6%)','هالك 0.05 طن (14.3%)']]]);
 
 // تعديل من الحركات
 await app(x=>{x.openEdit({type:'sort',rec:x.sortBatches[0]});});await p.waitForTimeout(200);
@@ -149,8 +149,9 @@ eq('converted to sort',await app((x,z)=>[x.data.StockMoves.filter(m=>m.Type==='�
 
 // الصلاحيات
 await app(x=>{x.user.role='viewer';});await app(x=>x.openSort());eq('viewer no form',await app(x=>x.sortF.show),false);
-await app(x=>{x.user.role='worker';x.data.limited=true;x.go('reports');});await p.waitForTimeout(150);
-eq('worker no disc card',await p.locator('.rp-dsc:visible').count(),0);
+await app(x=>{x.go('home');x.user.role='worker';x.data.limited=true;});await p.waitForTimeout(150);
+eq('worker no disc card',await app(x=>[x.apps.some(a=>a.id==='reports'),x.apps.flatMap(a=>DO.menuLeaves(a.menus).filter(m=>x.menuOk(m)&&m.act==='discounts')).length]),[false,0]);
+eq('worker cannot open discounts',await app(x=>{x.openRep('discounts');return [x.scr,x.nav.length];}),['home',0]);
 // ---------- كل حاجة بالطن: الفاتورة والنقل والجرد بالطن وبتتسجل بالكيلو
 await app(x=>{x.user.role='admin';x.data.limited=false;x.priceTon=true;});
 const tn=await app(async (x,ids)=>{x.openInvoice('شراء');const f=x.invForm;f.Party='طن تست';f.Warehouse_ID='WH-MAIN';const l=f.lines[0];l.Material_ID=ids.al;x.onLineMaterial&&x.onLineMaterial(l);

@@ -25,7 +25,7 @@ const locksOf = f => {
   return [...new Set(l)];
 };
 // الأطول الأول عشان الوقت الكلي يقل
-const SLOW = ['ui-fuzz-balance.test.js', 'ui-edit-select.test.js', 'firebase.test.js', 'firebase-limits.test.js', 'firebase-multi.test.js', 'ui-setup.test.js', 'ui-partners-sorting.test.js'];
+const SLOW = ['ui-fuzz-balance.test.js', 'ui-report-views.test.js', 'ui-reports.test.js', 'ui-edit-select.test.js', 'firebase.test.js', 'firebase-limits.test.js', 'firebase-multi.test.js', 'ui-setup.test.js', 'ui-partners-sorting.test.js'];
 const rank = f => { const i = SLOW.indexOf(f); return i < 0 ? SLOW.length : i; };
 
 function runOne(f) {

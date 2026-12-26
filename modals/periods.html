@@ -1,39 +1,3 @@
-<!-- ===================== تفاصيل فترة مقفلة (تقرير) ===================== -->
-<div x-show="!!periodView" x-cloak class="o-page" role="region" :aria-label="periodView ? 'فترة مقفلة حتى ' + fmtDate(periodView.Cutoff) : ''">
-  <div class="o-cp">
-    <div class="o-cp-1"><button type="button" data-x @click="periodView = null" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="periodView = null" x-text="backTitle"></button></span><span class="last"><b x-text="periodView ? 'فترة مقفلة حتى ' + fmtDate(periodView.Cutoff) : ''"></b></span></nav></div>
-    <div class="o-cp-3">
-      <button type="button" @click="printPeriod(periodView)" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
-      <button type="button" @click="asPdf(() => printPeriod(periodView))" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
-      <button type="button" @click="asXls(() => printPeriod(periodView))" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
-    </div>
-  </div>
-  <div class="o-page-b">
-    <template x-if="!!periodView"><div class="o-rep">
-      <div class="o-rep-h"><h2 x-text="'ملخص فترة مقفلة حتى ' + fmtDate(periodView.Cutoff)"></h2><small x-text="(periodView.s.from ? 'من ' + fmtDate(periodView.s.from) + ' - ' : '') + 'أُقفلت ' + fmtDate(periodView.Closed_At, true) + ' بواسطة ' + periodView.User"></small></div>
-      <table class="o-rt">
-        <thead><tr><th>البند</th><th class="n">القيمة</th></tr></thead>
-        <tbody>
-          <template x-for="r in periodRows(periodView.s)" :key="r.l"><tr><td><span x-text="r.l"></span><small x-show="r.d" x-text="r.d"></small></td><td class="n" :class="r.c" x-text="r.v"></td></tr></template>
-          <tr class="tot big"><td>صافي الربح</td><td class="n" :class="periodView.s.netProfit >= 0 ? '' : 'neg'" x-text="fmt(periodView.s.netProfit) + ' ج'"></td></tr>
-        </tbody>
-      </table>
-      <div x-show="periodView.s.balances && Object.keys(periodView.s.balances.partners || {}).length">
-        <h4>أرصدة الشركاء والقروض</h4>
-        <table class="o-rt"><tbody><template x-for="[k, v] in Object.entries((periodView.s.balances || {}).partners || {})" :key="k"><tr><td x-text="k"></td><td class="n" x-text="partnerText(v)"></td></tr></template></tbody></table>
-      </div>
-      <h4>الأصناف</h4>
-      <div class="o-rtw"><table class="o-rt stk">
-        <thead><tr><th>الصنف</th><th class="n">مشتريات</th><th class="n">مبيعات</th><th class="n">هالك</th><th class="n">قيمة الشراء</th><th class="n">قيمة البيع</th></tr></thead>
-        <tbody>
-          <template x-for="r in periodMats(periodView.s)" :key="r[0]"><tr><td class="hd"><b x-text="r[0]"></b></td><td class="n" data-l="مشتريات" x-text="r[1]"></td><td class="n" data-l="مبيعات" x-text="r[2]"></td><td class="n" data-l="هالك" x-text="r[3]"></td><td class="n" data-l="قيمة الشراء" x-text="r[4]"></td><td class="n" data-l="قيمة البيع" x-text="r[5]"></td></tr></template>
-          <tr x-show="!periodMats(periodView.s).length"><td colspan="6" class="o-none">مفيش حركة أصناف في الفترة</td></tr>
-        </tbody>
-      </table></div>
-    </div></template>
-  </div>
-</div>
-
 <!-- ===================== إقفال فترة ===================== -->
 <div x-show="closeW.show" x-cloak class="o-dlg-bg" x-effect="dlgFx($el, closeW.show)">
   <div class="o-dlg o-dlg-m" role="dialog" aria-modal="true" aria-label="إقفال فترة">

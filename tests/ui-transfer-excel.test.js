@@ -97,9 +97,9 @@ eq('all moves has the sorting sheets',['الاستخلاص','التصفيات'].
 await app(x=>{x.go('moves');x.txFilter='sort';x.go('moves');});await p.waitForTimeout(200);r=await excel();
 eq('settlement row',r.book.o['التصفيات'].slice(4).map(x=>[x[1],x[3],x[5],x[6],x[7],x[8],x[9],x[10],x[12]]),[['خلطة',5,0.4,8,4.6,92,5000,6000,1000]]);
 await app(x=>{x.openSortReport()});await p.waitForTimeout(150);
-r=await readX(()=>p.locator('div[x-show="srep.show"] button:has-text("Excel")').click());
+r=await readX(()=>V.act('خلطة','تصدير Excel'));
 eq('report file '+r.name,[/^daftry-sorting_/.test(r.name),Object.keys(r.book.o)],[true,['الملخص','الأصناف المستخلصة','التصفيات']]);
 eq('report summary pct',r.book.o['الملخص'].slice(4).find(x=>x[0]==='نسبة الاستخراج %')[1],8);
-await app(x=>{x.srep.show=false;x.txFilter='all'});
+await app(x=>{x.txFilter='all'});
 eq('no errors',errs,[]);
 console.log(ok+' ok, '+fail+' failed');await b.close();srv.close();process.exit(fail?1:0);})().catch(e=>{console.error(e);process.exit(1)});

@@ -1,54 +1,29 @@
-<!-- ===================== التقارير: كل التقارير الجاهزة، وتحتها أرقام الفترة ===================== -->
+<!-- ===================== لوحة الأرقام: شكل عرض من شاشة «التقارير» (js/odoo-hub.js)، وكل جزء بيفتح تقريره ===================== -->
 <section x-show="currentTab === 'reports'" class="own-scr rp-scr viz">
   <div class="o-cp">
     <div class="o-cp-1"><nav class="o-bc" aria-label="المسار"><span class="last"><b>التقارير</b></span></nav></div>
-    <div class="o-cp-3"><button type="button" @click="exportAllExcel()" class="o-btn" title="كل البيانات في ملف Excel واحد"><i class="fa-solid fa-file-excel"></i> كل البيانات</button></div>
+    <div class="o-cp-3">
+      <div class="o-pos o-swm" x-show="seeAll" @click.outside="vwMenu === 'type' && (vwMenu = '')">
+        <button type="button" class="o-btn" @click="vwMenu = vwMenu === 'type' ? '' : 'type'" aria-label="شكل العرض" :aria-expanded="vwMenu === 'type'"><i class="fa-solid fa-gauge-high"></i><i class="fa-solid fa-caret-down"></i></button>
+        <div x-show="vwMenu === 'type'" class="o-dd" role="menu"><template x-for="t in DO.actions.reports.views" :key="t"><button type="button" role="menuitem" :class="t === 'dash' ? 'on' : ''" @click="vwMenu = ''; t !== 'dash' && repType(t)"><i class="fa-solid" :class="DO.TYPES[t][1]"></i><span x-text="DO.TYPES[t][0]"></span></button></template></div>
+      </div>
+      <div class="o-sw" x-show="seeAll" role="group" aria-label="شكل العرض">
+        <template x-for="t in DO.actions.reports.views" :key="t"><button type="button" :class="t === 'dash' ? 'on' : ''" :aria-pressed="t === 'dash'" @click="t !== 'dash' && repType(t)" :title="DO.TYPES[t][0]" :aria-label="DO.TYPES[t][0]" :data-vt="t"><i class="fa-solid" :class="DO.TYPES[t][1]"></i></button></template>
+      </div>
+    </div>
+  </div>
+
+  <div class="o-bar">
+    <button type="button" class="o-btn o-per" :class="vwMenu === 'per' ? 'on' : ''" @click="vwMenu = vwMenu === 'per' ? '' : 'per'" :aria-expanded="vwMenu === 'per'" title="الفترة"><i class="fa-solid fa-calendar-days"></i> <span x-text="periodText || 'كل الفترات'"></span> <i class="fa-solid fa-caret-down"></i></button>
+    <label class="o-btn o-whs" x-show="warehouses.length > 1"><i class="fa-solid fa-warehouse"></i><select x-model="filter.wh" aria-label="المخزن"><option value="">كل المخازن</option><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" :selected="String(filter.wh) === String(w.ID)" x-text="w.Name"></option></template></select></label>
+    <button type="button" @click="exportAllExcel()" class="o-btn" title="كل البيانات في ملف Excel واحد"><i class="fa-solid fa-file-excel"></i> كل البيانات</button>
+  </div>
+  <div class="o-bar o-perb" x-show="vwMenu === 'per'">
+    <template x-for="p in periodPresets" :key="p[0]"><button type="button" class="o-chip" :class="periodNow === p[0] ? 'on' : ''" @click="setPeriod(p[0]); vwMenu = ''" x-text="p[1]"></button></template>
+    <span class="o-fr"><input type="date" x-model="filter.from" aria-label="من تاريخ"><i class="fa-solid fa-arrow-left"></i><input type="date" x-model="filter.to" aria-label="إلى تاريخ"></span>
   </div>
 
   <div class="o-scr-b">
-    <!-- كل تقرير في البرنامج من مكان واحد -->
-    <div class="rp-grid">
-      <section>
-        <h2>المتابعة</h2>
-        <button type="button" x-show="seeAll" @click="openAuditor()" class="rp-aud"><i class="fa-solid fa-user-shield"></i><span><b>المراجع الذكي</b><small x-text="audCounts.r ? audCounts.r + ' مهم · ' + audShown.length + ' ملاحظة' : (audShown.length ? audShown.length + ' ملاحظة على الشغل' : 'مفيش ملاحظات')"></small></span><em x-show="audCounts.r" x-text="audCounts.r"></em></button>
-        <button type="button" x-show="seeAll" @click="openBudgets()" class="rp-bud"><i class="fa-solid fa-chart-pie"></i><span><b>ميزانية المصروفات</b><small x-text="budgetNow.filter(r => r.pct >= 100).length ? budgetNow.filter(r => r.pct >= 100).length + ' بند عدّى ميزانيته' : 'الشهر ده'"></small></span></button>
-        <button type="button" @click="openAudit()"><i class="fa-solid fa-clock-rotate-left"></i><span><b>سجل التعديلات</b><small>مين عدّل إيه</small></span></button>
-      </section>
-      <section>
-        <h2>المحاسبة</h2>
-        <button type="button" x-show="seeAll" @click="openLedgerReport()" class="rp-led"><i class="fa-solid fa-scale-balanced"></i><span><b>الميزان</b><small x-text="ledOk ? 'مدين ودائن · متوازن' : 'مدين ودائن · فيه فرق'"></small></span></button>
-        <button type="button" @click="capReport = true"><i class="fa-solid fa-building-columns"></i><span><b>رأس المال</b><small>الداخل والخارج وفين الفلوس</small></span></button>
-        <button type="button" x-show="isAdmin" @click="openDistribute()"><i class="fa-solid fa-hand-holding-dollar"></i><span><b>توزيع الأرباح</b><small>على الشركاء</small></span></button>
-        <button type="button" x-show="seeAll" @click="openCheques()" class="rp-chq"><i class="fa-solid fa-money-check"></i><span><b>الشيكات</b><small x-text="chequeTotals.in || chequeTotals.out ? 'وارد ' + fmt(chequeTotals.in) + ' · صادر ' + fmt(chequeTotals.out) : 'مفيش شيكات معلقة'"></small></span></button>
-        <button type="button" x-show="seeAll && taxOn" @click="openTaxReport()" class="rp-tax"><i class="fa-solid fa-percent"></i><span><b>الضرايب</b><small>إقرار القيمة المضافة</small></span></button>
-      </section>
-      <section>
-        <h2>العملاء والموردين</h2>
-        <button type="button" @click="partyFilter = 'all'; go('parties')"><i class="fa-solid fa-file-lines"></i><span><b>كشف حساب</b><small>عميل أو مورد</small></span></button>
-        <button type="button" x-show="seeAll" @click="openProfit()" class="rp-prof"><i class="fa-solid fa-ranking-star"></i><span><b>مين بيكسّبك</b><small>ربحية العملاء وتقييم الموردين</small></span></button>
-        <button type="button" x-show="!limited" @click="openDiscounts()" class="rp-dsc"><i class="fa-solid fa-scissors"></i><span><b>الخصومات</b><small>خصم الوزن والمبلغ على الفواتير</small></span></button>
-      </section>
-      <section>
-        <h2>الأصناف والأسعار</h2>
-        <button type="button" x-show="isAdmin" @click="openPriceBoard()"><i class="fa-solid fa-tags"></i><span><b>أسعار اليوم</b><small>لوحة الأسعار</small></span></button>
-        <button type="button" x-show="seeAll" @click="openPricing()"><i class="fa-solid fa-wand-magic-sparkles"></i><span><b>التسعير الذكي</b><small>سعر مقترح من التكلفة</small></span></button>
-        <button type="button" x-show="seeAll" @click="openSortRep()" class="rp-srt"><i class="fa-solid fa-filter"></i><span><b>الفرز</b><small>اللي اتفرز وطلع منه إيه</small></span></button>
-        <button type="button" x-show="sortSources.length" @click="openSortReport()"><i class="fa-solid fa-scale-unbalanced"></i><span><b>كشف الفرز</b><small>الخلطات واللي طلع منها</small></span></button>
-        <button type="button" x-show="seeAll && vehiclesOn" @click="openVehicles()" class="rp-veh"><i class="fa-solid fa-truck"></i><span><b>النقل</b><small>تكلفة الطن لكل عربية</small></span></button>
-      </section>
-    </div>
-
-    <!-- أرقام الفترة -->
-    <div class="rp-bar">
-      <h2>أرقام الفترة</h2>
-      <div class="o-flt">
-        <div class="o-sw" role="group" aria-label="الفترة"><button type="button" @click="setToday()" :class="repPreset === 'day' ? 'on' : ''">اليوم</button><button type="button" @click="setMonth()" :class="repPreset === 'month' ? 'on' : ''">الشهر الحالي</button><button type="button" @click="setAll()" :class="repPreset === 'all' ? 'on' : ''">الكل</button></div>
-        <label class="o-ff">من <input type="date" x-model="filter.from"></label>
-        <label class="o-ff">إلى <input type="date" x-model="filter.to"></label>
-        <label class="o-ff"><i class="fa-solid fa-warehouse"></i><select x-model="filter.wh" aria-label="المخزن"><option value="">كل المخازن</option><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template></select></label>
-      </div>
-    </div>
-
     <div class="o-kpis">
       <div class="o-kpi"><b x-text="fmt(stats.buyTotal)"></b><small x-text="'المشتريات · ' + stats.buyCount + ' حركة'"></small></div>
       <div class="o-kpi"><b x-text="fmt(stats.sellTotal)"></b><small x-text="'المبيعات · ' + stats.sellCount + ' حركة'"></small></div>
@@ -69,7 +44,7 @@
 
       <template x-if="seeAll">
         <section class="o-pn">
-          <header class="o-pn-h"><h2>صافي الربح جه منين</h2></header>
+          <header class="o-pn-h"><h2>صافي الربح جه منين</h2><button type="button" x-show="vwMay('ledpl')" @click="openRep('ledpl')" class="o-lnk rp-go">افتح التقرير</button></header>
           <table class="o-rt">
             <tbody><template x-for="r in plRows" :key="r.l"><tr><td><span x-text="r.l"></span><small x-show="r.d" x-text="r.d"></small></td><td class="n" :class="r.v < 0 ? 'neg' : (r.v ? '' : 'zero')"><bdi dir="ltr" x-text="fmt(r.v)"></bdi></td></tr></template></tbody>
             <tfoot><tr class="big"><td>صافي الربح</td><td class="n" :class="stats.netProfit < 0 ? 'neg' : ''"><bdi dir="ltr" x-text="fmt(stats.netProfit)"></bdi></td></tr></tfoot>
@@ -81,7 +56,7 @@
     <div class="o-2c">
       <template x-if="seeAll">
         <section class="o-pn">
-          <header class="o-pn-h"><h2>مجمل الربح حسب الصنف</h2></header>
+          <header class="o-pn-h"><h2>مجمل الربح حسب الصنف</h2><button type="button" x-show="vwMay('salesan')" @click="openRep('salesan')" class="o-lnk rp-go">افتح التقرير</button></header>
           <div class="o-pn-b o-bars">
             <template x-for="r in profitByMaterial" :key="r.name"><div><p><span x-text="r.name"></span><small x-text="qtyT(r.qty, r.unit)"></small><b dir="ltr" :class="r.profit < 0 ? 'o-red' : ''" x-text="fmt(r.profit)"></b></p><i :style="'width:' + r.pct + '%'" :class="r.profit < 0 ? 'neg' : ''"></i></div></template>
             <p x-show="!profitByMaterial.length" class="o-none">مفيش مبيعات في الفترة</p>
@@ -90,7 +65,7 @@
       </template>
       <template x-if="seeAll">
         <section class="o-pn">
-          <header class="o-pn-h"><h2>الربح حسب المخزن</h2></header>
+          <header class="o-pn-h"><h2>الربح حسب المخزن</h2><button type="button" x-show="vwMay('whprofit')" @click="openRep('whprofit')" class="o-lnk rp-go">افتح التقرير</button></header>
           <table class="o-rt stk">
             <thead><tr><th>المخزن</th><th class="n">المبيعات</th><th class="n">مجمل الربح</th><th class="n">مصروفات</th><th class="n">رواتب</th><th class="n">هالك</th><th class="n">الصافي</th></tr></thead>
             <tbody><template x-for="r in whReport" :key="r.name"><tr>
@@ -103,7 +78,7 @@
 
     <!-- حركة الأصناف -->
     <section class="o-pn">
-      <header class="o-pn-h"><h2>حركة الأصناف في الفترة</h2></header>
+      <header class="o-pn-h"><h2>حركة الأصناف في الفترة</h2><button type="button" x-show="vwMay('matsum')" @click="openRep('matsum')" class="o-lnk rp-go">افتح التقرير</button></header>
       <table class="o-rt stk" x-show="materialReport.length">
         <thead><tr><th>الصنف</th><th class="n">مشتريات</th><th class="n">قيمة الشراء</th><th class="n">مبيعات</th><th class="n">قيمة البيع</th><th class="n">هالك</th></tr></thead>
         <tbody><template x-for="r in materialReport" :key="r.id"><tr>
@@ -116,7 +91,7 @@
     <!-- أعمار الديون -->
     <section class="o-pn">
       <header class="o-pn-h"><h2>أعمار الديون</h2><small>اللي لينا عند الناس لحد النهارده</small>
-        <span class="o-pn-a" x-show="aging.length"><button type="button" @click="printAging()" class="o-btn o-sml"><i class="fa-solid fa-print"></i> طباعة</button><button type="button" @click="asPdf(() => printAging())" class="o-btn o-sml"><i class="fa-solid fa-file-pdf"></i> PDF</button><button type="button" @click="asXls(() => printAging())" class="o-btn o-sml"><i class="fa-solid fa-file-excel"></i> Excel</button></span></header>
+        <span class="o-pn-a" x-show="aging.length"><button type="button" x-show="vwMay('aging')" @click="openRep('aging')" class="o-lnk rp-go">افتح التقرير</button><button type="button" @click="printAging()" class="o-btn o-sml"><i class="fa-solid fa-print"></i> طباعة</button><button type="button" @click="asPdf(() => printAging())" class="o-btn o-sml"><i class="fa-solid fa-file-pdf"></i> PDF</button><button type="button" @click="asXls(() => printAging())" class="o-btn o-sml"><i class="fa-solid fa-file-excel"></i> Excel</button></span></header>
       <table class="o-rt stk" x-show="aging.length">
         <thead><tr><th>العميل</th><th class="n">حتى 30 يوم</th><th class="n">31-60</th><th class="n">61-90</th><th class="n">أكثر من 90</th><th class="n">الإجمالي</th><th class="w1"></th></tr></thead>
         <tbody><template x-for="r in aging" :key="r.name"><tr class="go" @click="openLedger('party', r.name)">
@@ -132,9 +107,9 @@
 
     <!-- الفترات المقفلة -->
     <section x-show="seeAll && periods.length" class="o-pn">
-      <header class="o-pn-h"><h2>الفترات المقفلة</h2></header>
+      <header class="o-pn-h"><h2>الفترات المقفلة</h2><button type="button" x-show="vwMay('periods')" @click="openRep('periods')" class="o-lnk rp-go">افتح التقرير</button></header>
       <table class="o-rt">
-        <tbody><template x-for="p in periods" :key="p.ID"><tr class="go" tabindex="0" @click="periodView = p" @keydown.enter="periodView = p">
+        <tbody><template x-for="p in periods" :key="p.ID"><tr class="go" tabindex="0" @click="pushRec('periods', p.ID)" @keydown.enter="pushRec('periods', p.ID)">
           <td><b x-text="'حتى ' + fmtDate(p.Cutoff)"></b><small x-text="(p.s.from ? 'من ' + fmtDate(p.s.from) + ' · ' : '') + p.s.sales.count + ' بيع · ' + p.s.purchases.count + ' شراء'"></small></td>
           <td class="n" :class="p.s.netProfit >= 0 ? '' : 'neg'"><bdi dir="ltr" x-text="fmt(p.s.netProfit)"></bdi><small>صافي الربح</small></td>
         </tr></template></tbody>

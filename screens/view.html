@@ -1,6 +1,6 @@
 <!-- ===================== العروض: شريط التحكم + قايمة / كروت / رسم / جدول محوري / تقويم / صفحة سجل ===================== -->
 <template x-if="vwOn">
-<section class="o-vw" :class="'t-' + (vwRec ? 'form' : vwT)">
+<section class="o-vw" :class="'t-' + (vwRec ? 'form' : vwT) + (vwA && vwA.nodoc ? ' nodoc' : '')">
   <div class="o-cp" :class="vwMenu === 'search' ? 'up' : ''">
     <!-- جديد + المسار + الأدوات -->
     <div class="o-cp-1">
@@ -85,9 +85,9 @@
 
     <!-- أزرار الشاشة + الصفحات + شكل العرض -->
     <div class="o-cp-3">
-      <div class="o-pager" x-show="vwRec ? vwInfo.idx >= 0 && vwInfo.n > 1 : vwInfo.n > 0 && ['list', 'kanban'].includes(vwT)">
-        <span x-text="vwRec ? (vwInfo.idx + 1) + ' / ' + vwInfo.n : (vw && vw.grp.length ? vwInfo.n + ' سجل' : vwInfo.from + '-' + vwInfo.to + ' / ' + vwInfo.n)"></span>
-        <template x-if="vwRec || (vwInfo.pages > 1 && vw && !vw.grp.length)"><span class="o-pg"><button type="button" @click="vwPage(-1)" class="o-ico" title="اللي قبله (Alt+→)" aria-label="السابق"><i class="fa-solid fa-chevron-right"></i></button><button type="button" @click="vwPage(1)" class="o-ico" title="اللي بعده (Alt+←)" aria-label="التالي"><i class="fa-solid fa-chevron-left"></i></button></span></template>
+      <div class="o-pager" x-show="vwRec ? vwInfo.idx >= 0 && vwInfo.n > 1 : vwInfo.n > 0 && ['list', 'kanban'].includes(vwT) && !(vwA && vwA.nodoc)">
+        <span x-text="vwRec ? (vwInfo.idx + 1) + ' / ' + vwInfo.n : (vwInfo.whole ? vwInfo.n + ' سجل' : vwInfo.from + '-' + vwInfo.to + ' / ' + vwInfo.n)"></span>
+        <template x-if="vwRec || (vwInfo.pages > 1 && !vwInfo.whole)"><span class="o-pg"><button type="button" @click="vwPage(-1)" class="o-ico" title="اللي قبله (Alt+→)" aria-label="السابق"><i class="fa-solid fa-chevron-right"></i></button><button type="button" @click="vwPage(1)" class="o-ico" title="اللي بعده (Alt+←)" aria-label="التالي"><i class="fa-solid fa-chevron-left"></i></button></span></template>
       </div>
       <div class="o-pos o-swm" x-show="!vwRec && vwTypes.length > 1" @click.outside="vwMenu === 'type' && (vwMenu = '')">
         <button type="button" class="o-btn" @click="vwMenu = vwMenu === 'type' ? '' : 'type'" aria-label="شكل العرض" :aria-expanded="vwMenu === 'type'"><i class="fa-solid" :class="(DO.TYPES[vwT] || ['', ''])[1]"></i><i class="fa-solid fa-caret-down"></i></button>
@@ -99,9 +99,27 @@
     </div>
   </div>
 
-  <!-- أزرار الشاشة -->
-  <div class="o-bar" x-show="vwBtns.length && !vwInfo.sel">
-    <template x-for="b in vwBtns" :key="b.l"><button type="button" class="o-btn" @click="b.go()"><i :class="icCls(b.i)"></i> <span x-text="b.l"></span></button></template>
+  <!-- تقارير من نفس العيلة جنب بعض -->
+  <div class="o-segs" x-show="vwSegs.length" x-effect="segsFx($el)" role="group" aria-label="التقرير">
+    <template x-for="t in vwSegs" :key="t.id"><button type="button" :class="t.on ? 'on' : ''" :aria-pressed="t.on" @click="vwSeg(t.id)"><span x-text="t.l"></span><b x-show="t.b" class="o-red" x-text="t.b"></b></button></template>
+  </div>
+
+  <!-- أزرار الشاشة. التقرير أوله الفترة والطباعة و PDF و Excel -->
+  <div class="o-bar" x-show="(vwBtns.length || vwRep) && !vwInfo.sel">
+    <template x-if="vwRep"><div class="o-repb">
+      <button type="button" x-show="vwHasPeriod" class="o-btn o-per" :class="vwMenu === 'per' ? 'on' : ''" @click="vwMenu = vwMenu === 'per' ? '' : 'per'" :aria-expanded="vwMenu === 'per'" title="الفترة"><i class="fa-solid fa-calendar-days"></i> <span x-text="periodText || 'كل الفترات'"></span> <i class="fa-solid fa-caret-down"></i></button>
+      <span x-show="vwMon" class="o-mon"><button type="button" @click="vwMonMove(-1)" class="o-ico" title="الشهر اللي فات" aria-label="الشهر اللي فات"><i class="fa-solid fa-chevron-right"></i></button><b x-text="vwMon"></b><button type="button" @click="vwMonMove(1)" class="o-ico" title="الشهر اللي بعده" aria-label="الشهر اللي بعده"><i class="fa-solid fa-chevron-left"></i></button></span>
+      <button type="button" x-show="vwDocs" class="o-btn" @click="vwPrint()" title="طباعة"><i class="fa-solid fa-print"></i> <span class="o-hm">طباعة</span></button>
+      <button type="button" x-show="vwDocs" class="o-btn" @click="asPdf(() => vwPrint())" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i> <span class="o-hm">PDF</span></button>
+      <button type="button" x-show="vwDocs" class="o-btn" @click="vwXls()" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i> <span class="o-hm">Excel</span></button>
+    </div></template>
+    <template x-for="b in vwBtns" :key="b.l"><button type="button" class="o-btn" @click="b.go()"><i :class="icCls(b.i)"></i> <span x-text="deskW ? b.l : b.m"></span></button></template>
+  </div>
+
+  <!-- اختيار الفترة -->
+  <div class="o-bar o-perb" x-show="vwRep && vwHasPeriod && vwMenu === 'per'">
+    <template x-for="p in periodPresets" :key="p[0]"><button type="button" class="o-chip" :class="periodNow === p[0] ? 'on' : ''" @click="setPeriod(p[0]); vwMenu = ''" x-text="p[1]"></button></template>
+    <span class="o-fr"><input type="date" x-model="filter.from" aria-label="من تاريخ"><i class="fa-solid fa-arrow-left"></i><input type="date" x-model="filter.to" aria-label="إلى تاريخ"></span>
   </div>
 
   <!-- أدوات الرسم والجدول المحوري -->
@@ -131,7 +149,7 @@
           <div x-show="vwMenu === 'pc'" class="o-dd"><template x-for="m in vwTools.gs" :key="m.g"><button type="button" class="o-fi" :class="vwTools.cols.includes(m.g) ? 'on' : ''" @click="vwPivotCol(m.g)" x-text="m.l"></button></template></div></div>
         <button type="button" class="o-btn" @click="vwPivotFlip()" title="بدّل الصفوف والأعمدة"><i class="fa-solid fa-right-left"></i> اقلب</button>
         <button type="button" class="o-btn" @click="vwPivotOpen()" title="افتح أو اقفل كل المستويات"><i class="fa-solid fa-up-right-and-down-left-from-center"></i> افتح الكل</button>
-        <button type="button" class="o-btn" @click="vwPivotExport()"><i class="fa-solid fa-file-excel"></i> Excel</button>
+        <button type="button" x-show="!vwDocs" class="o-btn" @click="vwPivotExport()"><i class="fa-solid fa-file-excel"></i> Excel</button>
       </div></template>
     </div>
   </template>
@@ -142,7 +160,7 @@
       <template x-for="k in vwColMenu" :key="k.k"><button type="button" class="o-fi" :class="k.on ? 'on' : ''" @click="vwColToggle(k.k)" x-text="k.l"></button></template>
       <button type="button" class="o-lnk" @click="vwColReset()">رجّع الأعمدة الأساسية</button>
     </div>
-    <div class="o-view" x-html="vwHtml" x-effect="vwRender()" @click="vwClick($event)" @keydown="vwKey($event)" @mousemove="vwHover($event)" @mouseleave="chartTip.show = false" @focusin="vwHover($event)" @focusout="chartTip.show = false"></div>
+    <div class="o-view" x-html="vwHtml" x-effect="vwRender()" @click="vwClick($event)" @input="vwIn($event)" @keydown="vwKey($event)" @mousemove="vwHover($event)" @mouseleave="chartTip.show = false" @focusin="vwHover($event)" @focusout="chartTip.show = false"></div>
   </div>
 </section>
 </template>

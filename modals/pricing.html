@@ -1,51 +1,25 @@
-<!-- ===================== التسعير الذكي (للمدير) ===================== -->
-<div x-show="pricing.show && seeAll" x-cloak class="o-page pr-box" role="region" aria-label="التسعير الذكي">
-  <div class="o-cp">
-    <div class="o-cp-1"><button type="button" data-x @click="pricing.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="pricing.show = false" x-text="backTitle"></button></span><span class="last"><b>التسعير الذكي</b></span></nav></div>
-    <div class="o-cp-2"><div class="o-flt">
-      <button type="button" x-show="isAdmin" @click="pricingApplyNeed()" :disabled="!pricing.show || !pricingAll.some(r => pricingNeed(r) && pricingNew(r) > r.cur)" class="o-btn o-pri pr-all" title="ارفع كل اللي تحت المستهدف للسعر المقترح">ارفع كل اللي تحت المستهدف</button>
-      <div class="o-sw pr-chips" role="group" aria-label="الأصناف"><template x-for="[k, n] in [['need', 'محتاج تعديل'], ['loss', 'بيخسر'], ['high', 'أعلى من المقترح'], ['all', 'الكل']]" :key="k"><button type="button" @click="pricing.filter = k" :aria-pressed="pricing.filter === k" :class="pricing.filter === k ? 'on' : ''"><span x-text="n"></span><b x-text="pricing.show ? pricingCounts[k] : ''"></b></button></template></div>
-      <label class="o-ff"><i class="fa-solid fa-magnifying-glass"></i><input type="search" x-model="pricing.q" placeholder="بحث عن صنف" aria-label="بحث عن صنف"></label>
-    </div></div>
-    <div class="o-cp-3">
-      <button type="button" @click="printPricing()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
-      <button type="button" @click="asPdf(() => printPricing())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
-      <button type="button" @click="asXls(() => printPricing())" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
-    </div>
-  </div>
-  <div class="o-page-b">
-    <template x-if="pricing.show && seeAll"><div class="o-rep">
-      <div class="o-rep-h"><h2>التسعير الذكي</h2><small>السعر المقترح = التكلفة المتوسطة<span x-show="pricingCfg.load"> + نصيبها من المصروفات</span> + الهامش</small></div>
-      <p x-show="!isAdmin" class="o-al b pr-ro"><i class="fa-solid fa-eye"></i><span>عرض بس: تطبيق الأسعار وتغيير الهامش للمدير</span></p>
-      <div class="o-cfg">
-        <label><span>الهامش</span><span class="o-in"><input type="number" min="0" step="1" inputmode="decimal" :value="pricingCfg.margin" @change="pricingSet('margin', $event.target.value)" :disabled="!isAdmin" class="inp" aria-label="الهامش المستهدف"><span class="o-u">%</span></span></label>
-        <label><span>المصروفات من آخر</span><select :value="pricingCfg.days" @change="pricingSet('days', Number($event.target.value))" :disabled="!isAdmin" class="inp"><template x-for="d in [30, 90, 180, 365]" :key="d"><option :value="d" :selected="d === pricingCfg.days" x-text="d + ' يوم'"></option></template></select></label>
-        <label class="o-ck pr-chk"><input type="checkbox" :checked="pricingCfg.load" @change="pricingSet('load', $event.target.checked)" :disabled="!isAdmin"><span>حمّل المصروفات على التكلفة <b x-text="'(+' + fmt(round(pricingLoad.rate * 100, 1)) + '%)'"></b></span></label>
+<!-- ===================== التسعير الذكي: الشاشة نفسها في js/odoo-analysis.js ===================== -->
+<!-- الهامش والمصروفات -->
+<template x-if="prSet.show && seeAll"><div class="o-dlg-bg" x-init="dlgFx($el, true)">
+  <div class="o-dlg o-dlg-s pr-set" role="dialog" aria-modal="true" aria-label="الهامش والمصروفات">
+    <header><h3>الهامش والمصروفات</h3><button type="button" data-x @click="prSet.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <div class="o-dlg-b">
+      <p x-show="!isAdmin" class="o-al b"><i class="fa-solid fa-eye"></i><span>عرض بس: تغيير الهامش للمدير</span></p>
+      <div class="o-g">
+        <div class="o-fl"><label class="lbl" for="pr-m">الهامش المستهدف</label><div class="o-in"><input id="pr-m" type="number" min="0" step="1" inputmode="decimal" :value="pricingCfg.margin" @change="pricingSet('margin', $event.target.value)" :disabled="!isAdmin" class="inp" aria-label="الهامش المستهدف"><span class="o-u">%</span></div></div>
+        <div class="o-fl"><label class="lbl" for="pr-d">المصروفات من آخر</label><select id="pr-d" :value="pricingCfg.days" @change="pricingSet('days', Number($event.target.value))" :disabled="!isAdmin" class="inp"><template x-for="d in [30, 90, 180, 365]" :key="d"><option :value="d" :selected="d === pricingCfg.days" x-text="d + ' يوم'"></option></template></select></div>
       </div>
-      <table class="o-rt o-edit stk pr-list">
-        <thead><tr><th>الصنف</th><th class="n">الرصيد</th><th class="n">التكلفة</th><th class="n">الحالي</th><th class="n">المقترح</th><th>الموقف</th><th class="w1"></th></tr></thead>
-        <tbody>
-          <template x-for="r in pricingRows" :key="r.id"><tr class="pr-row">
-            <td class="hd1"><b class="pr-name" x-text="r.name"></b><small x-show="r.k === 1000 || r.mix" x-text="[r.k === 1000 ? 'الأسعار للطن' : '', r.mix ? 'خلطة فرز' : ''].filter(Boolean).join(' · ')"></small></td>
-            <td class="n" data-l="الرصيد" x-text="qtyT(r.stock, r.unit)"></td>
-            <td class="n" data-l="التكلفة"><b x-text="r.cost ? fmt(round(r.full, 2)) : '—'"></b><small x-show="r.extra" x-text="fmt(round(r.cost, 2)) + ' + ' + fmt(round(r.extra, 2))"></small></td>
-            <td class="n" data-l="الحالي"><b x-text="r.cur ? fmt(r.cur) : '—'"></b><small x-show="r.markup !== null" :class="r.markup < 0 ? 'neg' : ''" x-text="(r.markup >= 0 ? 'ربح ' : 'خسارة ') + fmt(round(Math.abs(r.markup), 1)) + '%'"></small></td>
-            <td class="n" data-l="المقترح"><input type="number" step="any" min="0" inputmode="decimal" :value="pricing.edits[r.id] !== undefined ? pricing.edits[r.id] : (r.sug || '')" @input="pricing.edits[r.id] = $event.target.value" :disabled="!r.cost" :readonly="!isAdmin" class="inp pr-in" :aria-label="'السعر الجديد لـ ' + r.name"></td>
-            <td><span class="o-badge" :class="{ loss: 'ob-r', thin: 'ob-o', low: 'ob-o', high: 'ob-b', ok: 'ob-g' }[r.st] || ''" x-text="pricingStLabel(r.st)"></span><small x-show="r.sold.loss" class="neg pr-warn" x-text="'اتباع بخسارة ' + r.sold.loss + ' مرة (' + fmt(r.sold.lossAmt) + ' ج)'"></small></td>
-            <td class="w1 ac"><span class="o-acts"><button type="button" @click="pricing.why = r.id" class="o-btn o-sml pr-why" :disabled="!r.cost">ليه؟</button><button type="button" x-show="isAdmin" @click="pricingApplyOne(r)" class="o-btn o-sml pr-ok" :disabled="!r.cost || !(pricingNew(r) > 0) || pricingNew(r) === r.cur">طبّق</button></span></td>
-          </tr></template>
-          <tr x-show="!pricingRows.length"><td colspan="7" class="o-none" x-text="pricing.filter === 'need' ? 'كل الأسعار عند المستهدف أو أعلى' : 'لا توجد أصناف'"></td></tr>
-        </tbody>
-      </table>
-      <p class="o-hint" x-text="'آخر ' + pricingLoad.days + ' يوم: مصروفات ' + fmt(pricingLoad.opex) + ' ج على بضاعة اتباعت بتكلفة ' + fmt(pricingLoad.cogs) + ' ج'"></p>
-    </div></template>
+      <label class="o-ck pr-chk"><input type="checkbox" :checked="pricingCfg.load" @change="pricingSet('load', $event.target.checked)" :disabled="!isAdmin"><span>حمّل المصروفات على التكلفة <b x-text="'(+' + fmt(round(pricingLoad.rate * 100, 1)) + '%)'"></b></span></label>
+      <p class="o-hint" x-text="'في آخر ' + pricingLoad.days + ' يوم اتصرف ' + fmt(pricingLoad.opex) + ' ج، واتباعت بضاعة تكلفتها ' + fmt(pricingLoad.cogs) + ' ج. لو حمّلتها، كل صنف بيشيل نصيبه منها قبل ما الهامش يتحسب.'"></p>
+    </div>
+    <footer><button type="button" @click="prSet.show = false" class="o-btn o-pri">تم</button></footer>
   </div>
-</div>
+</div></template>
 
 <!-- ليه السعر ده؟ -->
 <div x-show="pricing.show && pricingWhy" x-cloak class="o-dlg-bg" x-effect="dlgFx($el, pricing.show && pricingWhy)">
   <div class="o-dlg o-dlg-m pr-whybox" role="dialog" aria-modal="true" :aria-label="'ليه ' + fmt(pw.r.sug) + ' ج لـ ' + pw.r.name + '؟'">
-    <header><h3 x-text="'ليه ' + fmt(pw.r.sug) + ' ج لـ ' + pw.r.name + '؟'"></h3><button type="button" data-x @click="pricing.why = ''" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <header><h3 x-text="'ليه ' + fmt(pw.r.sug) + ' ج لـ ' + pw.r.name + '؟'"></h3><button type="button" data-x @click="pricingBack()" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
     <div class="o-dlg-b">
       <h4 class="o-sep"><span class="o-stp">1</span> تكلفة الصنف</h4>
       <div class="o-prose">
@@ -94,7 +68,7 @@
     </div>
     <footer>
       <button type="button" x-show="isAdmin" @click="pricingApplyOne(pw.r)" :disabled="pw.newPrice === pw.r.cur || !(pw.newPrice > 0)" class="o-btn o-pri" x-text="'طبّق ' + fmt(pw.newPrice) + ' ج'"></button>
-      <button type="button" @click="pricing.why = ''" class="o-btn">رجوع</button>
+      <button type="button" @click="pricingBack()" class="o-btn">رجوع</button>
     </footer>
   </div>
 </div>

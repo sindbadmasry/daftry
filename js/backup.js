@@ -140,9 +140,8 @@ window.DaftryParts.push(() => ({
       const q = this.num(s.Qty), o = this.num(s.Out_Qty), pct = this.stPct(s);
       return [this.xd(s.Date), s.Source_Name, this.whName(s.Warehouse_ID), this.xn(q), this.unitOf(s.Source_ID), this.xn(o), pct, this.xn(q - o), q ? this.round(100 - pct) : 0, this.xn(s.Cost), this.xn(s.Out_Value), this.xn(s.Early_Gain), this.xn(s.Gain), s.Notes || '', s.User || ''];
     },
-    exportSortReport() {
-      const id = this.srep.id, r = this.sortReport;
-      if (!id) return this.notify('اختر الخلطة', 'error');
+    exportSortReport(id) {
+      const r = this.sortReportOf(id);
       const sheets = [
         { name: 'الملخص', head: ['البند', 'القيمة'], rows: [
           ['مشتريات (' + r.unit + ')', this.xn(r.buyQty)], ['قيمة المشتريات', this.xn(r.buyValue)], ['بيع خلطة (' + r.unit + ')', this.xn(r.sellQty)], ['قيمة بيع الخلطة', this.xn(r.sellValue)],

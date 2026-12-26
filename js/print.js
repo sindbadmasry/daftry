@@ -34,9 +34,11 @@ window.DaftryParts.push(() => ({
     },
     /* مستند كامل:
      * title العنوان · no الرقم · party { l, n, x } الطرف · info [[الخانة، القيمة]] · tables [{ t, note, head, rows, cls, w }] · tot [[البند، القيمة، 't']] · notes [نص] · sign [اسم]
+     * flt: الفلتر مكتوب في العنوان نفسه (no) فمبيتكررش في الخانات
      * الصف: مصفوفة خلايا، أو { k, c } (k: h عنوان مجموعة، s جمع، t إجمالي). الخلية: نص أو رقم أو { html } أو { t, s } (s عدد الأعمدة).
      * الأعمدة الرقمية بتتعرف لوحدها وبتتحط شمال. cls للي محتاج شكل خاص: x مسلسل، blank خانة فاضية للكتابة، r نص */
     docHtml(o) {
+      if (this._pick) o = Object.assign({}, o, { info: (o.info || []).concat(this._pick.filter(z => !o.flt || z[0] !== 'الفلتر')) });
       if (this._xls) { this._xls.push(o); return ''; }
       const e = v => this.docEsc(v), str = v => v === null || v === undefined || v === false ? '' : typeof v === 'number' ? this.fmt(v) : v.t !== undefined ? str(v.t) : String(v);
       // علامة السالب تفضل على شمال الرقم جوه النص العربي
@@ -72,6 +74,7 @@ window.DaftryParts.push(() => ({
       return { co: [this.shopName, this.setting('Shop_Phone', '')].filter(Boolean).join(' · '), at: 'صدر \u200e' + this.today() + ' ' + this.pad(d.getHours()) + ':' + this.pad(d.getMinutes()) + '\u200f · ' + this.user.username };
     },
     printHtml(title, body) {
+      if (this._view) { this._view.push({ title, body }); return; } // الورقة نفسها على الشاشة (شكل «كشف»)، أو أوراق كذا شركة مع بعض
       if (this._xls) return this.exportExcel(this.safeName(title), this.docSheets(this._xls), title);
       if (this._pdfNext) { this._pdfNext = false; return this.makePdf(title, body); }
       const F = this.printFoot(), q = v => '"' + String(v).replace(/["\\\n<>]/g, ' ') + '"', ft = "font:400 9px 'Cairo',Tahoma,sans-serif;color:#6b7280";

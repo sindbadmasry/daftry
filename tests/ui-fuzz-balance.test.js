@@ -58,7 +58,7 @@ const res=await app(async (x,[N,SEED])=>{
   H.push([k,r&&r.success,JSON.stringify(last).slice(0,400)]);
  }
  const aud=(x.audit&&x.audit.items)||x.audItems||null;
- x.led.from='';x.led.to='';const lg={ok:x.ledOk,dr:x.ledTB.dr,cr:x.ledTB.cr,bad:x.ledReconBad.map(r=>[r.name,r.book,r.app]),pl:x.ledPLCheck.diff,bs:x.ledBS.diff};
+ x.setAll();const lg={ok:x.ledOk,dr:x.ledTB.dr,cr:x.ledTB.cr,bad:x.ledReconBad.map(r=>[r.name,r.book,r.app]),pl:x.ledPLCheck.diff,bs:x.ledBS.diff};
  return {lg,okN,cnt,bad,capital:{now:x.capital.now.total,exp:x.capital.exp.value,diff:x.capital.diff},profit:x.round(x.profitStats('','','').netProfit)};
 },[N,SEED]);
 const okLed=res.lg.ok&&!res.lg.bad.length&&Math.abs(res.lg.pl)<1&&Math.abs(res.lg.bs)<1;

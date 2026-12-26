@@ -74,7 +74,7 @@
             <button type="button" x-show="isAdmin" @click="openDistribute()" class="o-btn o-sml">توزيع الأرباح</button>
           </span></header>
         <p class="o-pn-n">اللي دفعه الشريك من جيبه أو سحبه لحسابه، والقروض من بره.
-          <button type="button" @click="capReport = true" class="o-lnk">رأس المال</button> · <button type="button" @click="distReport = true" class="o-lnk">تقرير التوزيع</button> · <button type="button" @click="partnersReport = true" class="o-lnk">تقرير الشركاء</button></p>
+          <button type="button" @click="openRep('capital')" class="o-lnk">رأس المال</button> · <button type="button" @click="openRep('distrep')" class="o-lnk">تقرير التوزيع</button> · <button type="button" @click="openRep('partnersrep')" class="o-lnk">تقرير الشركاء</button></p>
         <table class="o-rt" x-show="partners.length">
           <thead><tr><th>الاسم</th><th class="n">الرصيد</th><th class="w1"></th></tr></thead>
           <tbody>

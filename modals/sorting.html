@@ -67,68 +67,10 @@
   </div>
 </div>
 
-<!-- ===================== كشف الفرز (تقرير) ===================== -->
-<div x-show="srep.show" x-cloak class="o-page" role="region" aria-label="كشف الفرز">
-  <div class="o-cp">
-    <div class="o-cp-1"><button type="button" data-x @click="srep.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="srep.show = false" x-text="backTitle"></button></span><span class="last"><b>كشف الفرز</b></span></nav></div>
-    <div class="o-cp-2"><div class="o-flt">
-      <button type="button" x-show="isAdmin && srep.id" @click="openSettleModal(srep.id)" class="o-btn o-pri">تصفية</button>
-      <label class="o-ff"><i class="fa-solid fa-filter"></i><select x-model="srep.id" aria-label="الخلطة"><template x-for="m in sortSources" :key="m.ID"><option :value="m.ID" x-text="m.Name"></option></template></select></label>
-      <label class="o-ff"><i class="fa-regular fa-calendar"></i><span>من</span><input type="date" x-model="filter.from"></label><label class="o-ff"><span>إلى</span><input type="date" x-model="filter.to"></label>
-    </div></div>
-    <div class="o-cp-3">
-      <button type="button" @click="printSortReport()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
-      <button type="button" @click="asPdf(() => printSortReport())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
-      <button type="button" @click="exportSortReport()" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
-    </div>
-  </div>
-  <div class="o-page-b">
-    <div x-show="!srep.id" class="o-rep"><p class="o-none">مفيش خلطة مخصصة للفرز. من المخزون ← تعديل الصنف ← علّم «خلطة مخصصة للفرز».</p></div>
-    <template x-if="srep.id"><div class="o-rep">
-      <div class="o-rep-h"><h2 x-text="'كشف فرز ' + ((materialById(srep.id) || {}).Name || '')"></h2><small x-text="(filter.from ? 'من ' + filter.from : 'من البداية') + ' إلى ' + (filter.to || today())"></small></div>
-      <div class="o-kpis">
-        <div class="o-kpi"><small>مشتريات</small><b x-text="qtyT(sortReport.buyQty, sortReport.unit)"></b><em x-text="fmt(sortReport.buyValue) + ' ج'"></em></div>
-        <div class="o-kpi"><small>المستخلص</small><b x-text="fmt(sortReport.exValue) + ' ج'"></b><em x-text="sortReport.exCount + ' عملية'"></em></div>
-        <div class="o-kpi"><small>نسبة الاستخراج</small><b x-text="sortReport.stQty ? sortReport.pct + '%' : '—'"></b><em x-text="sortReport.stQty ? 'هالك ' + sortReport.wastePct + '%' : 'بعد أول تصفية'"></em></div>
-        <div class="o-kpi"><small x-text="sortReport.gain >= 0 ? 'مكسب الفرز' : 'خسارة الفرز'"></small><b :class="sortReport.gain >= 0 ? 'o-green' : 'o-red'" x-text="fmt(Math.abs(sortReport.gain))"></b><em x-text="'مبكر ' + fmt(sortReport.earlyGain) + ' + تصفيات ' + fmt(sortReport.stGain)"></em></div>
-      </div>
-      <p x-show="sortReport.sellQty" class="o-hint" x-text="'بيع خلطة زي ما هي: ' + qtyT(sortReport.sellQty, sortReport.unit) + ' بـ ' + fmt(sortReport.sellValue) + ' ج'"></p>
-      <div class="o-2">
-        <div><h4>الأصناف المستخلصة</h4>
-          <table class="o-rt"><thead><tr><th>الصنف</th><th class="n">الكمية</th><th class="n">القيمة</th></tr></thead><tbody>
-            <template x-for="o in sortReport.outputs" :key="o.id"><tr><td x-text="o.name"></td><td class="n" x-text="qtyT(o.qty, o.unit)"></td><td class="n" x-text="fmt(o.value)"></td></tr></template>
-            <tr x-show="!sortReport.outputs.length"><td colspan="3" class="o-none">مفيش استخلاص في الفترة دي</td></tr>
-          </tbody></table></div>
-        <div><h4>الموقف دلوقتي</h4>
-          <table class="o-rt"><tbody>
-            <tr><td>لسه ما اتصفاش</td><td class="n" x-text="qtyT(sortReport.remQty, sortReport.unit) + ' = ' + fmt(sortReport.remValue)"></td></tr>
-            <tr><td>مستخلص من آخر تصفية</td><td class="n" x-text="qtyT(sortReport.pending.qty, sortReport.unit) + ' = ' + fmt(sortReport.pending.value)"></td></tr>
-            <tr class="tot"><td>لسه ما رجعش</td><td class="n" x-text="fmt(Math.max(sortReport.remValue - sortReport.pending.value + sortReport.pending.gain, 0))"></td></tr>
-          </tbody></table></div>
-      </div>
-      <h4>التصفيات</h4>
-      <div class="o-rtw"><table class="o-rt stk">
-        <thead><tr><th>التاريخ</th><th class="n">اتفرز</th><th class="n">مستخلص</th><th class="n">استخراج</th><th class="n">هالك</th><th class="n">التكلفة</th><th class="n">القيمة</th><th class="n">مكسب / خسارة</th><th class="w1"></th></tr></thead>
-        <tbody>
-          <template x-for="s in sortReport.settlements" :key="s.ID"><tr>
-            <td class="hd1"><b x-text="fmtDate(s.Date)"></b></td>
-            <td class="n" data-l="اتفرز" x-text="qtyT(s.Qty, unitOf(s.Source_ID))"></td><td class="n" data-l="مستخلص" x-text="qtyT(s.Out_Qty, unitOf(s.Source_ID))"></td>
-            <td class="n" data-l="استخراج" x-text="stPct(s) + '%'"></td><td class="n" data-l="هالك" x-text="qtyT(num(s.Qty) - num(s.Out_Qty), unitOf(s.Source_ID)) + ' (' + round(100 - stPct(s)) + '%)'"></td>
-            <td class="n" data-l="التكلفة" x-text="fmt(s.Cost)"></td><td class="n" data-l="القيمة" x-text="fmt(s.Out_Value)"></td>
-            <td class="n" data-l="مكسب / خسارة" :class="num(s.Gain) >= 0 ? 'pos' : 'neg'" x-text="fmt(s.Gain)"></td>
-            <td class="w1 ac"><button type="button" x-show="isAdmin && isLastSettlement(s)" @click="confirmDelete('deleteSettlement', s.ID, 'حذف التصفية؟ الكمية هترجع للخلطة والاستخلاص يرجع مفتوح.')" class="o-ico" title="حذف التصفية" aria-label="حذف التصفية"><i class="fa-solid fa-trash"></i></button></td>
-          </tr></template>
-          <tr x-show="!sortReport.settlements.length"><td colspan="9" class="o-none">مفيش تصفيات في الفترة دي</td></tr>
-        </tbody>
-      </table></div>
-    </div></template>
-  </div>
-</div>
-
 <!-- ===================== الفرز: أي صنف ← نواتج بسعر يدوي + هالك (صفحة نموذج) ===================== -->
 <div x-show="sortF.show && isAdmin" x-cloak class="o-page top srt-box" role="region" :aria-label="sortF.ID ? 'تعديل الفرز' : sortF.fromAdd ? 'تحديد مصدر لإضافة قديمة' : sortF.into ? 'إضافة مخزون لـ ' + ((materialById(sortF.into) || {}).Name || '') : 'فرز صنف'">
   <div class="o-cp">
-    <div class="o-cp-1 pm-head"><button type="button" @click="sortF.show = false" class="o-ico o-back" title="رجوع من غير حفظ" aria-label="رجوع من غير حفظ"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="sortF.show = false" x-text="sortR.show ? 'تقرير الفرز' : backTitle"></button></span><h3 class="last"><b x-text="sortF.ID ? 'تعديل الفرز' : sortF.fromAdd ? 'تحديد مصدر لإضافة قديمة' : sortF.into ? 'إضافة مخزون لـ ' + ((materialById(sortF.into) || {}).Name || '') : 'فرز صنف'"></b></h3></nav></div>
+    <div class="o-cp-1 pm-head"><button type="button" @click="sortF.show = false" class="o-ico o-back" title="رجوع من غير حفظ" aria-label="رجوع من غير حفظ"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="sortF.show = false" x-text="backTitle"></button></span><h3 class="last"><b x-text="sortF.ID ? 'تعديل الفرز' : sortF.fromAdd ? 'تحديد مصدر لإضافة قديمة' : sortF.into ? 'إضافة مخزون لـ ' + ((materialById(sortF.into) || {}).Name || '') : 'فرز صنف'"></b></h3></nav></div>
   </div>
   <div class="o-fbar">
     <button type="button" @click="saveSort()" class="o-btn o-pri srt-save" x-text="sortF.ID ? 'حفظ التعديل' : sortF.fromAdd ? 'حفظ المصدر' : sortF.into ? 'حفظ الإضافة' : 'حفظ الفرز'"></button>
@@ -183,54 +125,6 @@
         </div>
       </div>
       <p x-show="sortPrev.bad" class="o-al r srt-bad"><i class="fa-solid fa-triangle-exclamation"></i><span x-text="sortPrev.bad"></span></p>
-    </div>
-  </div>
-</div>
-
-<!-- ===================== تقرير الفرز ===================== -->
-<div x-show="sortR.show && seeAll" x-cloak class="o-page" role="region" aria-label="تقرير الفرز">
-  <div class="o-cp">
-    <div class="o-cp-1"><button type="button" data-x @click="sortR.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="sortR.show = false" x-text="backTitle"></button></span><span class="last"><b>تقرير الفرز</b></span></nav></div>
-    <div class="o-cp-2"><div class="o-flt">
-      <button type="button" x-show="isAdmin" @click="openSort()" class="o-btn o-pri" title="فرز جديد">فرز جديد</button>
-      <button type="button" @click="sortR.from = ''" class="o-ff" :class="!sortR.from ? 'on' : ''">من البداية</button>
-      <label class="o-ff"><i class="fa-regular fa-calendar"></i><span>من</span><input type="date" x-model="sortR.from"></label><label class="o-ff"><span>إلى</span><input type="date" x-model="sortR.to"></label>
-      <label class="o-ff"><i class="fa-solid fa-boxes-stacked"></i><select x-model="sortR.src" aria-label="الصنف"><option value="">كل الأصناف</option><template x-for="m in sortedMaterials" :key="m.ID"><option :value="m.ID" x-text="m.Name"></option></template></select></label>
-      <label class="o-ff"><i class="fa-solid fa-warehouse"></i><select x-model="sortR.wh" aria-label="المخزن"><option value="">كل المخازن</option><template x-for="w in warehouses" :key="w.ID"><option :value="w.ID" x-text="w.Name"></option></template></select></label>
-    </div></div>
-    <div class="o-cp-3">
-      <button type="button" @click="printSortRep()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
-      <button type="button" @click="asPdf(() => printSortRep())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
-      <button type="button" @click="asXls(() => printSortRep())" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
-    </div>
-  </div>
-  <div class="o-page-b">
-    <div class="o-rep">
-      <div class="o-rep-h"><h2>تقرير الفرز</h2><small x-text="(sortR.from ? 'من ' + sortR.from : 'من البداية') + ' إلى ' + (sortR.to || today())"></small></div>
-      <div class="o-rtw"><table class="o-rt">
-        <thead><tr><th>الصنف / الناتج</th><th class="n">الكمية</th><th class="n">النسبة</th><th class="n o-hmc">متوسط السعر</th><th class="n">القيمة</th></tr></thead>
-        <template x-for="s in sortRepSum" :key="s.id"><tbody class="srt-sum">
-          <tr class="l0"><td><span x-text="s.name"></span> <span class="o-badge" x-text="s.n + ' عملية'"></span></td><td class="n" x-text="qtyT(s.qty, s.unit)"></td><td></td><td class="o-hmc"></td><td class="n" x-text="fmt(s.value)"></td></tr>
-          <template x-for="o in s.outs" :key="o.name"><tr class="l2"><td x-text="o.name"></td><td class="n" x-text="qtyT(o.qty, o.unit)"></td><td class="n" x-text="o.pct === null ? '—' : o.pct + '%'"></td><td class="n o-hmc" x-text="perT(o.price, o.unit)"></td><td class="n" x-text="fmt(o.value)"></td></tr></template>
-          <tr x-show="s.waste" class="l2 bad"><td>هالك</td><td class="n" x-text="qtyT(s.waste, s.unit)"></td><td class="n" x-text="s.wastePct + '%'"></td><td class="o-hmc"></td><td class="n" x-text="fmt(s.wasteCost)"></td></tr>
-        </tbody></template>
-        <tbody x-show="!sortRepSum.length"><tr><td colspan="5" class="o-none">مفيش عمليات فرز في الفترة دي</td></tr></tbody>
-      </table></div>
-      <div x-show="sortRepBatches.length">
-        <h4>العمليات</h4>
-        <table class="o-rt stk">
-          <thead><tr><th>التاريخ</th><th>المخزن</th><th>اتفرز</th><th>طلع منه</th><th class="n">هالك</th><th x-show="isAdmin" class="w1"></th></tr></thead>
-          <tbody>
-            <template x-for="b in sortRepBatches" :key="b.ID"><tr class="srt-op">
-              <td data-l="يوم" x-text="fmtDate(b.Date)"></td><td x-text="whName(b.Warehouse_ID)"></td>
-              <td class="hd"><b x-text="b.raw.Material_Name + ' ' + qtyT(b.raw.Qty, unitOf(b.raw.Material_ID))"></b></td>
-              <td class="hd"><template x-for="o in b.outputs" :key="o.ID"><small x-text="'← ' + o.Material_Name + ' ' + qtyT(o.Qty, unitOf(o.Material_ID)) + ' × ' + perT(sortBatchPrice(o), unitOf(o.Material_ID)) + ' = ' + fmt(o.Value)"></small></template></td>
-              <td class="n neg" :class="b.wasteQty ? '' : 'e'" data-l="هالك" x-text="b.wasteQty ? qtyT(b.wasteQty, unitOf(b.raw.Material_ID)) : ''"></td>
-              <td x-show="isAdmin" class="w1 ac"><span class="o-acts"><button type="button" @click="openSort(null, b)" class="o-ico" title="تعديل" aria-label="تعديل"><i class="fa-solid fa-pen"></i></button><button type="button" @click="confirmDelete('deleteSort', b.ID, 'حذف عملية الفرز؟ الكميات والقيمة هترجع للأصل.')" class="o-ico" title="حذف" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></td>
-            </tr></template>
-          </tbody>
-        </table>
-      </div>
     </div>
   </div>
 </div>

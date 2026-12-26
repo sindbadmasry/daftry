@@ -100,11 +100,7 @@ window.DaftryParts.push(() => ({
       R('ربح الفرز', s.sortGain), R('بضاعة الشركاء', s.partnerGoods), R('إهلاك الأصول', -s.depreciation), R('بيع الأصول', s.assetGain, 'فرق سعر البيع عن القيمة الدفترية'), R('فروق جرد الخزن', s.cashDiff), R('الشطب والخصومات', s.writeOffs)
     ].filter(r => r.k || r.v);
   },
-  agingTot() { const r = this.aging; return [0, 1, 2, 3].map(k => this.round(r.reduce((s, x) => s + x.b[k], 0))).concat(this.round(r.reduce((s, x) => s + x.total, 0))); },
-  get repPreset() {
-    const f = this.filter, t = this.today();
-    return !f.from && !f.to ? 'all' : f.from === t && f.to === t ? 'day' : f.from === this.thisMonth() + '-01' && f.to === t ? 'month' : '';
-  },
+  agingTot(rows) { const r = rows || this.aging; return [0, 1, 2, 3].map(k => this.round(r.reduce((s, x) => s + x.b[k], 0))).concat(this.round(r.reduce((s, x) => s + x.total, 0))); },
 
   /* ---------- الإعدادات: أقسام على الجنب، وبحث في كل الإعدادات ---------- */
   stQ: '', stNow: '', stHold: 0,

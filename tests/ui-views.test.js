@@ -95,7 +95,7 @@ eq('a bar opens its records',[await app(x=>x.vw.type),await V.count(),await face
 await app(x=>x.openAct('sales'));await W();await p.click('.o-sw [data-vt="calendar"]');await W(300);
 await app(x=>{x.vw.cal='2025-02';});await W(300);eq('calendar events',(await TT(p.locator('.o-view .o-cal [data-k]'))).length,2);
 await p.click('.o-sw [data-vt="kanban"]');await W(300);eq('cards',await V.count(),4);await p.click('.o-sw [data-vt="list"]');await W(200);
-await app(x=>x.openAct('salesan',{type:'kanban'}));await W();eq('a view the screen does not have falls back to its own',await app(x=>[x.vw.type,x.vwTypesOf(x.vwA).includes(x.vw.type)]),['graph',true]);await app(x=>x.openAct('sales'));await W();
+await app(x=>x.openAct('salesan',{type:'sheet'}));await W();eq('a view the screen does not have falls back to its own',await app(x=>[x.vwTypesOf(x.vwA).includes('sheet'),x.vw.type,x.vwTypesOf(x.vwA).includes(x.vw.type)]),[false,'graph',true]);await app(x=>x.openAct('sales'));await W();
 await p.click('.o-gear > button');await W();eq('tools menu stays inside the screen',await p.locator('.o-gear .o-dd').evaluate(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth}),true);await p.click('.o-gear > button');await W(80);
 
 // ---------- صفحة السجل ----------

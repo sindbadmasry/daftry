@@ -1,55 +1,6 @@
-<!-- ===================== العربيات والنقل ===================== -->
-<div x-show="veh.show" x-cloak class="o-page" role="region" aria-label="العربيات والنقل">
-  <div class="o-cp">
-    <div class="o-cp-1"><button type="button" data-x @click="veh.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="veh.show = false" x-text="backTitle"></button></span><span class="last"><b>العربيات والنقل</b></span></nav></div>
-    <div class="o-cp-2"><div class="o-flt">
-      <button type="button" x-show="isAdmin && veh.tab === 'list'" @click="newVehicle()" class="o-btn o-pri">عربية جديدة</button>
-      <div class="o-sw veh-tabs" role="group" aria-label="العرض"><button type="button" @click="veh.tab = 'report'; veh.form = null" :aria-pressed="veh.tab === 'report'" :class="veh.tab === 'report' ? 'on' : ''">تقرير النقل</button><button type="button" @click="veh.tab = 'list'" :aria-pressed="veh.tab === 'list'" :class="veh.tab === 'list' ? 'on' : ''">العربيات <b x-text="vehicles.length"></b></button></div>
-      <span x-show="veh.tab === 'report'" class="o-flt"><label class="o-ff"><i class="fa-regular fa-calendar"></i><span>من</span><input type="date" x-model="veh.from"></label><label class="o-ff"><span>إلى</span><input type="date" x-model="veh.to"></label></span>
-    </div></div>
-    <div class="o-cp-3" x-show="veh.tab === 'report'">
-      <button type="button" @click="printVehicles()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
-      <button type="button" @click="asPdf(() => printVehicles())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
-      <button type="button" @click="asXls(() => printVehicles())" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
-    </div>
-  </div>
-  <div class="o-page-b">
-    <template x-if="veh.tab === 'report'"><div class="o-rep">
-      <div class="o-rep-h"><h2>تقرير النقل</h2><small x-text="(veh.from ? 'من ' + veh.from : 'من البداية') + ' إلى ' + (veh.to || today())"></small></div>
-      <table class="o-rt stk veh-t">
-        <thead><tr><th>العربية</th><th class="n">نقلات</th><th class="n">طن</th><th class="n">التكلفة</th><th class="n">الطن بكام</th></tr></thead>
-        <tbody>
-          <template x-for="r in vehicleReport.rows" :key="r.id"><tr>
-            <td class="hd"><b x-text="r.name"></b><small x-text="r.owner === 'شركة' ? 'ملك الشركة' + (r.fuel ? ' · سولار وصيانة ' + fmt(r.fuel) : '') : r.owner === 'خارجي' ? 'خارجية' : ''"></small></td>
-            <td class="n" data-l="نقلات" x-text="r.trips"></td><td class="n" data-l="طن" x-text="qfmt(r.tons)"></td><td class="n" data-l="التكلفة" x-text="fmt(r.cost)"></td>
-            <td class="n" data-l="الطن بكام"><b x-text="r.perTon ? fmt(r.perTon) : '—'"></b><small x-show="r.vsExt !== null" :class="r.vsExt > 0 ? 'neg' : 'pos'" x-text="vehVs(r)"></small></td>
-          </tr></template>
-        </tbody>
-      </table>
-      <p x-show="!vehicleReport.rows.length" class="o-none">مفيش نقلات في الفترة دي</p>
-      <p x-show="vehicleReport.extAvg" class="o-hint" x-text="'متوسط نقل الطن بالعربيات الخارجية: ' + fmt(vehicleReport.extAvg) + ' ج'"></p>
-      <p class="o-hint">التكلفة = أجرة النقل في الفواتير + مصاريف العربية (سولار، سواق، صيانة) اللي اتسجلت عليها. اختار العربية في الفاتورة وفي المصروف عشان تتحسب.</p>
-    </div></template>
-    <template x-if="veh.tab === 'list'"><div class="o-rep">
-      <table class="o-rt stk">
-        <thead><tr><th>العربية</th><th>الملكية</th><th>رقم العربية</th><th>السواق</th><th>الحالة</th><th x-show="isAdmin" class="w1"></th></tr></thead>
-        <tbody>
-          <template x-for="v in vehicles" :key="v.ID"><tr :class="v.Active === 'لا' ? 'off' : ''">
-            <td class="hd1"><b x-text="v.Name"></b></td><td x-text="v.Owner === 'خارجي' ? 'خارجية' + (v.Owner_Party ? ' — ' + v.Owner_Party : '') : 'ملك الشركة'"></td>
-            <td data-l="رقم" :class="v.Plate ? '' : 'e'" x-text="v.Plate || ''"></td><td data-l="السواق" :class="v.Driver ? '' : 'e'" x-text="v.Driver || ''"></td>
-            <td><span class="o-badge" :class="v.Active === 'لا' ? '' : 'ob-g'" x-text="v.Active === 'لا' ? 'متوقفة' : 'شغالة'"></span></td>
-            <td x-show="isAdmin" class="w1 ac"><span class="o-acts"><button type="button" @click="newVehicle(v)" class="o-ico" title="تعديل" aria-label="تعديل"><i class="fa-solid fa-pen"></i></button><button type="button" @click="confirmDelete('deleteVehicle', v.ID, 'حذف ' + v.Name + '؟')" class="o-ico" title="حذف" aria-label="حذف"><i class="fa-solid fa-trash"></i></button></span></td>
-          </tr></template>
-          <tr x-show="!vehicles.length"><td colspan="6" class="o-none">ضيف عربياتك والعربيات الخارجية اللي بتتعامل معاها</td></tr>
-        </tbody>
-      </table>
-    </div></template>
-  </div>
-</div>
-
 <template x-if="veh.show && !!veh.form"><div class="o-dlg-bg" x-init="dlgFx($el, true)">
   <div class="o-dlg veh-form" role="dialog" aria-modal="true" :aria-label="veh.form.ID ? 'تعديل عربية' : 'عربية جديدة'">
-    <header><h3 x-text="veh.form.ID ? 'تعديل عربية' : 'عربية جديدة'"></h3><button type="button" data-x @click="veh.form = null" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <header><h3 x-text="veh.form.ID ? 'تعديل عربية' : 'عربية جديدة'"></h3><button type="button" data-x @click="veh = { show: false, form: null }" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
     <div class="o-dlg-b">
       <div class="o-g">
         <div class="o-fl"><span class="lbl">الملكية</span><div class="o-rd" role="radiogroup" aria-label="الملكية"><button type="button" role="radio" :aria-checked="veh.form.Owner === 'شركة'" @click="veh.form.Owner = 'شركة'" :class="veh.form.Owner === 'شركة' ? 'on' : ''">ملك الشركة</button><button type="button" role="radio" :aria-checked="veh.form.Owner === 'خارجي'" @click="veh.form.Owner = 'خارجي'" :class="veh.form.Owner === 'خارجي' ? 'on' : ''">خارجية</button></div></div>
@@ -62,92 +13,14 @@
     </div>
     <footer>
       <button type="button" @click="saveVehicle()" class="o-btn o-pri veh-save">حفظ</button>
-      <button type="button" @click="veh.form = null" class="o-btn">إلغاء</button>
+      <button type="button" @click="veh = { show: false, form: null }" class="o-btn">إلغاء</button>
     </footer>
   </div>
 </div></template>
 
-<!-- ===================== ربحية العملاء وتقييم الموردين ===================== -->
-<div x-show="prof.show && seeAll" x-cloak class="o-page" role="region" aria-label="العملاء والموردين: مين بيكسّبك">
-  <div class="o-cp">
-    <div class="o-cp-1"><button type="button" data-x @click="prof.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="prof.show = false" x-text="backTitle"></button></span><span class="last"><b>العملاء والموردين: مين بيكسّبك</b></span></nav></div>
-    <div class="o-cp-2"><div class="o-flt">
-      <div class="o-sw prof-tabs" role="group" aria-label="التقرير"><button type="button" @click="prof.tab = 'c'" :aria-pressed="prof.tab === 'c'" :class="prof.tab === 'c' ? 'on' : ''">ربحية العملاء</button><button type="button" @click="prof.tab = 's'" :aria-pressed="prof.tab === 's'" :class="prof.tab === 's' ? 'on' : ''">تقييم الموردين</button></div>
-      <label class="o-ff"><i class="fa-regular fa-calendar"></i><span>من</span><input type="date" x-model="prof.from"></label><label class="o-ff"><span>إلى</span><input type="date" x-model="prof.to"></label>
-      <label class="o-ff"><i class="fa-solid fa-magnifying-glass"></i><input type="search" x-model="prof.q" placeholder="بحث" aria-label="بحث"></label>
-    </div></div>
-    <div class="o-cp-3">
-      <button type="button" @click="printProfit()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
-      <button type="button" @click="asPdf(() => printProfit())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
-      <button type="button" @click="exportProfit()" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
-    </div>
-  </div>
-  <div class="o-page-b">
-    <div class="o-rep">
-      <div class="o-rep-h"><h2 x-text="prof.tab === 'c' ? 'ربحية العملاء' : 'تقييم الموردين'"></h2><small x-text="(prof.from ? 'من ' + prof.from : 'من البداية') + ' إلى ' + (prof.to || today())"></small></div>
-      <template x-if="prof.tab === 'c'"><div>
-        <div class="o-rtw"><table class="o-rt stk prof-t">
-          <thead><tr><th>العميل</th><th class="n">أطنان</th><th class="n">مبيعات</th><th class="n">خصم/معدوم</th><th class="n">صافي الربح</th><th class="n">هامش</th><th class="n">بيسدد بعد</th><th class="n">عليه دلوقتي</th></tr></thead>
-          <tbody><template x-for="r in profitRows" :key="r.name"><tr class="prof-card">
-            <td class="hd1"><b x-text="r.name"></b></td><td class="n" data-l="أطنان" x-text="qfmt(r.tons)"></td><td class="n" data-l="مبيعات" x-text="fmt(r.total)"></td>
-            <td class="n" data-l="خصم/معدوم" :class="r.wo ? 'neg' : 'e zero'" x-text="r.wo ? fmt(r.wo) : '—'"></td>
-            <td class="n" data-l="صافي الربح" :class="r.net < 0 ? 'neg' : 'pos'"><b x-text="fmt(r.net)"></b></td><td class="n" data-l="هامش" :class="r.margin < 3 ? 'neg' : ''" x-text="r.margin + '%'"></td>
-            <td class="n" data-l="بيسدد بعد" x-text="r.days === null ? '—' : r.days + ' يوم'"></td><td class="n" data-l="عليه دلوقتي" :class="r.bal > 0.5 ? '' : 'e zero'" x-text="r.bal > 0.5 ? fmt(r.bal) : '—'"></td>
-          </tr></template></tbody>
-        </table></div>
-        <p class="o-hint">صافي الربح = المبيعات − تكلفتها − الخصم المسموح والديون المعدومة. «بيسدد بعد» = متوسط الأيام من الفاتورة لحد ما فلوسها اتحصلت.</p>
-      </div></template>
-      <template x-if="prof.tab === 's'"><div>
-        <div class="o-rtw"><table class="o-rt stk prof-t">
-          <thead><tr><th>المورد</th><th class="n">أطنان</th><th class="n">مشتريات</th><th class="n">متوسط الطن</th><th class="n">مقارنة بالباقيين</th><th class="n">شوائب</th><th class="n">نقل الطن</th><th class="n">بندفع له بعد</th></tr></thead>
-          <tbody><template x-for="r in profitRows" :key="r.name"><tr class="prof-card">
-            <td class="hd1"><b x-text="r.name"></b></td><td class="n" data-l="أطنان" x-text="qfmt(r.tons)"></td><td class="n" data-l="مشتريات"><b x-text="fmt(r.total)"></b></td><td class="n" data-l="متوسط الطن" x-text="r.perTon ? fmt(r.perTon) : '—'"></td>
-            <td class="n" data-l="مقارنة بالباقيين" :class="r.idx > 0 ? 'neg' : 'pos'" x-text="profIdx(r)"></td>
-            <td class="n" data-l="شوائب" :class="r.impurity > 3 ? 'neg' : ''" x-text="r.impurity + '%'"></td><td class="n" data-l="نقل الطن" :class="r.trTon ? '' : 'e zero'" x-text="r.trTon ? fmt(r.trTon) : '—'"></td><td class="n" data-l="بندفع له بعد" x-text="r.days === null ? '—' : r.days + ' يوم'"></td>
-          </tr></template></tbody>
-        </table></div>
-        <p class="o-hint">«مقارنة بالباقيين» = سعره قصاد متوسط سعر نفس الأصناف عند كل الموردين في الفترة. «شوائب» = خصم الوزن من بضاعته. مورد أرخص بشوائب أكتر ممكن يطلع أغلى في الحقيقة.</p>
-      </div></template>
-      <p x-show="!profitRows.length" class="o-none">مفيش فواتير في الفترة دي</p>
-    </div>
-  </div>
-</div>
-
-<!-- ===================== ميزانية المصروفات ===================== -->
-<div x-show="bud.show && seeAll" x-cloak class="o-page" role="region" aria-label="ميزانية المصروفات">
-  <div class="o-cp">
-    <div class="o-cp-1"><button type="button" data-x @click="bud.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="bud.show = false" x-text="backTitle"></button></span><span class="last"><b>ميزانية المصروفات</b></span></nav></div>
-    <div class="o-cp-2"><div class="o-flt">
-      <button type="button" x-show="isAdmin" @click="editBudgets()" class="o-btn o-pri">تعديل الميزانية</button>
-      <label class="o-ff"><i class="fa-regular fa-calendar"></i><span>الشهر</span><input type="month" x-model="bud.month"></label>
-    </div></div>
-    <div class="o-cp-3">
-      <button type="button" @click="printBudgets()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
-      <button type="button" @click="asPdf(() => printBudgets())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
-      <button type="button" @click="asXls(() => printBudgets())" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
-    </div>
-  </div>
-  <div class="o-page-b">
-    <div class="o-rep">
-      <div class="o-rep-h"><h2>ميزانية المصروفات</h2><small x-text="'شهر ' + bud.month"></small></div>
-      <table class="o-rt stk bud-t">
-        <thead><tr><th>البند</th><th class="n">اتصرف</th><th class="n">الميزانية</th><th>نسبة الصرف</th><th>الموقف</th></tr></thead>
-        <tbody>
-          <template x-for="r in (bud.show ? budgetRows(bud.month) : [])" :key="r.cat"><tr class="bud-row">
-            <td class="hd1"><b x-text="r.cat"></b></td><td class="n" data-l="اتصرف" x-text="fmt(r.spent)"></td><td class="n" data-l="الميزانية" :class="r.budget ? '' : 'e zero'" x-text="r.budget ? fmt(r.budget) : '—'"></td>
-            <td class="hd" :class="r.budget ? '' : 'e'"><span x-show="r.budget" class="o-prog" :class="r.pct >= 100 ? 'r' : r.pct >= 80 ? 'a' : ''"><span><i :style="{ width: Math.min(r.pct, 100) + '%' }"></i></span><b x-text="r.pct + '%'"></b></span></td>
-            <td class="hd" :class="r.pct >= 100 ? 'neg' : ''" x-text="budgetText(r)"></td>
-          </tr></template>
-          <tr x-show="bud.show && !budgetRows(bud.month).length"><td colspan="5" class="o-none">مفيش مصروفات ولا ميزانية للشهر ده</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-</div>
-
 <template x-if="bud.show && seeAll && !!bud.edit"><div class="o-dlg-bg" x-init="dlgFx($el, true)">
   <div class="o-dlg" role="dialog" aria-modal="true" aria-label="تعديل الميزانية">
-    <header><h3>تعديل الميزانية</h3><button type="button" data-x @click="bud.edit = null" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
+    <header><h3>تعديل الميزانية</h3><button type="button" data-x @click="bud.edit = null; bud.show = false" class="o-ico" title="إغلاق" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></header>
     <div class="o-dlg-b">
       <p class="o-hint">اكتب أقصى مبلغ في الشهر لكل بند. فاضي = من غير ميزانية.</p>
       <div class="o-one" style="--cols: minmax(0, 1.5fr) minmax(0, 1fr) 30px">
@@ -162,44 +35,7 @@
     </div>
     <footer>
       <button type="button" @click="saveBudgets()" class="o-btn o-pri bud-save">حفظ</button>
-      <button type="button" @click="bud.edit = null" class="o-btn">إلغاء</button>
+      <button type="button" @click="bud.edit = null; bud.show = false" class="o-btn">إلغاء</button>
     </footer>
   </div>
 </div></template>
-
-<!-- ===================== إقرار القيمة المضافة ===================== -->
-<div x-show="taxR.show && seeAll" x-cloak class="o-page" role="region" aria-label="إقرار القيمة المضافة">
-  <div class="o-cp">
-    <div class="o-cp-1"><button type="button" data-x @click="taxR.show = false" class="o-ico o-back" title="رجوع" aria-label="رجوع"><i class="fa-solid fa-arrow-right"></i></button><nav class="o-bc" aria-label="المسار"><span><button type="button" @click="taxR.show = false" x-text="backTitle"></button></span><span class="last"><b>إقرار القيمة المضافة</b></span></nav></div>
-    <div class="o-cp-2"><div class="o-flt"><label class="o-ff"><i class="fa-regular fa-calendar"></i><span>من</span><input type="date" x-model="taxR.from"></label><label class="o-ff"><span>إلى</span><input type="date" x-model="taxR.to"></label></div></div>
-    <div class="o-cp-3">
-      <button type="button" @click="printTaxReport()" class="o-btn" title="طباعة"><i class="fa-solid fa-print"></i><span class="o-hm">طباعة</span></button>
-      <button type="button" @click="asPdf(() => printTaxReport())" class="o-btn" title="مشاركة PDF"><i class="fa-solid fa-file-pdf"></i><span class="o-hm">PDF</span></button>
-      <button type="button" @click="exportTaxReport()" class="o-btn" title="تصدير Excel"><i class="fa-solid fa-file-excel"></i><span class="o-hm">Excel</span></button>
-    </div>
-  </div>
-  <div class="o-page-b">
-    <div class="o-rep">
-      <div class="o-rep-h"><h2>إقرار القيمة المضافة</h2><small x-text="(taxR.from ? 'من ' + taxR.from : 'من البداية') + ' إلى ' + (taxR.to || today())"></small></div>
-      <table class="o-rt tax-t">
-        <thead><tr><th>البيان</th><th class="n">القيمة</th><th class="n">الضريبة</th></tr></thead>
-        <tbody>
-          <tr><td>ضريبة المبيعات</td><td class="n" x-text="fmt(taxReport.outBase)"></td><td class="n" x-text="fmt(taxReport.out)"></td></tr>
-          <tr><td>(−) ضريبة المشتريات</td><td class="n" x-text="fmt(taxReport.inpBase)"></td><td class="n" x-text="fmt(taxReport.inp)"></td></tr>
-          <tr class="tot big"><td colspan="2" x-text="taxReport.net >= 0 ? 'المطلوب توريده عن الفترة' : 'رصيد دائن لصالح الشركة'"></td><td class="n" x-text="fmt(Math.abs(taxReport.net))"></td></tr>
-          <tr><td colspan="2">اللي اتورد للمصلحة في الفترة</td><td class="n" x-text="fmt(taxReport.paidAuth)"></td></tr>
-          <tr class="l1"><td colspan="2">على الشركة للمصلحة دلوقتي (كل الفترات)</td><td class="n"><b x-text="fmt(taxReport.bal)"></b></td></tr>
-        </tbody>
-      </table>
-      <p class="o-hint">التوريد: سند صرف لـ «مصلحة الضرائب». الأرقام دي للمراجعة؛ الإقرار الرسمي بيتقدم على بوابة المصلحة.</p>
-      <h4>الفواتير</h4>
-      <table class="o-rt">
-        <thead><tr><th>التاريخ</th><th>الطرف</th><th class="n">القيمة</th><th class="n">الضريبة</th></tr></thead>
-        <tbody>
-          <template x-for="t in taxReport.rows" :key="t.ID"><tr><td x-text="dateKey(t.Date)"></td><td><b x-text="t.Party"></b><small x-text="t.Kind"></small></td><td class="n" x-text="fmt(t.Base)"></td><td class="n" x-text="fmt(t.Amount)"></td></tr></template>
-          <tr x-show="!taxReport.rows.length"><td colspan="4" class="o-none">مفيش فواتير ضريبية في الفترة دي</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-</div>
