@@ -158,7 +158,7 @@ window.DaftryParts.push(() => ({
     setLinePrice(l, base) { l.Unit_Price = this.rnd(base * this.priceShowFactor(l), 4); },
     qtyNice(m, base, l) {
       if (l && l.Pack_Name) return this.fmt(this.lineUnits(l)) + ' ' + l.Pack_Name;
-      if (this.isKgMat(m)) return this.fmt(this.rnd(base / 1000, 3)) + ' طن';
+      if (this.isKgMat(m)) return this.qfmt(base / 1000) + ' طن';
       return this.fmt(base) + ' ' + (m ? m.Unit : '');
     },
     lineHintRef(l) {
@@ -190,7 +190,7 @@ window.DaftryParts.push(() => ({
       const t = this.lineTyped(l);
       if (!(t >= 1000)) return null;
       return { lvl: 'err', ack: true, qty: true, t: 'الوزن ' + this.fmt(t) + ' طن (يعني ' + this.fmt(this.round(t * 1000)) + ' كيلو) — ده كتير جداً. قصدك ' + this.fmt(t) + ' كيلو = ' + this.fmt(this.rnd(t / 1000, 3)) + ' طن؟',
-        fix: { label: 'أيوه، يبقى ' + this.fmt(this.rnd(t / 1000, 3)) + ' طن', fn: () => { ['Qty', 'Gross', 'Tare'].forEach(k => { if (l[k] !== '' && l[k] != null) l[k] = this.rnd(this.num(l[k]) / 1000, 6); }); } } };
+        fix: { label: 'أيوه، يبقى ' + this.qfmt(t / 1000) + ' طن', fn: () => { ['Qty', 'Gross', 'Tare'].forEach(k => { if (l[k] !== '' && l[k] != null) l[k] = this.rnd(this.num(l[k]) / 1000, 6); }); } } };
     },
     lineIssues(l) {
       const out = [], m = this.lineMat(l);

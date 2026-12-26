@@ -63,7 +63,6 @@ window.DaftryParts.push(() => ({
     return { f: 1, u };
   },
   /* الكمية بـ3 أرقام عشرية (الطن) */
-  qfmt(v) { return QTY_FMT.format(this.num(v)); },
   jardLine(t) { const c = this.jardConv(this.unitOf(t.Material_ID)); return { qty: r3(this.num(t.Qty) * c.f), price: this.round(this.num(t.Unit_Price) / c.f), unit: c.u }; },
   get jard() {
     const { name, from, to } = this.jrd;

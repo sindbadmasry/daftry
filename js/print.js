@@ -285,8 +285,8 @@ window.DaftryParts.push(() => ({
       this.printHtml('كشف جرد ' + (this.stockWh ? this.whName(this.stockWh) : 'المخازن'), whs.map(wh => this.docHtml({
         title: 'كشف جرد', no: this.whName(wh), info: [['تاريخ الجرد', this.today()], ['التصنيف', this.stockCat], ['عدد الأصناف', mats.length]],
         tables: [{ head: ['#', 'الصنف', 'الرصيد الدفتري', 'الجرد الفعلي', 'الفرق', 'ملاحظات'], cls: ['x', 'r', 'n', 'blank', 'blank', 'blank'], rows: mats.map((m, i) => {
-          const q = this.stockIn(m.ID, wh), pk = this.packs(m)[0], packTxt = pk && this.num(pk.Factor) > 0 ? this.fmt(Math.floor(q / this.num(pk.Factor) * 100) / 100) + ' ' + e(pk.Name) : '';
-          return [i + 1, { html: `<b>${e(m.Name)}</b>${m.Category ? `<br><small>${e(m.Category)}</small>` : ''}` }, { html: `<b>${this.fmt(q)}</b> ${e(m.Unit)}${packTxt ? `<br><small>${packTxt}</small>` : ''}` }, '', '', ''];
+          const q = this.stockIn(m.ID, wh), packTxt = e(this.packText(m, q));
+          return [i + 1, { html: `<b>${e(m.Name)}</b>${m.Category ? `<br><small>${e(m.Category)}</small>` : ''}` }, { html: `<b>${this.qfmt(q)}</b> ${e(m.Unit)}${packTxt ? `<br><small>${packTxt}</small>` : ''}` }, '', '', ''];
         }) }], sign: ['القائم بالجرد', 'المراجع', 'المدير']
       })).join('<div class="pd-br"></div>'));
     },
@@ -302,8 +302,8 @@ window.DaftryParts.push(() => ({
           cls: ['x', 'r'].concat(hasScale ? ['n', 'n'] : [], ['n', 'n'], hasDisc ? ['r'] : [], ['n']),
           rows: inv.lines.map((l, i) => {
             const bu = this.unitOf(l.Material_ID), unit = l.Pack_Name || this.unitT(bu), tk = !l.Pack_Name && this.kgU(bu);
-            return [i + 1, l.Material_Name].concat(hasScale ? [l.Gross ? this.numT(l.Gross, bu) : '', l.Gross ? this.numT(l.Tare, bu) : ''] : [],
-              [l.Pack_Name ? { html: `${this.fmt(l.Pack_Qty)} ${e(l.Pack_Name)}<br><small>(${e(this.qtyT(l.Qty, bu))})</small>` } : this.qtyT(l.Qty, bu), this.fmt(tk ? this.rnd(this.num(l.Unit_Price) * 1000, 2) : l.Unit_Price) + ' / ' + unit],
+            return [i + 1, l.Material_Name].concat(hasScale ? [l.Gross ? this.qfmt(this.numT(l.Gross, bu)) : '', l.Gross ? this.qfmt(this.numT(l.Tare, bu)) : ''] : [],
+              [l.Pack_Name && !this.isTonPack(l.Pack_Name, l.Pack_Factor, bu) ? { html: `${this.fmt(l.Pack_Qty)} ${e(l.Pack_Name)}<br><small>(${e(this.qtyT(l.Qty, bu))})</small>` } : this.qtyT(l.Qty, bu), this.fmt(tk ? this.rnd(this.num(l.Unit_Price) * 1000, 2) : l.Unit_Price) + ' / ' + unit],
               hasDisc ? [this.discText(l)] : [], [this.num(l.Total)]);
           }) }],
         tot: [['الإجمالي', this.fmt(inv.Total) + ' ج', 't'], ['المدفوع', this.fmt(inv.Paid) + ' ج'], rest > 0.001 && ['المتبقي', this.fmt(rest) + ' ج', 's']],
@@ -317,7 +317,7 @@ window.DaftryParts.push(() => ({
         cls: 'pd-tk', title: 'تذكرة ميزان', no: inv.ID, party: this.docParty(inv.Type === 'شراء' ? 'المورد' : 'العميل', inv.Party),
         info: [['التاريخ', this.fmtDate(inv.Date, true)], ['رقم العربية', inv.Truck_No || '..........'], ['السواق', inv.Driver || '..........']],
         tables: [{ head: ['الصنف', 'القائم', 'الفارغ', 'الصافي'], cls: ['r', 'n', 'n', 'n'],
-          rows: inv.lines.map(l => { const u = this.unitOf(l.Material_ID); return [l.Material_Name, l.Gross ? this.numT(l.Gross, u) : '—', l.Gross ? this.numT(l.Tare, u) : '—', this.qtyT(l.Qty, u)]; })
+          rows: inv.lines.map(l => { const u = this.unitOf(l.Material_ID); return [l.Material_Name, l.Gross ? this.qfmt(this.numT(l.Gross, u)) : '—', l.Gross ? this.qfmt(this.numT(l.Tare, u)) : '—', this.qtyT(l.Qty, u)]; })
             .concat([{ k: 't', c: [{ t: 'إجمالي الصافي', s: 3 }, allKg ? this.qtyT(sum, 'كجم') : this.fmt(sum)] }]) }],
         sign: ['الوزّان', 'السواق']
       }));

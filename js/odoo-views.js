@@ -192,7 +192,7 @@ window.DaftryParts.push(() => ({
       case 'money': return Number(v) || F.zero ? x.c.fmt(v) : '';
       case 'num': return v === '' || v === null || v === undefined ? '' : x.c.fmt(v);
       case 'pct': return v === '' || v === null || v === undefined ? '' : x.c.fmt(v) + '%';
-      case 'qty': { const o = v || {}; return o.v === '' || o.v === undefined ? '' : x.c.fmt(x.c.numT(o.v, o.u)) + ' ' + x.c.unitT(o.u); }
+      case 'qty': { const o = v || {}; return o.v === '' || o.v === undefined ? '' : x.c.qfmt(x.c.numT(o.v, o.u)) + ' ' + x.c.unitT(o.u); }
       case 'price': { const o = v || {}; return Number(o.v) ? x.c.fmt(x.c.kgU(o.u) ? x.c.rnd(x.c.num(o.v) * 1000, 2) : o.v) : ''; }
       case 'date': return x.c.fmtDate(v);
       case 'datetime': return x.c.fmtDate(v, true);
@@ -301,7 +301,7 @@ window.DaftryParts.push(() => ({
     const u = {};
     rows.forEach(x => { const o = F.v(x.r, x.c) || {}; if (Number(o.v)) { const un = this.unitT(o.u) || ''; u[un] = (u[un] || 0) + this.numT(o.v, o.u); } });
     const ks = Object.keys(u);
-    return ks.length ? ks.slice(0, 2).map(k => this.fmt(this.rnd(u[k], 3)) + ' ' + k).join(' + ') + (ks.length > 2 ? ' …' : '') : '';
+    return ks.length ? ks.slice(0, 2).map(k => this.qfmt(u[k]) + ' ' + k).join(' + ') + (ks.length > 2 ? ' …' : '') : '';
   },
 
   vwCard(M, x, v, multi) {
@@ -313,7 +313,7 @@ window.DaftryParts.push(() => ({
       + (this.vwHasActs(x, M) ? '<button type="button" class="ib ib-k rm-btn" data-keb title="اختيارات تانية">' + DO.ic('fa-ellipsis-vertical') + '</button>' : '') + '</div>'
       + (k.lines && k.lines.length ? '<div class="o-card-l">' + k.lines.filter(Boolean).map(l => Array.isArray(l) ? '<p><span>' + e(l[0]) + '</span><b class="' + (l[2] || '') + '">' + e(l[1]) + '</b></p>' : '<p>' + e(l) + '</p>').join('') + '</div>' : '')
       + (k.html || '')
-      + '<div class="o-card-f">' + (multi ? '<span class="co-tag"><i style="background:' + this.coColor(x.c.company) + '"></i>' + e(x.c.company.name) + '</span>' : '') + (k.b || []).filter(b => b && b[0]).map(b => DO.badge(b[0], b[1])).join('') + '<span class="flex-1"></span>' + (k.v !== undefined && k.v !== '' ? '<b class="o-card-v ' + (k.vc || '') + '">' + e(k.v) + '</b>' : '') + '</div>'
+      + '<div class="o-card-f">' + (multi ? '<span class="co-tag"><i style="background:' + this.coColor(x.c.company) + '"></i>' + e(x.c.company.name) + '</span>' : '') + (k.b || []).filter(b => b && b[0]).map(b => DO.badge(b[0], b[1])).join('') + '<span class="flex-1"></span>' + (k.v !== undefined && k.v !== '' ? (k.vl ? '<small class="o-card-vl">' + e(k.vl) + '</small>' : '') + '<b class="o-card-v ' + (k.vc || '') + '">' + e(k.v) + '</b>' : '') + '</div>'
       + (quick.length ? '<div class="o-card-a">' + quick.map(a => '<button type="button" data-act="' + a.id + '">' + DO.ic(a.i, a.ic || '') + ' ' + e(a.s || a.l) + '</button>').join('') + '</div>' : '')
       + '</div>';
   },
@@ -335,6 +335,8 @@ window.DaftryParts.push(() => ({
   vwMeasures(M, cos) { return Object.keys(M.fields).filter(k => M.fields[k].sum && this.vwFieldOk(M.fields[k], cos || this.vwCos())); },
   vwMeasure(v, D) { const l = this.vwMeasures(D.M, D.cos); return v.ms === '__n' || (v.ms && l.includes(v.ms)) ? v.ms : (D.A.ms && l.includes(D.A.ms) ? D.A.ms : l.find(k => D.M.fields[k].t === 'money') || l[0] || '__n'); },
   vwMName(M, k) { return k === '__n' ? 'العدد' : M.fields[k].l; },
+  /* كمية خانة في الجدول المحوري: رقم لو كلها بالطن، ولو فيه وحدات تانية (قطعة، متر) كل وحدة لوحدها */
+  vwQty(F, rows) { return this.vwSum(F, rows).replace(/^(-?[\d,.]+) طن$/, '$1'); },
   /* قيمة المقياس: الكميات بالطن */
   vwAgg(M, k, rows) {
     if (k === '__n') return rows.length;
@@ -362,7 +364,7 @@ window.DaftryParts.push(() => ({
     const C = this.vwPivotCfg(v, D), T = DO.tree(raw, M, rows, C.rows, 0) || [], CT = C.cols.length ? DO.tree(raw, M, rows, C.cols.slice(0, 1), 0) : [];
     const cg = C.cols[0]; if (cg && /:/.test(cg)) CT.reverse();
     const cut = CT.slice(0, 24), inCol = (rs, k) => rs.filter(x => DO.groupKeys(raw, M, cg, x).some(b => String(b.k) === String(k)));
-    const cell = (rs, bold) => C.ms.map(m => { const a = rs.length ? this.vwAgg(M, m, rs) : 0; return '<td class="n' + (bold ? ' tot' : '') + (a < 0 ? ' neg' : '') + '">' + (rs.length && a ? e(this.fmt(a)) : '') + '</td>'; }).join('');
+    const cell = (rs, bold) => C.ms.map(m => { const a = rs.length ? this.vwAgg(M, m, rs) : 0; return '<td class="n' + (bold ? ' tot' : '') + (a < 0 ? ' neg' : '') + '">' + (rs.length && a ? e((M.fields[m] || {}).t === 'qty' ? this.vwQty(M.fields[m], rs) : this.fmt(a)) : '') + '</td>'; }).join('');
     const line = (rs, bold) => cut.map(c => cell(inCol(rs, c.k), bold)).join('') + cell(rs, true);
     let body = '<tr class="o-pt"><th data-pv="root">' + DO.ic(v.open['p-'] ? 'fa-square-plus' : 'fa-square-minus') + 'الإجمالي</th>' + line(rows, true) + '</tr>';
     const walk = (list, path, depth) => list.forEach(n => {
@@ -541,7 +543,8 @@ window.DaftryParts.push(() => ({
   vwPivotExport() {
     const v = Alpine.raw(this.rawApp().nav[this.nav.length - 1]), D = DO.last, C = this.vwPivotCfg(v, D), M = D.M, raw = this.rawApp();
     const T = DO.tree(raw, M, D.rows, C.rows, 0) || [], CT = C.cols.length ? DO.tree(raw, M, D.rows, C.cols.slice(0, 1), 0) : [], out = [];
-    const line = (names, rs) => names.concat(CT.flatMap(c => C.ms.map(m => this.vwAgg(M, m, rs.filter(x => DO.groupKeys(raw, M, C.cols[0], x).some(b => String(b.k) === String(c.k)))))), C.ms.map(m => this.vwAgg(M, m, rs)));
+    const agg = (m, rs) => { const F = M.fields[m], t = F && F.t === 'qty' ? this.vwQty(F, rs) : ''; return / \+ /.test(t) ? t : this.vwAgg(M, m, rs); }; // وحدات مختلفة = نص «طن + قطعة»
+    const line = (names, rs) => names.concat(CT.flatMap(c => C.ms.map(m => agg(m, rs.filter(x => DO.groupKeys(raw, M, C.cols[0], x).some(b => String(b.k) === String(c.k)))))), C.ms.map(m => agg(m, rs)));
     const walk = (list, names) => list.forEach(n => { const nm = names.concat([n.l]); if (n.sub) walk(n.sub, nm); else out.push(line(nm.concat(Array(C.rows.length - nm.length).fill('')), n.rows)); });
     walk(T, []); out.push(line(['الإجمالي'].concat(Array(C.rows.length - 1).fill('')), D.rows));
     const head = C.rows.map(g => this.vwGName(M, g)).concat(CT.flatMap(c => C.ms.map(m => c.l + (C.ms.length > 1 ? ' — ' + this.vwMName(M, m) : ''))), C.ms.map(m => 'الإجمالي' + (C.ms.length > 1 ? ' — ' + this.vwMName(M, m) : '')));

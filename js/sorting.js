@@ -44,7 +44,7 @@ window.DaftryParts.push(() => ({
     sortKgU(u) { return this.convQty(1, u, 'كجم') === 1; },
     sortK(u) { return this.sortF.ton && this.sortKgU(u) ? 1000 : 1; },
     sortU(u) { return this.sortK(u) === 1000 ? 'طن' : (u || ''); },
-    sortQ(v, u) { return this.fmt(this.rnd(this.num(v) / this.sortK(u), 3)) + ' ' + this.sortU(u); },
+    sortQ(v, u) { return this.qfmt(this.num(v) / this.sortK(u)) + ' ' + this.sortU(u); },
     sortPer(v, u) { return this.fmt(this.rnd(this.num(v) * this.sortK(u), 4)) + ' لل' + this.sortU(u); },
     setSortTon(on, remember = true) {
       const f = this.sortF;

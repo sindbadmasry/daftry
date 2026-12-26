@@ -41,7 +41,7 @@ window.DaftryParts.push(() => ({
       if (!vid && e.Ref_ID) { const i = this.invoices.find(x => x.ID === e.Ref_ID); vid = i ? String((i.lines[0] || {}).Vehicle_ID || '') : ''; if (vid === 'SUP') vid = ''; }
       const r = row(vid); r.cost += this.num(e.Amount); if (!e.Ref_ID) r.fuel += this.num(e.Amount);
     });
-    const rows = Object.values(R).map(r => ({ ...r, tons: this.round(r.kg / 1000, 3), cost: this.round(r.cost), perTon: r.kg > 0 ? this.round(r.cost / (r.kg / 1000)) : 0 }));
+    const rows = Object.values(R).map(r => ({ ...r, tons: this.rnd(r.kg / 1000, 3), cost: this.round(r.cost), perTon: r.kg > 0 ? this.round(r.cost / (r.kg / 1000)) : 0 }));
     const ext = rows.filter(r => r.owner === 'خارجي' && r.kg > 0), extT = ext.reduce((s, r) => s + r.kg, 0), extAvg = extT ? ext.reduce((s, r) => s + r.cost, 0) / (extT / 1000) : 0;
     rows.forEach(r => { r.vsExt = r.owner === 'شركة' && extAvg && r.perTon ? this.round(r.perTon - extAvg) : null; });
     return { rows: rows.sort((a, b) => b.kg - a.kg), extAvg: this.round(extAvg) };
@@ -52,7 +52,7 @@ window.DaftryParts.push(() => ({
     this.printHtml('تقرير النقل', this.docHtml({
       title: 'تقرير النقل', info: [['الفترة', this.docRange(this.veh.from, this.veh.to)], ['متوسط الطن بالخارجي', V.extAvg && this.fmt(V.extAvg) + ' ج']],
       tables: [{ none: 'مفيش نقلات في الفترة دي', head: ['العربية', 'الملكية', 'نقلات', 'طن', 'التكلفة', 'الطن بكام', 'المقارنة'], cls: ['r', 'r', 'n', 'n', 'n', 'n', 'r'],
-        rows: R.map(r => [r.name, r.owner === 'شركة' ? 'ملك الشركة' : r.owner === 'خارجي' ? 'خارجية' : '', r.trips, r.tons, r.cost, r.perTon || '—', this.vehVs(r)]).concat(R.length ? [{ k: 't', c: [{ t: 'الإجمالي', s: 2 }, S('trips'), S('tons'), S('cost'), { t: '', s: 2 }] }] : []) }],
+        rows: R.map(r => [r.name, r.owner === 'شركة' ? 'ملك الشركة' : r.owner === 'خارجي' ? 'خارجية' : '', r.trips, this.qfmt(r.tons), r.cost, r.perTon || '—', this.vehVs(r)]).concat(R.length ? [{ k: 't', c: [{ t: 'الإجمالي', s: 2 }, S('trips'), this.qfmt(R.reduce((s, r) => s + r.tons, 0)), S('cost'), { t: '', s: 2 }] }] : []) }],
       notes: ['التكلفة = أجرة النقل في الفواتير + مصاريف العربية (سولار، سواق، صيانة) اللي اتسجلت عليها.']
     }));
   },
@@ -94,21 +94,21 @@ window.DaftryParts.push(() => ({
       const gross = this.round(r.total - r.cost), net = this.round(gross - r.wo);
       let idx = null;
       if (!sale) { let base = 0, paid = 0; Object.entries(r.mats).forEach(([id, m]) => { if (avg[id] && avg[id].kg) { base += m.kg * avg[id].v / avg[id].kg; paid += m.v; } }); idx = base ? this.round((paid / base - 1) * 100, 1) : null; }
-      return { ...r, total: this.round(r.total), cost: this.round(r.cost), gross, net, margin: r.total ? this.round(net / r.total * 100, 1) : 0, tons: this.round(r.kg / 1000, 3),
+      return { ...r, total: this.round(r.total), cost: this.round(r.cost), gross, net, margin: r.total ? this.round(net / r.total * 100, 1) : 0, tons: this.rnd(r.kg / 1000, 3),
         perTon: r.kg ? this.round(r.total / (r.kg / 1000)) : 0, idx, impurity: r.kg + r.discKg ? this.round(r.discKg / (r.kg + r.discKg) * 100, 1) : 0,
         trTon: r.kg ? this.round(r.tr / (r.kg / 1000)) : 0, days: this.payDays(r.name, sale ? 'c' : 's'), bal: this.round(this.partyBalance(r.name)) };
     }).filter(r => !this.prof.q || r.name.includes(this.prof.q)).sort((a, b) => sale ? b.net - a.net : b.total - a.total);
   },
   printProfit() {
     const sale = this.prof.tab === 'c', R = this.profitRows, title = sale ? 'ربحية العملاء' : 'تقييم الموردين';
-    const S = k => this.round(R.reduce((s, r) => s + this.num(r[k]), 0)), days = v => v === null ? '—' : v + ' يوم', T = S('total');
-    const total = !R.length ? [] : [{ k: 't', c: sale ? ['الإجمالي', S('tons'), T, S('wo') || '—', S('net'), (T ? this.round(S('net') / T * 100, 1) : 0) + '%', '', S('bal')] : ['الإجمالي', S('tons'), T, { t: '', s: 5 }] }];
+    const S = k => this.round(R.reduce((s, r) => s + this.num(r[k]), 0)), days = v => v === null ? '—' : v + ' يوم', T = S('total'), tons = this.qfmt(R.reduce((s, r) => s + r.tons, 0));
+    const total = !R.length ? [] : [{ k: 't', c: sale ? ['الإجمالي', tons, T, S('wo') || '—', S('net'), (T ? this.round(S('net') / T * 100, 1) : 0) + '%', '', S('bal')] : ['الإجمالي', tons, T, { t: '', s: 5 }] }];
     this.printHtml(title, this.docHtml({
       title, info: [['الفترة', this.docRange(this.prof.from, this.prof.to)], ['بحث عن', this.prof.q], [sale ? 'عدد العملاء' : 'عدد الموردين', R.length]],
       tables: [Object.assign({ none: 'مفيش فواتير في الفترة دي' }, sale ? { head: ['العميل', 'أطنان', 'مبيعات', 'خصم/معدوم', 'صافي الربح', 'هامش', 'بيسدد بعد', 'رصيده'], cls: ['r', 'n', 'n', 'n', 'n', 'n', 'n', 'n'],
-        rows: R.map(r => [r.name, r.tons, r.total, r.wo || '—', r.net, r.margin + '%', days(r.days), r.bal || '—']).concat(total) }
+        rows: R.map(r => [r.name, this.qfmt(r.tons), r.total, r.wo || '—', r.net, r.margin + '%', days(r.days), r.bal || '—']).concat(total) }
         : { head: ['المورد', 'أطنان', 'مشتريات', 'متوسط الطن', 'مقارنة بالباقيين', 'شوائب', 'نقل الطن', 'بندفع له بعد'], cls: ['r', 'n', 'n', 'n', 'n', 'n', 'n', 'n'],
-          rows: R.map(r => [r.name, r.tons, r.total, r.perTon || '—', this.profIdx(r), r.impurity + '%', r.trTon || '—', days(r.days)]).concat(total) })],
+          rows: R.map(r => [r.name, this.qfmt(r.tons), r.total, r.perTon || '—', this.profIdx(r), r.impurity + '%', r.trTon || '—', days(r.days)]).concat(total) })],
       notes: [sale ? 'صافي الربح = المبيعات − تكلفتها − الخصم المسموح والديون المعدومة. «بيسدد بعد» = متوسط الأيام من الفاتورة لحد ما فلوسها اتحصلت.' : '«مقارنة بالباقيين» = سعره قصاد متوسط سعر نفس الأصناف عند كل الموردين في الفترة. «شوائب» = خصم الوزن من بضاعته.']
     }));
   },

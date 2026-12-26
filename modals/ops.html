@@ -21,7 +21,7 @@
         <tbody>
           <template x-for="r in vehicleReport.rows" :key="r.id"><tr>
             <td class="hd"><b x-text="r.name"></b><small x-text="r.owner === 'شركة' ? 'ملك الشركة' + (r.fuel ? ' · سولار وصيانة ' + fmt(r.fuel) : '') : r.owner === 'خارجي' ? 'خارجية' : ''"></small></td>
-            <td class="n" data-l="نقلات" x-text="r.trips"></td><td class="n" data-l="طن" x-text="fmt(r.tons)"></td><td class="n" data-l="التكلفة" x-text="fmt(r.cost)"></td>
+            <td class="n" data-l="نقلات" x-text="r.trips"></td><td class="n" data-l="طن" x-text="qfmt(r.tons)"></td><td class="n" data-l="التكلفة" x-text="fmt(r.cost)"></td>
             <td class="n" data-l="الطن بكام"><b x-text="r.perTon ? fmt(r.perTon) : '—'"></b><small x-show="r.vsExt !== null" :class="r.vsExt > 0 ? 'neg' : 'pos'" x-text="vehVs(r)"></small></td>
           </tr></template>
         </tbody>
@@ -89,7 +89,7 @@
         <div class="o-rtw"><table class="o-rt stk prof-t">
           <thead><tr><th>العميل</th><th class="n">أطنان</th><th class="n">مبيعات</th><th class="n">خصم/معدوم</th><th class="n">صافي الربح</th><th class="n">هامش</th><th class="n">بيسدد بعد</th><th class="n">عليه دلوقتي</th></tr></thead>
           <tbody><template x-for="r in profitRows" :key="r.name"><tr class="prof-card">
-            <td class="hd1"><b x-text="r.name"></b></td><td class="n" data-l="أطنان" x-text="fmt(r.tons)"></td><td class="n" data-l="مبيعات" x-text="fmt(r.total)"></td>
+            <td class="hd1"><b x-text="r.name"></b></td><td class="n" data-l="أطنان" x-text="qfmt(r.tons)"></td><td class="n" data-l="مبيعات" x-text="fmt(r.total)"></td>
             <td class="n" data-l="خصم/معدوم" :class="r.wo ? 'neg' : 'e zero'" x-text="r.wo ? fmt(r.wo) : '—'"></td>
             <td class="n" data-l="صافي الربح" :class="r.net < 0 ? 'neg' : 'pos'"><b x-text="fmt(r.net)"></b></td><td class="n" data-l="هامش" :class="r.margin < 3 ? 'neg' : ''" x-text="r.margin + '%'"></td>
             <td class="n" data-l="بيسدد بعد" x-text="r.days === null ? '—' : r.days + ' يوم'"></td><td class="n" data-l="عليه دلوقتي" :class="r.bal > 0.5 ? '' : 'e zero'" x-text="r.bal > 0.5 ? fmt(r.bal) : '—'"></td>
@@ -101,7 +101,7 @@
         <div class="o-rtw"><table class="o-rt stk prof-t">
           <thead><tr><th>المورد</th><th class="n">أطنان</th><th class="n">مشتريات</th><th class="n">متوسط الطن</th><th class="n">مقارنة بالباقيين</th><th class="n">شوائب</th><th class="n">نقل الطن</th><th class="n">بندفع له بعد</th></tr></thead>
           <tbody><template x-for="r in profitRows" :key="r.name"><tr class="prof-card">
-            <td class="hd1"><b x-text="r.name"></b></td><td class="n" data-l="أطنان" x-text="fmt(r.tons)"></td><td class="n" data-l="مشتريات"><b x-text="fmt(r.total)"></b></td><td class="n" data-l="متوسط الطن" x-text="r.perTon ? fmt(r.perTon) : '—'"></td>
+            <td class="hd1"><b x-text="r.name"></b></td><td class="n" data-l="أطنان" x-text="qfmt(r.tons)"></td><td class="n" data-l="مشتريات"><b x-text="fmt(r.total)"></b></td><td class="n" data-l="متوسط الطن" x-text="r.perTon ? fmt(r.perTon) : '—'"></td>
             <td class="n" data-l="مقارنة بالباقيين" :class="r.idx > 0 ? 'neg' : 'pos'" x-text="profIdx(r)"></td>
             <td class="n" data-l="شوائب" :class="r.impurity > 3 ? 'neg' : ''" x-text="r.impurity + '%'"></td><td class="n" data-l="نقل الطن" :class="r.trTon ? '' : 'e zero'" x-text="r.trTon ? fmt(r.trTon) : '—'"></td><td class="n" data-l="بندفع له بعد" x-text="r.days === null ? '—' : r.days + ' يوم'"></td>
           </tr></template></tbody>

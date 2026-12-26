@@ -24,7 +24,7 @@ window.DaftryParts.push(() => ({
         return o;
       });
     },
-    homeTons(kg) { return kg ? this.fmt(this.rnd(kg / 1000, 3)) + ' طن' : ''; },
+    homeTons(kg) { return kg ? this.qfmt(kg / 1000) + ' طن' : ''; },
     /* آخر اللي سجّله المستخدم نفسه (وفوقها اللي لسه مستني النت) */
     get homeRecent() {
       const me = String(this.user.username || '');

@@ -94,10 +94,17 @@ window.DaftryParts.push(() => ({
     return out;
   },
   vwGraph(v, D) {
-    const { M, rows } = D, e = DO.esc, raw = this.rawApp();
+    const { M } = D, e = DO.esc, raw = this.rawApp(); let rows = D.rows;
     if (!rows.length) return this.vwEmpty(D);
-    const C = this.vwGraphCfg(v, D), [g0, g1] = C.gs, mk = C.ms, fmt = n => this.fmt(n), F = mk === '__n' ? null : M.fields[mk];
+    const C = this.vwGraphCfg(v, D), [g0, g1] = C.gs, mk = C.ms, fmt = n => F && F.t === 'qty' ? this.qfmt(n) : this.fmt(n), F = mk === '__n' ? null : M.fields[mk];
     if (!g0) return this.vwEmpty(D);
+    // رسم الكميات بوحدة واحدة: الطن لو فيه أوزان. القطعة والمتر مابيتجمعوش عليه
+    let un = 'طن', other = 0;
+    if (F && F.t === 'qty') {
+      const of = x => this.unitT((F.v(x.r, x.c) || {}).u), us = this.uniq(rows.map(of)), all = rows.length;
+      if (us.length && !us.includes(un)) un = us[0];
+      if (us.length > 1) { rows = rows.filter(x => of(x) === un); other = all - rows.length; }
+    }
     // تجميع: خانة × سلسلة
     const X = new Map(), S = new Map();
     let undated = 0;
@@ -107,7 +114,7 @@ window.DaftryParts.push(() => ({
       n.rows.push(x);
       if (g1) DO.groupKeys(raw, M, g1, x).forEach(s => { let q = S.get(s.k); if (!q) S.set(s.k, q = { k: s.k, l: s.l, o: s.s, rows: [] }); q.rows.push(x); (n.by[s.k] = n.by[s.k] || []).push(x); });
     }));
-    let bk = [...X.values()], note = undated ? undated + ' سجل من غير تاريخ مش محسوبين في الرسم' : '';
+    let bk = [...X.values()], note = [undated ? undated + ' سجل من غير تاريخ مش محسوبين في الرسم' : '', other ? 'الرسم بوحدة «' + un + '» بس، و ' + other + ' سجل بوحدة تانية مش محسوبين فيه' : ''].filter(Boolean).join(' · ');
     bk.forEach(b => { b.v = this.vwAgg(M, mk, b.rows); });
     if (C.time) {
       bk.sort((a, b) => a.k < b.k ? -1 : 1);
@@ -117,12 +124,12 @@ window.DaftryParts.push(() => ({
     } else bk.sort((a, b) => a.o !== undefined && b.o !== undefined && bk.length < 6 ? a.o - b.o : b.v - a.v);
     // السلاسل: بحد أقصى 8، والباقي «أخرى»
     let ser = [...S.values()].map(s => Object.assign(s, { v: this.vwAgg(M, mk, s.rows) })).sort((a, b) => a.o !== undefined && b.o !== undefined ? a.o - b.o : Math.abs(b.v) - Math.abs(a.v));
-    const scope = v.act + '|' + g1, val = (b, s) => s.rest ? this.round(s.keys.reduce((t, k) => t + (b.by[k] ? this.vwAgg(M, mk, b.by[k]) : 0), 0)) : b.by[s.k] ? this.vwAgg(M, mk, b.by[s.k]) : 0;
+    const scope = v.act + '|' + g1, val = (b, s) => s.rest ? this.rnd(s.keys.reduce((t, k) => t + (b.by[k] ? this.vwAgg(M, mk, b.by[k]) : 0), 0), 3) : b.by[s.k] ? this.vwAgg(M, mk, b.by[s.k]) : 0;
     ser.slice(0, 8).forEach(s => DO.slot(scope, s.k));
     if (ser.length > 8) { const keep = ser.slice(0, 7), rest = ser.slice(7); ser = keep.concat([{ k: '__rest', l: 'أخرى (' + rest.length + ')', rest: true, keys: rest.map(z => z.k), v: rest.reduce((t, z) => t + z.v, 0) }]); }
     ser.forEach(s => { s.c = s.rest ? DO.REST : DO.slot(scope, s.k); });
     if (!g1) ser = [{ k: '__all', l: this.vwMName(M, mk), c: DO.SERIES[0], all: true }];
-    const V = (b, s) => s.all ? b.v : val(b, s), unit = F && F.t === 'qty' ? ' طن' : F && F.t === 'money' ? ' ج' : F && F.t === 'pct' ? '%' : '';
+    const V = (b, s) => s.all ? b.v : val(b, s), unit = F && F.t === 'qty' ? ' ' + un : F && F.t === 'money' ? ' ج' : F && F.t === 'pct' ? '%' : '';
     const total = this.vwAgg(M, mk, rows), marks = [];
     const mark = (b, extra) => { marks.push(Object.assign({ k: b.k, l: b.l, g: g0, rest: !!b.rest, rows: ser.map(s => ({ l: s.l, v: fmt(V(b, s)) + unit, c: s.all && ser.length === 1 ? '' : s.c, n: V(b, s) })).filter((z, i, a) => a.length === 1 || z.n), total: !g1 || ser.length < 2 ? '' : fmt(b.v) + unit }, extra || {})); return marks.length - 1; };
     const legend = ser.length > 1 ? '<ul class="o-leg">' + ser.map(s => '<li><i style="background:' + s.c + '"></i>' + e(s.l) + '</li>').join('') + '</ul>' : '';

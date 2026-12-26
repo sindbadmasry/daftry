@@ -3,6 +3,8 @@ window.DaftryParts.push(() => ({
     num(v) { const n = Number(v); return isNaN(n) ? 0 : n; },
     round(n) { return Math.round(this.num(n) * 100) / 100; },
     fmt(v) { return NUM_FMT.format(this.num(v)); },
+    /* رقم الكمية: لحد 3 أرقام عشرية، فالوزن بالطن بيظهر بالكيلو بالظبط (الفلوس رقمين بس) */
+    qfmt(v) { return QTY_FMT.format(this.num(v)); },
     pad(n) { return String(n).padStart(2, '0'); },
     today() { const d = new Date(); return d.getFullYear() + '-' + this.pad(d.getMonth() + 1) + '-' + this.pad(d.getDate()); },
     thisMonth() { return this.today().slice(0, 7); },
@@ -268,17 +270,25 @@ window.DaftryParts.push(() => ({
       try { const l = typeof m.Packages === 'string' ? JSON.parse(m.Packages) : m.Packages; return Array.isArray(l) ? l : []; } catch (e) { return []; }
     },
     packOf(m, name) { return this.packs(m).find(p => p.Name === name); },
-    /* "253 قطعة" → "25 كرتونة + 3" بأكبر عبوة */
+    /* عبوة «طن = 1000 كجم» لصنف بالكيلو هي نفس وحدة العرض: الكمية مابتتكتبش بيها مرة تانية */
+    isTonPack(name, factor, unit) { return this.kgU(unit) && this.num(factor) === 1000 && /^(ال)?طن$|^ton$/i.test(String(name || '').trim()); },
+    /* العبوات اللي بتظهر وتتختار: من غير عبوة الطن، إلا لو السطر متسجل بيها (keep) أو ليها سعر مش موجود في الصنف نفسه.
+       سعر شرائها لو مختلف مابيتحسبش: الشراء بيحدّث سعر الصنف بس، فسعرها بيبقى قديم */
+    shownPacks(m, keep) {
+      const n = v => this.num(v), own = p => (n(p.Sell_Price) > 0 && Math.abs(n(p.Sell_Price) - n(m.Sell_Price) * 1000) > 0.01) || (n(p.Buy_Price) > 0 && !n(m.Buy_Price));
+      return this.packs(m).filter(p => p.Name === keep || !this.isTonPack(p.Name, p.Factor, m.Unit) || own(p));
+    },
+    /* "253 قطعة" → "25 كرتونة + 3 قطعة" بأكبر عبوة */
     packText(m, qty) {
-      const ps = this.packs(m).filter(p => this.num(p.Factor) > 1).sort((a, b) => b.Factor - a.Factor);
+      const ps = this.packs(m).filter(p => this.num(p.Factor) > 1 && !this.isTonPack(p.Name, p.Factor, m.Unit)).sort((a, b) => b.Factor - a.Factor);
       if (!ps.length) return '';
       const p = ps[0], f = this.num(p.Factor);
       const whole = Math.trunc(qty / f), rest = this.round(qty - whole * f);
-      return this.fmt(whole) + ' ' + p.Name + (rest ? ' + ' + this.fmt(rest) : '');
+      return this.fmt(whole) + ' ' + p.Name + (rest ? ' + ' + this.fmt(rest) + ' ' + (m.Unit || '') : '');
     },
     /* كل الكميات بتتعرض بالطن للأصناف اللي بالكيلو (التخزين بيفضل بالكيلو) */
     kgU(u) { return /كجم|كيلو|kg/i.test(String(u || '')); },
-    qtyT(q, unit) { return this.kgU(unit) ? this.fmt(this.rnd(this.num(q) / 1000, 3)) + ' طن' : this.fmt(q) + ' ' + (unit || ''); },
+    qtyT(q, unit) { return this.qfmt(this.numT(q, unit)) + ' ' + this.unitT(unit); },
     /* وحدة الصنف من رقمه أو من اسمه (سجل التعديلات بيحفظ الاسم بس) */
     unitOfRec(o) { o = o || {}; return (o.Material_ID && this.unitOf(o.Material_ID)) || ((this.materials.find(m => String(m.Name).trim() === String(o.Material_Name || '').trim()) || {}).Unit || ''); },
     unitT(unit) { return this.kgU(unit) ? 'طن' : (unit || ''); },
@@ -288,12 +298,12 @@ window.DaftryParts.push(() => ({
     txPrice(t) { return !t.Pack_Name && this.kgU(this.unitOf(t.Material_ID)) ? this.rnd(this.num(t.Unit_Price) * 1000, 2) : this.num(t.Unit_Price); },
     txQtyText(t) {
       const unit = this.unitOf(t.Material_ID);
-      if (t.Pack_Name) return this.fmt(t.Pack_Qty) + ' ' + t.Pack_Name + ' (' + this.qtyT(t.Qty, unit) + ')';
+      if (t.Pack_Name && !this.isTonPack(t.Pack_Name, t.Pack_Factor, unit)) return this.fmt(t.Pack_Qty) + ' ' + t.Pack_Name + ' (' + this.qtyT(t.Qty, unit) + ')';
       return this.qtyT(t.Qty, unit);
     },
     moveQtyText(m, q) {
       const unit = this.unitOf(m.Material_ID), f = this.num(m.Pack_Factor);
-      if (m.Pack_Name && f) return this.fmt(this.num(q) / f) + ' ' + m.Pack_Name + ' (' + this.qtyT(q, unit) + ')';
+      if (m.Pack_Name && f && !this.isTonPack(m.Pack_Name, f, unit)) return this.fmt(this.num(q) / f) + ' ' + m.Pack_Name + ' (' + this.qtyT(q, unit) + ')';
       return this.qtyT(q, unit);
     },
 

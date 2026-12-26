@@ -81,7 +81,7 @@
         <div x-show="!readW.report.bal.length && !readW.report.ops.length" class="o-empty"><i class="fa-solid fa-circle-check"></i><p>النسخة دي زي الحالية بالظبط</p></div>
         <template x-if="readW.tab === 'bal'"><table class="o-rt">
           <thead><tr><th>الحساب</th><th class="n">في النسخة</th><th class="n">دلوقتي</th><th class="n">الفرق</th></tr></thead>
-          <tbody><template x-for="(r, i) in readW.report.bal" :key="i"><tr><td><span x-text="r[1]"></span><small x-text="r[0]"></small></td><td class="n" x-text="fmt(r[2])"></td><td class="n" x-text="fmt(r[3])"></td><td class="n" :class="r[4] < 0 ? 'neg' : 'pos'" x-text="fmt(r[4])"></td></tr></template></tbody>
+          <tbody><template x-for="(r, i) in readW.report.bal" :key="i"><tr><td><span x-text="r[1]"></span><small x-text="r[0]"></small></td><td class="n" x-text="qfmt(r[2])"></td><td class="n" x-text="qfmt(r[3])"></td><td class="n" :class="r[4] < 0 ? 'neg' : 'pos'" x-text="qfmt(r[4])"></td></tr></template></tbody>
         </table></template>
         <template x-if="readW.tab === 'ops'"><div>
           <table class="o-rt stk">

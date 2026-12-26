@@ -72,9 +72,10 @@ window.DaftryParts.push(() => ({
     const issuer = { type: 'B', id: this.setting('Tax_No', ''), name: this.shopName, address: { country: 'EG', governate: this.setting('ETA_Gov', ''), regionCity: this.setting('ETA_City', ''), street: this.setting('ETA_Street', ''), buildingNumber: this.setting('ETA_Building', ''), branchID: '0' } };
     const party = { type: this.partyTaxNo(inv.Party) ? 'B' : 'P', id: this.partyTaxNo(inv.Party), name: inv.Party, address: { country: 'EG', governate: '', regionCity: '', street: '', buildingNumber: '' } };
     const lines = inv.lines.map(l => {
-      const qty = this.kgU(this.unitOf(l.Material_ID)) && !l.Pack_Name ? r5(this.num(l.Qty) / 1000) : this.num(l.Pack_Name ? l.Pack_Qty : l.Qty), total = r5(this.num(l.Total)), tax = r5(total * rate / 100);
+      const u = this.unitOf(l.Material_ID), ton = this.kgU(u) && (!l.Pack_Name || this.isTonPack(l.Pack_Name, l.Pack_Factor, u));
+      const qty = ton ? r5(this.num(l.Qty) / 1000) : this.num(l.Pack_Name ? l.Pack_Qty : l.Qty), total = r5(this.num(l.Total)), tax = r5(total * rate / 100);
       const m = this.materialById(l.Material_ID) || {};
-      return { description: l.Material_Name, itemType: 'EGS', itemCode: m.ETA_Code || ('EG-' + (this.setting('Tax_No', '') || '0') + '-' + l.Material_ID), unitType: this.kgU(this.unitOf(l.Material_ID)) && !l.Pack_Name ? 'TNE' : 'EA', quantity: qty,
+      return { description: l.Material_Name, itemType: 'EGS', itemCode: m.ETA_Code || ('EG-' + (this.setting('Tax_No', '') || '0') + '-' + l.Material_ID), unitType: ton ? 'TNE' : 'EA', quantity: qty,
         internalCode: String(l.Material_ID), salesTotal: total, total: r5(total + tax), valueDifference: 0, totalTaxableFees: 0, netTotal: total, itemsDiscount: 0,
         unitValue: { currencySold: 'EGP', amountEGP: qty ? r5(total / qty) : 0 }, discount: { rate: 0, amount: 0 }, taxableItems: rate ? [{ taxType: 'T1', amount: tax, subType: 'V009', rate }] : [] };
     });

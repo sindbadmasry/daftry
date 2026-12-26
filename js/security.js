@@ -213,7 +213,7 @@ window.DaftryParts.push(() => ({
     const bal = [];
     Object.keys(mb).forEach(g => {
       const keys = [...new Set(Object.keys(mb[g]).concat(Object.keys(ml[g])))];
-      keys.forEach(k => { const a = this.num(mb[g][k]), b = this.num(ml[g][k]); if (Math.abs(b - a) > 0.005) bal.push([g, k, a, b, this.round(b - a)]); });
+      keys.forEach(k => { const a = this.num(mb[g][k]), b = this.num(ml[g][k]); if (Math.abs(b - a) > (/^المخزون/.test(g) ? 0.0005 : 0.005)) bal.push([g, k, a, b, this.rnd(b - a, 3)]); });
     });
     const ops = [], skip = ['Edited_By', 'Edited_At', 'Avg_Cost', 'Stock'];
     const names = [...new Set(Object.keys(bk).concat(Object.keys(live)))].filter(n => Array.isArray(bk[n]) || Array.isArray(live[n]));
@@ -247,7 +247,7 @@ window.DaftryParts.push(() => ({
     const r = this.readW.report || this.readReport(); if (!r) return;
     this.printHtml('مقارنة نسخة بالحالية', this.docHtml({
       title: 'مقارنة نسخة بالحالية', no: this.readWhen, info: [['اتضاف بعدها', r.added], ['اتحذف', r.removed], ['اتعدّل', r.changed]],
-      tables: [{ t: 'فروق الأرصدة', none: 'الأرصدة زي بعض', head: ['المجموعة', 'الحساب', 'في النسخة', 'دلوقتي', 'الفرق'], cls: ['r', 'r', 'n', 'n', 'n'], rows: r.bal },
+      tables: [{ t: 'فروق الأرصدة', none: 'الأرصدة زي بعض', head: ['المجموعة', 'الحساب', 'في النسخة', 'دلوقتي', 'الفرق'], cls: ['r', 'r', 'n', 'n', 'n'], rows: r.bal.map(b => b.slice(0, 2).concat(b.slice(2).map(v => this.qfmt(v)))) },
         { t: 'العمليات', none: 'مفيش عمليات اتغيرت', head: ['اللي حصل', 'النوع', 'البيان', 'التغيير'], cls: ['r', 'r', 'r', 'r'], rows: r.ops.map(o => [o.kind, o.sheet, o.desc, this.docLines((o.ch || []).map(c => c[0] + ': ' + c[1] + ' ← ' + c[2]))]) }]
     }));
   },

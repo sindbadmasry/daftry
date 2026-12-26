@@ -146,10 +146,10 @@
     name: 'الأصناف', rows: c => c.sortedMaterials, key: r => r.ID, sheet: 'Materials', title: r => r.Name, whKey: 'stockWh',
     search: r => [r.Name, r.Category, r.Notes],
     fields: {
-      Name: F('text', 'الصنف', r => r.Name, { cls: 'o-b', h: (r, c) => E(r.Name) + (yes(r.For_Sorting) ? ' ' + B('للفرز', 't') : '') + (c.isLow(r) ? ' ' + DO.ic('fa-triangle-exclamation', 'o-red') : '') + c.packs(r).map(p => '<small class="o-pk">' + E(p.Name + ' (' + c.fmt(p.Factor) + ' ' + r.Unit + ')') + '</small>').join('') }),
+      Name: F('text', 'الصنف', r => r.Name, { cls: 'o-b', h: (r, c) => E(r.Name) + (yes(r.For_Sorting) ? ' ' + B('للفرز', 't') : '') + (c.isLow(r) ? ' ' + DO.ic('fa-triangle-exclamation', 'o-red') : '') + c.shownPacks(r).map(p => '<small class="o-pk">' + E(p.Name + ' (' + c.fmt(p.Factor) + ' ' + r.Unit + ')') + '</small>').join('') }),
       Cat: F('text', 'التصنيف', r => nm(r.Category), { g: 1, cls: 'o-muted' }),
-      Qty: F('qty', 'الرصيد (طن)', (r, c) => ({ v: c.matQty(r), u: r.Unit }), { sum: 1, cls: (r, c) => 'o-b' + (c.matQty(r) <= 0 ? ' o-red' : ''), h: (r, c) => E(c.fmt(c.numT(c.matQty(r), r.Unit)) + ' ' + c.unitT(r.Unit)) + (c.packs(r).length ? '<small class="o-pk">' + E(c.packText(r, c.matQty(r))) + '</small>' : '') }),
-      Whs: F('many', 'حسب المخزن', (r, c) => c.stockBreakdown(r.ID).map(s => c.whName(s.wh) + ': ' + c.fmt(c.numT(s.qty, r.Unit))), { show: c => c.warehouses.length > 1, cls: 'o-muted' }),
+      Qty: F('qty', 'الرصيد (طن)', (r, c) => ({ v: c.matQty(r), u: r.Unit }), { sum: 1, cls: (r, c) => 'o-b' + (c.matQty(r) <= 0 ? ' o-red' : ''), h: (r, c) => E(c.qfmt(c.numT(c.matQty(r), r.Unit)) + ' ' + c.unitT(r.Unit)) + (c.packText(r, c.matQty(r)) ? '<small class="o-pk">' + E(c.packText(r, c.matQty(r))) + '</small>' : '') }),
+      Whs: F('many', 'حسب المخزن', (r, c) => c.stockBreakdown(r.ID).map(s => c.whName(s.wh) + ': ' + c.qfmt(c.numT(s.qty, r.Unit))), { show: c => c.warehouses.length > 1, cls: 'o-muted' }),
       Buy: per('Buy_Price', 'شراء / طن', { cls: 'o-green' }), Sell: per('Sell_Price', 'بيع / طن', { cls: 'o-blue' }), Avg: per('Avg_Cost', 'متوسط / طن', { show: seeAll }),
       Value: F('money', 'القيمة', (r, c) => c.round(c.matQty(r) * c.num(r.Avg_Cost)), { sum: 1, cls: 'o-b', show: seeAll }),
       Min: F('qty', 'الحد الأدنى', r => ({ v: Number(r.Min_Stock) ? r.Min_Stock : '', u: r.Unit })), State: F('text', 'الحالة', mst, { g: 1, map: ST }),
@@ -159,12 +159,16 @@
     deco: (r, c) => c.isLow(r) ? 'low' : '',
     filters: [[{ id: 'has', l: 'له رصيد', f: (r, c) => c.matQty(r) > 0.0001 }, { id: 'low', l: 'أقل من الحد الأدنى', f: (r, c) => c.isLow(r) }, { id: 'out', l: 'خلص', f: (r, c) => Math.abs(c.matQty(r)) <= 0.0001 }, { id: 'neg', l: 'بالسالب', f: (r, c) => c.matQty(r) < -0.001 }], [{ id: 'mix', l: 'للفرز', f: r => yes(r.For_Sorting) }, { id: 'noprice', l: 'من غير سعر بيع', f: (r, c) => !c.num(r.Sell_Price) }]],
     pivot: { r: ['Cat'], c: ['State'], m: ['Qty', 'Value'] },
-    card: (r, c) => ({
+    card: (r, c) => {
+      // رصيد كل مخزن: لو الصنف كله في مخزن واحد بيتكتب اسم المخزن بس (الكمية مكتوبة تحته)، ولو في كذا مخزن كل واحد بكميته وتحتهم «الإجمالي»
+      const pk = c.packText(r, c.matQty(r)), wh = !c.stockWh && c.warehouses.length > 1 ? c.stockBreakdown(r.ID) : [], one = wh.length === 1 && Math.abs(wh[0].qty - c.matQty(r)) < 0.001;
+      return {
       t: r.Name, av: r.Name.slice(0, 1), avi: yes(r.For_Sorting) ? 'fa-filter' : 'fa-cube', s: nm(r.Category), b: [yes(r.For_Sorting) ? ['للفرز — ما اتصفاش', 't'] : 0, mst(r, c) !== 'ok' ? ST[mst(r, c)] : 0],
-      lines: [['شراء / ' + c.unitT(r.Unit), c.fmt(c.kgU(r.Unit) ? c.rnd(c.num(r.Buy_Price) * 1000, 2) : r.Buy_Price), 'o-green'], ['بيع / ' + c.unitT(r.Unit), c.fmt(c.kgU(r.Unit) ? c.rnd(c.num(r.Sell_Price) * 1000, 2) : r.Sell_Price), 'o-blue'], c.seeAll ? ['متوسط التكلفة', c.perT(r.Avg_Cost, r.Unit)] : 0].concat(c.packs(r).map(p => p.Name + ' (' + c.fmt(p.Factor) + ' ' + r.Unit + '): بيع ' + c.fmt(p.Sell_Price) + (c.num(p.Buy_Price) ? ' / شراء ' + c.fmt(p.Buy_Price) : ''))),
-      html: !c.stockWh && c.warehouses.length > 1 ? '<div class="o-tags">' + c.stockBreakdown(r.ID).map(s => '<span>' + E(c.whName(s.wh) + ': ' + c.qtyT(s.qty, r.Unit)) + '</span>').join('') + '</div>' : '',
-      v: c.qtyT(c.matQty(r), r.Unit) + (c.packs(r).length ? ' · ' + c.packText(r, c.matQty(r)) : ''), vc: c.matQty(r) <= 0 ? 'o-red' : ''
-    }),
+      lines: [['شراء / ' + c.unitT(r.Unit), c.fmt(c.kgU(r.Unit) ? c.rnd(c.num(r.Buy_Price) * 1000, 2) : r.Buy_Price), 'o-green'], ['بيع / ' + c.unitT(r.Unit), c.fmt(c.kgU(r.Unit) ? c.rnd(c.num(r.Sell_Price) * 1000, 2) : r.Sell_Price), 'o-blue'], c.seeAll ? ['متوسط التكلفة', c.perT(r.Avg_Cost, r.Unit)] : 0].concat(c.shownPacks(r).map(p => p.Name + ' (' + c.fmt(p.Factor) + ' ' + r.Unit + '): بيع ' + c.fmt(p.Sell_Price) + (c.num(p.Buy_Price) ? ' / شراء ' + c.fmt(p.Buy_Price) : ''))),
+      html: wh.length ? '<div class="o-tags">' + wh.map(s => '<span>' + E(c.whName(s.wh) + (one ? '' : ': ' + c.qtyT(s.qty, r.Unit))) + '</span>').join('') + '</div>' : '',
+      vl: wh.length && !one ? 'الإجمالي' : '', v: c.qtyT(c.matQty(r), r.Unit) + (pk ? ' · ' + pk : ''), vc: c.matQty(r) <= 0 ? 'o-red' : ''
+      };
+    },
     acts: [
       { id: 'buy', l: 'شراء', i: 'fa-truck-ramp-box', ic: 'text-emerald-600', q: 1, show: write, run: (r, x) => x.openTxModal(BUY, r) },
       { id: 'sell', l: 'بيع', i: 'fa-hand-holding-dollar', ic: 'text-blue-600', q: 1, show: write, run: (r, x) => x.openTxModal(SELL, r) },
@@ -194,7 +198,7 @@
         b: [['الوحدة', r.Unit], ['التصنيف', nm(r.Category) || '—'], c.num(r.Min_Stock) ? ['الحد الأدنى', c.qtyT(r.Min_Stock, r.Unit)] : 0, r.Notes ? ['ملاحظات', r.Notes] : 0],
         tabs: [
           { l: 'حسب المخزن', h: () => table(['المخزن', ['الرصيد'], ...(c.seeAll ? [['القيمة']] : [])], c.stockBreakdown(r.ID).map(s => [c.whName(s.wh), c.qtyT(s.qty, r.Unit)].concat(c.seeAll ? [c.fmt(c.round(Math.max(s.qty, 0) * c.matAvg(r.ID)))] : []))) },
-          c.packs(r).length ? { l: 'العبوات', h: () => table(['العبوة', ['الوزن'], ['شراء'], ['بيع']], c.packs(r).map(p => [p.Name, c.fmt(p.Factor) + ' ' + r.Unit, c.fmt(p.Buy_Price), c.fmt(p.Sell_Price)])) } : 0,
+          c.shownPacks(r).length ? { l: 'العبوات', h: () => table(['العبوة', ['الوزن'], ['شراء'], ['بيع']], c.shownPacks(r).map(p => [p.Name, c.fmt(p.Factor) + ' ' + r.Unit, c.fmt(p.Buy_Price), c.fmt(p.Sell_Price)])) } : 0,
           { l: 'آخر الحركات', h: () => { const l = DO.matMoves(c).filter(m => String(m.Material_ID) === String(r.ID)).slice(-12).reverse(); return table(['التاريخ', 'الحركة', 'المخزن', ['الكمية']], l.map(m => [m.Date ? c.fmtDate(m.Date) : '—', m.kind + (m.who ? ' — ' + m.who : ''), c.whName(m.wh), { h: '<b class="' + (m.q < 0 ? 'o-red' : 'o-green') + '">' + E((m.q > 0 ? '+' : '−') + c.qtyT(Math.abs(m.q), r.Unit)) + '</b>' }])); } }
         ]
       };
@@ -259,6 +263,7 @@
   };
   const MV = { 'نقل': ['نقل', 'v'], 'هالك': ['هالك', 'r'], 'جرد': ['جرد', 'n'], 'إضافة': ['إضافة', 'g'] };
   const mvQty = (r, c) => r.Type === 'نقل' ? c.moveQtyText(r, r.Qty_Sent) + ' ← ' + c.moveQtyText(r, r.Qty_Received) : r.Type === 'جرد' ? c.qtyT(r.Qty_Sent, c.unitOf(r.Material_ID)) + ' ← ' + c.qtyT(r.Qty_Received, c.unitOf(r.Material_ID)) : r.Type === 'إضافة' ? '+' + c.moveQtyText(r, r.Qty_Received) : c.moveQtyText(r, r.Waste_Qty);
+  const onlyWaste = (r, c) => r.Type === 'هالك' && c.num(r.Waste_Qty) > 0; // سطر «هالك / عجز» لوحده كفاية: الكمية هي نفسها
   M.move = {
     name: 'حركات المخزون', rows: c => c.data.StockMoves || [], key: r => r.ID, date: r => r.Date, wh: r => [r.From_Warehouse, r.To_Warehouse], sheet: 'StockMoves', type: 'move', title: r => r.Type + ' — ' + r.Material_Name, sort: { k: 'Date', d: -1 }, search: r => [r.Material_Name, r.Notes, r.Type],
     fields: {
@@ -270,7 +275,7 @@
     xl: ['Notes', 'User'], wa: (r, c) => ({ t: '⚪ ' + r.Type + ' ' + r.Material_Name + ' ' + mvQty(r, c) + (r.Type === 'نقل' ? ' من ' + c.whName(r.From_Warehouse) + ' إلى ' + c.whName(r.To_Warehouse) : ' — ' + c.whName(r.From_Warehouse)) }),
     list: ['Date', 'Type', 'Material', 'From', 'To', 'QtyT', 'Waste', 'Value', 'User'], filters: [['نقل', 'هالك', 'جرد', 'إضافة'].map(t => ({ id: 't:' + t, l: t, f: r => r.Type === t })), [{ id: 'waste', l: 'فيها هالك أو عجز', f: (r, c) => c.num(r.Waste_Qty) > 0 }, { id: 'edited', l: 'معدّلة', f: r => !!r.Edited_By }]],
     pivot: { r: ['Material'], c: ['Type'], m: ['Waste', 'Value'] }, cal: (r, c) => ({ t: r.Material_Name, v: r.Type, c: r.Type === 'هالك' ? 'r' : 'p' }),
-    card: (r, c) => ({ t: r.Material_Name, av: r.Type, avi: r.Type === 'نقل' ? 'fa-dolly' : r.Type === 'هالك' ? 'fa-dumpster-fire' : r.Type === 'جرد' ? 'fa-clipboard-check' : 'fa-square-plus', avc: r.Type === 'نقل' ? '#6d28d9' : r.Type === 'هالك' ? '#be123c' : '#475569', s: c.fmtDate(r.Date, true) + ' · ' + r.User, lines: [r.Type === 'نقل' ? c.whName(r.From_Warehouse) + ' ← ' + c.whName(r.To_Warehouse) : c.whName(r.From_Warehouse), ['الكمية', mvQty(r, c)], c.num(r.Waste_Qty) ? [c.num(r.Waste_Qty) > 0 ? 'هالك / عجز' : 'زيادة', c.moveQtyText(r, Math.abs(r.Waste_Qty)), c.num(r.Waste_Qty) > 0 ? 'o-red' : 'o-green'] : 0, r.Notes || 0], b: [MV[r.Type], r.Edited_By ? ['معدّل', 'n'] : 0, r.Type === 'إضافة' ? ['من غير مصدر', 'o'] : 0], v: c.seeAll && c.num(r.Cost_Value) ? egp(c, r.Cost_Value) : '' }),
+    card: (r, c) => ({ t: r.Material_Name, av: r.Type, avi: r.Type === 'نقل' ? 'fa-dolly' : r.Type === 'هالك' ? 'fa-dumpster-fire' : r.Type === 'جرد' ? 'fa-clipboard-check' : 'fa-square-plus', avc: r.Type === 'نقل' ? '#6d28d9' : r.Type === 'هالك' ? '#be123c' : '#475569', s: c.fmtDate(r.Date, true) + ' · ' + r.User, lines: [r.Type === 'نقل' ? c.whName(r.From_Warehouse) + ' ← ' + c.whName(r.To_Warehouse) : c.whName(r.From_Warehouse), onlyWaste(r, c) ? 0 : ['الكمية', mvQty(r, c)], c.num(r.Waste_Qty) ? [c.num(r.Waste_Qty) > 0 ? 'هالك / عجز' : 'زيادة', c.moveQtyText(r, Math.abs(r.Waste_Qty)), c.num(r.Waste_Qty) > 0 ? 'o-red' : 'o-green'] : 0, r.Notes || 0], b: [MV[r.Type], r.Edited_By ? ['معدّل', 'n'] : 0, r.Type === 'إضافة' ? ['من غير مصدر', 'o'] : 0], v: c.seeAll && c.num(r.Cost_Value) ? egp(c, r.Cost_Value) : '' }),
     acts: [
       { id: 'print', l: 'طباعة', i: 'fa-print', q: 1, run: (r, x) => x.printMove(r) }, { id: 'pdf', l: 'PDF', i: 'fa-file-pdf', q: 1, run: (r, x) => x.asPdf(() => x.printMove(r)) }, edit('move'),
       { id: 'src', l: 'حدد المصدر (تتحسب فرز)', s: 'حدد المصدر', i: 'fa-filter', q: 1, show: (r, c) => c.isAdmin && r.Type === 'إضافة', run: (r, x) => x.openSortFromAdd(r) },
@@ -278,7 +283,7 @@
     ], del: 'deleteStockMove',
     form: (r, c, x) => ({
       icon: 'fa-dolly', sub: r.ID, badge: [MV[r.Type]], a: [['الصنف', mat(c, x, r.Material_ID, r.Material_Name)], [r.Type === 'نقل' ? 'من مخزن' : 'المخزن', c.whName(r.From_Warehouse)], r.To_Warehouse ? ['إلى مخزن', c.whName(r.To_Warehouse)] : 0, r.Notes ? ['ملاحظات', r.Notes] : 0],
-      b: [['التاريخ', c.fmtDate(r.Date, true)], [r.Type === 'جرد' ? 'دفتري ← فعلي' : r.Type === 'نقل' ? 'مرسل ← مستلم' : 'الكمية', mvQty(r, c)], c.num(r.Waste_Qty) ? [c.num(r.Waste_Qty) > 0 ? 'هالك / عجز' : 'زيادة', { h: '<b class="' + (c.num(r.Waste_Qty) > 0 ? 'o-red' : 'o-green') + '">' + E(c.moveQtyText(r, Math.abs(r.Waste_Qty))) + '</b>' }] : 0, c.seeAll && c.num(r.Cost_Value) ? ['القيمة', egp(c, r.Cost_Value)] : 0, ['سجّلها', r.User]]
+      b: [['التاريخ', c.fmtDate(r.Date, true)], onlyWaste(r, c) ? 0 : [r.Type === 'جرد' ? 'دفتري ← فعلي' : r.Type === 'نقل' ? 'مرسل ← مستلم' : 'الكمية', mvQty(r, c)], c.num(r.Waste_Qty) ? [c.num(r.Waste_Qty) > 0 ? 'هالك / عجز' : 'زيادة', { h: '<b class="' + (c.num(r.Waste_Qty) > 0 ? 'o-red' : 'o-green') + '">' + E(c.moveQtyText(r, Math.abs(r.Waste_Qty))) + '</b>' }] : 0, c.seeAll && c.num(r.Cost_Value) ? ['القيمة', egp(c, r.Cost_Value)] : 0, ['سجّلها', r.User]]
     })
   };
 

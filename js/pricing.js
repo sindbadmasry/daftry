@@ -62,7 +62,7 @@ window.DaftryParts.push(() => ({
         else if (cur < sug - 1e-9) st = 'low';
         else if (cur > sug * 1.25) st = 'high';
         return {
-          id: m.ID, name: m.Name, unit: m.Unit || '', k, pu: k === 1000 ? 'طن' : (m.Unit || ''), stock: this.num(m.Stock), mix: m.For_Sorting === 'نعم', packs: this.packs(m),
+          id: m.ID, name: m.Name, unit: m.Unit || '', k, pu: k === 1000 ? 'طن' : (m.Unit || ''), stock: this.num(m.Stock), mix: m.For_Sorting === 'نعم', packs: this.shownPacks(m),
           cost: this.round(cost, 4), src, buy, extra: this.round(extra, 4), full: this.round(full, 4), target: this.round(target, 4), sug, cur, st,
           markup: cur && full ? (cur / full - 1) * 100 : null,
           sold: { qty: this.round(s.qty), n: s.n, avg: s.qty ? this.round(s.total / s.qty * k, 2) : 0, loss: s.loss, lossAmt: this.round(s.lossAmt) }
