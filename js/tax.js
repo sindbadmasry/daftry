@@ -39,7 +39,7 @@ window.DaftryParts.push(() => ({
     this.printHtml('إقرار القيمة المضافة', this.docHtml({
       title: 'إقرار القيمة المضافة', info: [['الفترة', this.docRange(this.filter.from, this.filter.to)], ['عدد الفواتير', L.length]],
       tables: [{ head: ['البيان', 'القيمة', 'الضريبة'], cls: ['r', 'n', 'n'], rows: [['ضريبة المبيعات', R.outBase, R.out], ['(−) ضريبة المشتريات', R.inpBase, R.inp], { k: 't', c: [{ t: R.net >= 0 ? 'المطلوب توريده عن الفترة' : 'رصيد دائن لصالح الشركة', s: 2 }, Math.abs(R.net)] },
-        [{ t: 'اللي اتورد للمصلحة في الفترة', s: 2 }, R.paidAuth], [{ t: 'على الشركة للمصلحة دلوقتي (كل الفترات)', s: 2 }, R.bal]] },
+        [{ t: 'اللي اتورد للمصلحة في الفترة', s: 2 }, R.paidAuth], [{ t: (R.bal < 0 ? 'للشركة عند المصلحة' : 'على الشركة للمصلحة') + ' دلوقتي (كل الفترات)', s: 2 }, Math.abs(R.bal)]] },
         { t: 'الفواتير', none: 'مفيش فواتير ضريبية في الفترة دي', head: ['التاريخ', 'النوع', 'الطرف', 'رقم التسجيل', 'القيمة', 'الضريبة'], cls: ['r', 'r', 'r', 'r', 'n', 'n'], rows: L.map(t => [this.dateKey(t.Date), t.Kind, t.Party, this.partyTaxNo(t.Party) || '—', this.num(t.Base), this.num(t.Amount)]) }],
       notes: ['الأرقام دي للمراجعة؛ الإقرار الرسمي بيتقدم على بوابة مصلحة الضرائب.']
     }));

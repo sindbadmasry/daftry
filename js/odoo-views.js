@@ -277,7 +277,8 @@ window.DaftryParts.push(() => ({
   /* سطر حالة فوق التقرير (متوازن، فيه فرق…): { c: g|r|a|b، i أيقونة، t عنوان، s شرح، b زرار } */
   vwAlerts(A, D) {
     const l = [].concat(A.alert && !D.M.show || A.alert && D.cos.some(c => D.M.show(c)) ? A.alert(this, D) : []).filter(Boolean);
-    return l.length ? '<div class="o-als">' + l.map(a => '<div class="o-al ' + a.c + (a.cls ? ' ' + a.cls : '') + '">' + DO.ic(a.i || { g: 'fa-circle-check', r: 'fa-triangle-exclamation', a: 'fa-triangle-exclamation', b: 'fa-circle-info' }[a.c]) + '<span>' + (a.t ? '<b>' + DO.esc(a.t) + '</b>' : '') + (a.t && a.s ? '<br>' : '') + (a.s ? DO.esc(a.s) : '') + (a.h || '') + '</span>' + (a.b ? '<button type="button" class="o-btn" ' + DO.fn(a.b.run) + '>' + DO.esc(a.b.l) + '</button>' : '') + '</div>').join('') + '</div>' : '';
+    const e = s => DO.esc(s).replace(/\d{4}-\d\d-\d\d/g, '<span class="whitespace-nowrap">$&</span>'); // التاريخ مايتقسمش على سطرين
+    return l.length ? '<div class="o-als">' + l.map(a => '<div class="o-al ' + a.c + (a.cls ? ' ' + a.cls : '') + '">' + DO.ic(a.i || { g: 'fa-circle-check', r: 'fa-triangle-exclamation', a: 'fa-triangle-exclamation', b: 'fa-circle-info' }[a.c]) + '<span>' + (a.t ? '<b>' + e(a.t) + '</b>' : '') + (a.t && a.s ? '<br>' : '') + (a.s ? e(a.s) : '') + (a.h || '') + '</span>' + (a.b ? '<button type="button" class="o-btn" ' + DO.fn(a.b.run) + '>' + DO.esc(a.b.l) + '</button>' : '') + '</div>').join('') + '</div>' : '';
   },
   /* فلاتر التقرير كأزرار جاهزة فوق النتيجة، وعلى كل واحد عدده (A.chips = أسماء فلاتر من M.filters) */
   vwChips(v, D) {

@@ -217,7 +217,7 @@
   up('taxes', {
     name: 'إقرار القيمة المضافة', views: DOC.concat('calendar'), type: 'list', hide: [], chips: ['out', 'in'], print: (c, rows, x) => c.printTaxReport(x.vwNarrow ? rows : null), xls: (x, rows) => x.exportTaxReport(x.vwNarrow ? rows : null), btns: [], empty: 'مفيش فواتير ضريبية في الفترة دي',
     cards: { path: [], by: ['', 'Kind', 'Party', 'Date:month'], main: 'Amount', m: ['Base', 'Paid'], n: 'فاتورة', one: 'كل فاتورة' },
-    kpis: x => { const s = k => x.sumCos(c => c.taxReport[k]), n = s('net'); return [kp(x, 'ضريبة المبيعات', s('out'), { s: 'على ' + x.fmt(s('outBase')), run: flt(x, 'out') }), kp(x, 'ضريبة المشتريات', s('inp'), { s: 'على ' + x.fmt(s('inpBase')), run: flt(x, 'in') }), kp(x, n >= 0 ? 'المطلوب توريده عن الفترة' : 'رصيد دائن لصالح الشركة', Math.abs(n), { c: n >= 0 ? 'o-red' : 'o-green', s: 'اتورد في الفترة ' + x.fmt(s('paidAuth')) }), kp(x, 'على الشركة للمصلحة دلوقتي', s('bal'), { s: 'كل الفترات' })]; },
+    kpis: x => { const s = k => x.sumCos(c => c.taxReport[k]), n = s('net'); return [kp(x, 'ضريبة المبيعات', s('out'), { s: 'على ' + x.fmt(s('outBase')), run: flt(x, 'out') }), kp(x, 'ضريبة المشتريات', s('inp'), { s: 'على ' + x.fmt(s('inpBase')), run: flt(x, 'in') }), kp(x, n >= 0 ? 'المطلوب توريده عن الفترة' : 'رصيد دائن لصالح الشركة', Math.abs(n), { c: n >= 0 ? 'o-red' : 'o-green', s: 'اتورد في الفترة ' + x.fmt(s('paidAuth')) }), kp(x, s('bal') < 0 ? 'للشركة عند المصلحة دلوقتي' : 'على الشركة للمصلحة دلوقتي', Math.abs(s('bal')), { c: s('bal') < 0 ? 'o-green' : '', s: 'كل الفترات' })]; },
     note: 'التوريد: سند صرف لـ «مصلحة الضرائب». الأرقام دي للمراجعة؛ الإقرار الرسمي بيتقدم على بوابة المصلحة.'
   });
 
